@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import * as Icons from 'lucide-react'
 import { resolveAgentIcon } from '../lib/agentIcons'
@@ -44,12 +44,15 @@ export default function Sidebar({ open, onClose }) {
   const [collapsedCategories, setCollapsedCategories] = useState(() => {
     try {
       const stored = localStorage.getItem(SIDEBAR_CATEGORY_STORAGE_KEY)
-      return stored ? JSON.parse(stored) : {}
+      const parsed = stored ? JSON.parse(stored) : null
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
     } catch {
       return {}
     }
   })
   const [feedback, setFeedback] = useState('')
+  const feedbackTimer = useRef(null)
+  useEffect(() => () => window.clearTimeout(feedbackTimer.current), [])
   const { collections, moveAgentToCollection } = useCollections()
   const { agents } = useAgents()
   const location = useLocation()
@@ -125,7 +128,9 @@ export default function Sidebar({ open, onClose }) {
 
     setFeedback(result.ok ? `Moved to ${destination}${sourceText}.` : result.error)
 
-    window.setTimeout(() => setFeedback(''), 2200)
+    // Each message gets the full time, even right after an earlier drop.
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setFeedback(''), 2200)
   }
 
   const customCollections = collections.filter(
@@ -229,7 +234,10 @@ export default function Sidebar({ open, onClose }) {
           </div>
 
           {feedback && (
-            <div className="mb-1 border-l-2 border-black bg-zinc-100 px-2 py-1.5 text-[11px] text-black dark:border-white dark:bg-white/10 dark:text-white">
+            <div
+              role="status"
+              className="mb-1 border-l-2 border-black bg-zinc-100 px-2 py-1.5 text-[11px] text-black dark:border-white dark:bg-white/10 dark:text-white"
+            >
               {feedback}
             </div>
           )}

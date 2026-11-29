@@ -19,6 +19,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 
 ### Added
