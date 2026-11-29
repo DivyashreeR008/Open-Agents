@@ -107,21 +107,29 @@ export default function ApiKeyBar({
       setGeminiError(null)
       return
     }
+    // A reply for an earlier provider or key must not replace the current choice.
+    let stale = false
     const timer = setTimeout(async () => {
       setGeminiLoading(true)
       setGeminiError(null)
       try {
         const models = await fetchGeminiModels(apiKey)
+        if (stale) return
         setGeminiModels(models)
         if (models.length > 0) setModel(models[0].value)
       } catch {
+        if (stale) return
         setGeminiError('Could not load Gemini models. Check your API key.')
         setGeminiModels([])
       } finally {
-        setGeminiLoading(false)
+        if (!stale) setGeminiLoading(false)
       }
     }, 400)
-    return () => clearTimeout(timer)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+      setGeminiLoading(false)
+    }
   }, [provider, apiKey])
 
   // Filter providers if agent requires a specific one
