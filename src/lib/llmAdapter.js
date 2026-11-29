@@ -277,6 +277,17 @@ function describeWait(ms) {
     : `${seconds} second${seconds === 1 ? '' : 's'}`
 }
 
+// Chrome, Safari and Firefox each word a failed network request differently.
+const NETWORK_ERRORS = [
+  'Failed to fetch',
+  'Load failed',
+  'NetworkError when attempting to fetch resource.',
+]
+
+function isNetworkError(error) {
+  return error.name === 'TypeError' && NETWORK_ERRORS.includes(error.message)
+}
+
 /**
  * Handle non-OK HTTP responses consistently.
  *
@@ -430,8 +441,12 @@ export async function runAgent(
       provider
     )
 
-    const data = await response.json()
-    const parsed = config.parseResponse(data)
+    // A body that is not JSON still goes through the parser and its fallbacks.
+    const data = await response.json().catch((error) => {
+      if (error.name !== 'SyntaxError') throw error
+      return null
+    })
+    const parsed = config.parseResponse(data ?? {})
     const duration = Math.round(performance.now() - startTime)
 
     return {
@@ -440,7 +455,7 @@ export async function runAgent(
       duration,
     }
   } catch (error) {
-    if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
+    if (isNetworkError(error)) {
       throw new Error("Couldn't reach the API. Check your internet connection and try again.", {
         cause: error,
       })
@@ -589,7 +604,7 @@ export async function streamAgent({
       const duration = Math.round(performance.now() - startTime)
       return { content: fullContent, duration }
     }
-    if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
+    if (isNetworkError(error)) {
       throw new Error("Couldn't reach the API. Check your internet connection and try again.", {
         cause: error,
       })

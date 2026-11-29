@@ -52,6 +52,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 ### Fixed
 
 - Marketplace listings now store a sanitized snapshot of the complete agent definition. Imported drafts keep their inputs, model, default provider, example inputs, and output settings, and can run even if the source agent is later removed (#171).
+- A reply that is not valid JSON no longer crashes a run, and network failures in Safari and Firefox show the same connection message as in Chrome (#606).
 
 ### Security
 
