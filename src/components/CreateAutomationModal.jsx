@@ -46,7 +46,10 @@ export default function CreateAutomationModal({
   )
   const [provider, setProvider] = useState(initialData?.provider || 'openai')
   const [selectedModel, setSelectedModel] = useState(initialData?.model || 'gpt-4o')
-  const [apiKey, setApiKey] = useState(initialData?.apiKey || globalKey || '')
+  // An automation that already has a saved key must not pick up the global one on edit.
+  const [apiKey, setApiKey] = useState(
+    initialData?.apiKey || (initialData?.hasKey ? '' : globalKey) || ''
+  )
   const [inputs, setInputs] = useState(initialData?.inputs || {})
   const [emailNotification, setEmailNotification] = useState(initialData?.emailNotification ?? true)
   const [notificationEmail, setNotificationEmail] = useState(initialData?.notificationEmail || '')
@@ -184,11 +187,17 @@ export default function CreateAutomationModal({
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/70 backdrop-blur-md transition-opacity"
-        onClick={onClose}
+        data-testid="automation-backdrop"
+        onClick={loading ? undefined : onClose}
       />
 
       {/* Modal Card */}
-      <div className="relative w-full max-w-2xl my-8 shadow-pop border transition-colors dark:bg-[#111111] dark:border-border/80 bg-white border-gray-200 text-gray-900 dark:text-gray-100 overflow-hidden z-10">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="automation-dialog-title"
+        className="relative w-full max-w-2xl my-8 shadow-pop border transition-colors dark:bg-[#111111] dark:border-border/80 bg-white border-gray-200 text-gray-900 dark:text-gray-100 overflow-hidden z-10"
+      >
         {/* Header with Gradient Accent */}
         <div className="relative px-6 py-5 border-b dark:border-border/60 border-gray-100 bg-zinc-500/10">
           <div className="flex items-center justify-between">
@@ -197,7 +206,10 @@ export default function CreateAutomationModal({
                 <Clock size={20} className="animate-pulse" />
               </div>
               <div>
-                <h2 className="text-lg font-bold flex items-center gap-2">
+                <h2
+                  id="automation-dialog-title"
+                  className="text-lg font-bold flex items-center gap-2"
+                >
                   {initialData ? 'Edit Scheduled Automation' : 'Schedule AI Agent Autopilot'}
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -206,6 +218,8 @@ export default function CreateAutomationModal({
               </div>
             </div>
             <button
+              type="button"
+              aria-label="Close"
               onClick={onClose}
               className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-surface-hover transition-colors"
             >
@@ -216,11 +230,15 @@ export default function CreateAutomationModal({
 
         {/* Form Body */}
         <form
+          aria-labelledby="automation-dialog-title"
           onSubmit={handleSubmit}
           className="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar"
         >
           {error && (
-            <div className="flex items-center gap-2 p-3 text-xs bg-zinc-500/10 border border-zinc-500/20 text-zinc-500">
+            <div
+              role="alert"
+              className="flex items-center gap-2 p-3 text-xs bg-zinc-500/10 border border-zinc-500/20 text-zinc-500"
+            >
               <AlertCircle size={15} className="shrink-0" />
               <span>{error}</span>
             </div>
@@ -540,6 +558,7 @@ export default function CreateAutomationModal({
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
+                  aria-label="Email reports"
                   checked={emailNotification}
                   onChange={(e) => setEmailNotification(e.target.checked)}
                   className="sr-only peer"

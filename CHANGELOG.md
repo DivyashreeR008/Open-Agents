@@ -54,6 +54,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 - Marketplace listings now store a sanitized snapshot of the complete agent definition. Imported drafts keep their inputs, model, default provider, example inputs, and output settings, and can run even if the source agent is later removed (#171).
 - A reply that is not valid JSON no longer crashes a run, and network failures in Safari and Firefox show the same connection message as in Chrome (#606).
+- Editing an automation that has a saved key no longer replaces it with the global key, and the dialog is now labelled for assistive technology and stays open while saving (#598).
 
 ### Security
 
