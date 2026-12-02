@@ -18,6 +18,8 @@ import {
   Layers,
   History,
   AlertTriangle,
+  Copy,
+  Check,
 } from 'lucide-react'
 import { resolveAgentIcon } from '../lib/agentIcons'
 import ApiKeyBar from './ApiKeyBar'
@@ -45,6 +47,7 @@ import { useHistory } from '../lib/useHistory'
 import AgentActivity from './AgentActivity'
 import { resolveAgentModel, MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { useTimedState } from '../lib/useTimedState'
 
 const providerLabels = {
   openai: 'OpenAI',
@@ -73,6 +76,7 @@ export default function AgentRunner({ agent }) {
   const { saveRun } = useHistory()
   const navigate = useNavigate()
 
+  const [copied, setCopied] = useTimedState(false)
   const [inputs, setInputs] = useState({})
   const [output, setOutput] = useState(null)
   const [streamingOutput, setStreamingOutput] = useState('')
@@ -117,6 +121,18 @@ export default function AgentRunner({ agent }) {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort()
       abortControllerRef.current = null
+    }
+  }
+
+  // Copy the current system prompt.
+  const handleCopyPrompt = async () => {
+    if (!customPrompt.trim()) return
+
+    try {
+      await navigator.clipboard.writeText(customPrompt)
+      setCopied(true, 1500)
+    } catch (error) {
+      console.error('Failed to copy system prompt:', error)
     }
   }
 
@@ -562,21 +578,19 @@ export default function AgentRunner({ agent }) {
       <div className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200">
         <button
           onClick={() => setViewMode('code')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
-            viewMode === 'code'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'code'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-          }`}
+            }`}
         >
           Code
         </button>
         <button
           onClick={() => setViewMode('preview')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
-            viewMode === 'preview'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'preview'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-          }`}
+            }`}
         >
           Preview
         </button>
@@ -607,11 +621,10 @@ export default function AgentRunner({ agent }) {
                 title="Run this agent across multiple inputs at once"
                 className={`flex items-center gap-2 h-8 px-3 text-sm font-semibold
               transition-colors duration-200
-              ${
-                batchMode
-                  ? 'bg-zinc-400 text-black hover:bg-zinc-300 shadow-panel border border-zinc-500/30'
-                  : 'bg-white dark:bg-surface-card border border-gray-200 dark:border-border text-gray-700 dark:text-text-primary hover:border-zinc-400 dark:hover:border-zinc-500'
-              }`}
+                ${batchMode
+                    ? 'bg-zinc-400 text-black hover:bg-zinc-300 shadow-panel border border-zinc-500/30'
+                    : 'bg-white dark:bg-surface-card border border-gray-200 dark:border-border text-gray-700 dark:text-text-primary hover:border-zinc-400 dark:hover:border-zinc-500'
+                  }`}
               >
                 <Layers size={16} />
                 {batchMode ? 'Exit Batch Mode' : 'Batch Mode'}
@@ -772,11 +785,10 @@ export default function AgentRunner({ agent }) {
                               key={opt}
                               onClick={() => toggleMultiselect(input.id, opt)}
                               className={`px-3 py-1.5 text-xs font-medium transition-colors border
-                        ${
-                          selected
-                            ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
-                            : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
-                        }`}
+                        ${selected
+                                  ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
+                                  : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
+                                }`}
                             >
                               {selected && '✓ '}
                               {opt}
@@ -819,6 +831,7 @@ export default function AgentRunner({ agent }) {
                 )}
               </div>
 
+
               {/* Prompt Playground */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
                 <button
@@ -860,11 +873,37 @@ export default function AgentRunner({ agent }) {
                       <label className="text-[11px] font-medium dark:text-text-secondary text-gray-500">
                         System Prompt
                       </label>
+
                       <div className="flex items-center gap-2">
                         <TokenCounter value={customPrompt} modelId={selectedModel} />
                         <CharCounter value={customPrompt} maxLength={MAX_CHAR_LIMIT} showLimit />
+
+                        {/* Copy button - always visible */}
+                        <button
+                          type="button"
+                          onClick={handleCopyPrompt}
+                          disabled={!customPrompt.trim()}
+                          aria-label="Copy system prompt"
+                          title={customPrompt.trim() ? 'Copy system prompt' : 'No prompt to copy'}
+                          className="flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-text-muted hover:text-zinc-900 dark:hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                        >
+                          {copied ? (
+                            <>
+                              <Check size={10} aria-hidden="true" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={10} aria-hidden="true" />
+                              Copy
+                            </>
+                          )}
+                        </button>
+
+                        {/* Reset button - only visible when modified */}
                         {isPromptModified && (
                           <button
+                            type="button"
                             onClick={() => setCustomPrompt(agent.systemPrompt)}
                             className="flex items-center gap-1 text-[10px] font-medium text-zinc-900 dark:text-white hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"
                             title="Reset to default prompt"
@@ -875,6 +914,7 @@ export default function AgentRunner({ agent }) {
                         )}
                       </div>
                     </div>
+
                     <div className="relative">
                       <textarea
                         aria-label="Custom system prompt"
@@ -898,6 +938,7 @@ export default function AgentRunner({ agent }) {
                         className="top-2 right-2"
                       />
                     </div>
+
                     {isPromptModified && (
                       <p className="mt-2 text-[10px] dark:text-zinc-400/80 text-zinc-600 flex items-center gap-1">
                         <Sparkles size={10} />
@@ -907,6 +948,7 @@ export default function AgentRunner({ agent }) {
                   </div>
                 )}
               </div>
+
 
               {/* Model Analyser Panel */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">

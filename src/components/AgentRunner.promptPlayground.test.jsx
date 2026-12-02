@@ -59,4 +59,49 @@ describe('AgentRunner prompt playground', () => {
     expect(prompt).toHaveValue('Original system prompt.')
     expect(screen.queryByText('Modified')).not.toBeInTheDocument()
   })
+
+  // System prompt copy button test
+  it('copies the current system prompt and shows feedback', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+
+    render(
+      <MemoryRouter>
+        <AgentRunner agent={agent} />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /edit system prompt/i }))
+
+    const prompt = screen.getByLabelText('Custom system prompt')
+    fireEvent.change(prompt, { target: { value: 'My updated prompt.' } })
+
+    const copyButton = screen.getByRole('button', { name: 'Copy system prompt' })
+
+    expect(copyButton).toHaveAttribute('aria-label', 'Copy system prompt')
+
+    fireEvent.click(copyButton)
+
+    expect(writeText).toHaveBeenCalledWith('My updated prompt.')
+    expect(await screen.findByText('Copied')).toBeInTheDocument()
+  })
+
+  it('does not copy when the system prompt is empty', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { clipboard: { writeText } })
+
+    render(
+      <MemoryRouter>
+        <AgentRunner agent={{ ...agent, systemPrompt: '' }} />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /edit system prompt/i }))
+
+    const copyButton = screen.getByRole('button', { name: 'Copy system prompt' })
+
+    expect(copyButton).toBeDisabled()
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
 })
