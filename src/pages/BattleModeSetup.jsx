@@ -7,6 +7,11 @@ import { useProgressiveList } from '../lib/useProgressiveList'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
 import { getGlobalKeys } from '../lib/globalKeys'
 import { validateProviderKey } from '../lib/providerKeyValidation'
+import {
+  EXECUTION_MODES,
+  getBattleExecutionMode,
+  setBattleExecutionMode,
+} from '../lib/battleExecutionMode'
 
 // Input validation constants - prevent LLM calls with excessively long inputs
 const INPUT_LIMITS = {
@@ -235,6 +240,7 @@ export default function BattleModeSetup() {
     gemini: false,
     openrouter: false,
   })
+  const [executionMode, setExecutionMode] = useState(() => getBattleExecutionMode())
   const [step, setStep] = useState(1) // 1 = pick agent, 2 = fill inputs + keys
 
   const filteredAgents = agents.filter((a) => {
@@ -308,6 +314,11 @@ export default function BattleModeSetup() {
         ? 'Complete required agent inputs'
         : 'Start Battle'
 
+  const handleExecutionModeChange = (mode) => {
+    setExecutionMode(mode)
+    setBattleExecutionMode(mode)
+  }
+
   const handleStartBattle = () => {
     if (!canSubmit) return
     const keysToUse = Object.fromEntries(
@@ -316,7 +327,7 @@ export default function BattleModeSetup() {
       )
     )
     navigate('/battle/arena', {
-      state: { agent: selectedAgent, inputs, apiKeys: keysToUse },
+      state: { agent: selectedAgent, inputs, apiKeys: keysToUse, executionMode },
     })
   }
 
@@ -559,6 +570,53 @@ export default function BattleModeSetup() {
                     </div>
                   )
                 })}
+              </div>
+            </div>
+
+            {/* Execution Mode */}
+            <div className="border dark:border-border border-gray-200 bg-gray-900/40 p-6">
+              <h2 className="text-sm font-bold dark:text-text-primary text-gray-900 mb-2 uppercase tracking-wider">
+                Execution Mode
+              </h2>
+              <p className="text-xs dark:text-text-muted text-gray-500 mb-4 leading-relaxed">
+                Parallel fires all configured providers at once (default). Sequential runs them one
+                after another to avoid 429 rate limits on shared keys.
+              </p>
+              <div
+                role="group"
+                aria-label="Execution mode"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+              >
+                <button
+                  type="button"
+                  aria-pressed={executionMode === EXECUTION_MODES.PARALLEL}
+                  onClick={() => handleExecutionModeChange(EXECUTION_MODES.PARALLEL)}
+                  className={`text-left px-4 py-3 border transition-colors duration-150 ${
+                    executionMode === EXECUTION_MODES.PARALLEL
+                      ? 'bg-zinc-400/20 border-zinc-400/60 text-white'
+                      : 'bg-gray-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
+                  }`}
+                >
+                  <div className="text-xs font-semibold uppercase tracking-wide">Parallel</div>
+                  <div className="text-[11px] text-gray-400 mt-0.5">
+                    Run configured providers simultaneously
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={executionMode === EXECUTION_MODES.SEQUENTIAL}
+                  onClick={() => handleExecutionModeChange(EXECUTION_MODES.SEQUENTIAL)}
+                  className={`text-left px-4 py-3 border transition-colors duration-150 ${
+                    executionMode === EXECUTION_MODES.SEQUENTIAL
+                      ? 'bg-zinc-400/20 border-zinc-400/60 text-white'
+                      : 'bg-gray-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
+                  }`}
+                >
+                  <div className="text-xs font-semibold uppercase tracking-wide">Sequential</div>
+                  <div className="text-[11px] text-gray-400 mt-0.5">
+                    Run one after another (rate-limit safe)
+                  </div>
+                </button>
               </div>
             </div>
 
