@@ -13,11 +13,18 @@ import {
   Check,
   Zap,
   RefreshCw,
+  Clock,
 } from 'lucide-react'
 import { runAgent } from '../lib/llmAdapter'
 import { recordAnalyticsRun } from '../lib/useAnalytics'
 import OutputMarkdown from '../components/OutputMarkdown'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import {
+  EXECUTION_MODES,
+  getBattleExecutionMode,
+  normalizeBattleExecutionMode,
+  setBattleExecutionMode,
+} from '../lib/battleExecutionMode'
 
 // Timeout configuration for LLM requests (in milliseconds)
 // Prevents runaway API calls from indefinitely blocking the UI
@@ -105,18 +112,67 @@ function handlePaneKeyDown(e) {
   }
 }
 
+const STATUS_LABELS = {
+  queued: 'Queued',
+  running: 'Running',
+  done: 'Done',
+  failed: 'Failed',
+}
+
+const STATUS_STYLES = {
+  queued:
+    'dark:text-zinc-400 text-gray-700 dark:bg-zinc-400/5 bg-gray-100 dark:border-zinc-500/30 border-gray-300',
+  running:
+    'dark:text-zinc-300 text-zinc-800 dark:bg-zinc-400/10 bg-zinc-100 dark:border-zinc-400/40 border-zinc-300',
+  done: 'dark:text-emerald-400 text-emerald-700 dark:bg-emerald-400/10 bg-emerald-50 dark:border-emerald-400/30 border-emerald-300',
+  failed:
+    'dark:text-red-400 text-red-700 dark:bg-red-400/10 bg-red-50 dark:border-red-400/30 border-red-300',
+}
+
+function buildInitialResults(apiKeys, mode) {
+  let firstConfiguredSeen = false
+  return Object.fromEntries(
+    PROVIDERS.map((prov) => {
+      const configuredKey = (apiKeys?.[prov.id] || '').trim()
+      if (!configuredKey) {
+        return [
+          prov.id,
+          {
+            status: 'failed',
+            loading: false,
+            content: null,
+            error: `API key for ${prov.label} is not configured. Add it on the setup page to include this provider.`,
+            duration: null,
+          },
+        ]
+      }
+      const shouldStartImmediately = mode !== EXECUTION_MODES.SEQUENTIAL || !firstConfiguredSeen
+      firstConfiguredSeen = true
+      return [
+        prov.id,
+        {
+          status: shouldStartImmediately ? 'running' : 'queued',
+          loading: shouldStartImmediately,
+          content: null,
+          error: null,
+          duration: null,
+        },
+      ]
+    })
+  )
+}
+
 export default function BattleModeArena() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { agent, inputs, apiKeys } = location.state || {}
+  const { agent, inputs, apiKeys, executionMode: routeExecutionMode } = location.state || {}
   useDocumentTitle(agent?.name ? `${agent.name} Battle` : 'Battle Arena')
 
-  const [results, setResults] = useState({
-    openai: { loading: true, content: null, error: null, duration: null },
-    anthropic: { loading: true, content: null, error: null, duration: null },
-    gemini: { loading: true, content: null, error: null, duration: null },
-    openrouter: { loading: true, content: null, error: null, duration: null },
-  })
+  const [executionMode, setExecutionMode] = useState(() =>
+    routeExecutionMode ? normalizeBattleExecutionMode(routeExecutionMode) : getBattleExecutionMode()
+  )
+
+  const [results, setResults] = useState(() => buildInitialResults(apiKeys, executionMode))
 
   const [promptViewerOpen, setPromptViewerOpen] = useState(false)
   const [prompts, setPrompts] = useState({
@@ -137,12 +193,18 @@ export default function BattleModeArena() {
     openrouter: new AbortController(),
   })
 
+  // Generation token and per-run started set keep sequential loops, re-runs, and unmounts race-free
+  const runGenerationRef = useRef(0)
+  const startedInRunRef = useRef(new Set())
+
   // Tracks which provider finished (success or error) first
   const [firstFinisher, setFirstFinisher] = useState(null)
   // Flips to true once all four are done, triggers the reveal animation
   const [revealTriggered, setRevealTriggered] = useState(false)
 
-  const allDone = PROVIDERS.every((p) => !results[p.id].loading)
+  const allDone = PROVIDERS.every(
+    (p) => results[p.id].status === 'done' || results[p.id].status === 'failed'
+  )
 
   useEffect(() => {
     if (allDone) setRevealTriggered(true)
@@ -156,23 +218,26 @@ export default function BattleModeArena() {
   }, [agent, inputs, apiKeys, navigate])
 
   // Runs (or re-runs) a single provider's request. Shared by the initial
-  // fire-all-providers effect and by the per-panel retry button, so a retry
-  // only touches the one panel and leaves the others untouched. Providers
-  // without a configured key resolve immediately to a key missing state.
+  // battle runner (parallel or sequential) and by the per-panel retry button,
+  // so a retry only touches the one panel and leaves the others untouched.
+  // Providers without a configured key resolve immediately to a failed state.
   const runProvider = useCallback(
-    (prov) => {
+    (prov, runId = runGenerationRef.current) => {
       const configuredKey = (apiKeys?.[prov.id] || '').trim()
       if (!configuredKey) {
-        setResults((prev) => ({
-          ...prev,
-          [prov.id]: {
-            loading: false,
-            content: null,
-            error: `API key for ${prov.label} is not configured. Add it on the setup page to include this provider.`,
-            duration: null,
-          },
-        }))
-        return
+        if (runId === runGenerationRef.current) {
+          setResults((prev) => ({
+            ...prev,
+            [prov.id]: {
+              status: 'failed',
+              loading: false,
+              content: null,
+              error: `API key for ${prov.label} is not configured. Add it on the setup page to include this provider.`,
+              duration: null,
+            },
+          }))
+        }
+        return Promise.resolve()
       }
 
       const userMessage = buildUserMessage(agent, inputs)
@@ -194,7 +259,7 @@ export default function BattleModeArena() {
         controller.abort()
       }, LLM_REQUEST_TIMEOUT_MS)
 
-      runAgent(
+      return runAgent(
         {
           provider: prov.id,
           model: prov.model,
@@ -208,6 +273,7 @@ export default function BattleModeArena() {
       )
         .then((result) => {
           clearTimeout(timeoutId)
+          if (runId !== runGenerationRef.current) return
           recordAnalyticsRun({
             agentId: agent.id,
             agentName: agent.name,
@@ -219,6 +285,7 @@ export default function BattleModeArena() {
           setResults((prev) => ({
             ...prev,
             [prov.id]: {
+              status: 'done',
               loading: false,
               content: result.content,
               error: null,
@@ -229,14 +296,16 @@ export default function BattleModeArena() {
         })
         .catch((err) => {
           clearTimeout(timeoutId)
+          if (runId !== runGenerationRef.current) return
           // Handle timeout errors specifically
-          let errorMessage = err.message || 'An unknown error occurred'
-          if (err.name === 'AbortError' || err.code === 'ABORT_ERR') {
+          let errorMessage = err?.message || 'An unknown error occurred'
+          if (err?.name === 'AbortError' || err?.code === 'ABORT_ERR') {
             errorMessage = TIMEOUT_ERROR_MESSAGE
           }
           setResults((prev) => ({
             ...prev,
             [prov.id]: {
+              status: 'failed',
               loading: false,
               content: null,
               error: errorMessage,
@@ -248,19 +317,98 @@ export default function BattleModeArena() {
     [agent, inputs, apiKeys]
   )
 
-  // Fire all provider API calls simultaneously
+  const startBattle = useCallback(
+    async (mode, { resetResults = false } = {}) => {
+      Object.values(abortControllersRef.current).forEach((controller) => {
+        controller.abort()
+      })
+      const runId = ++runGenerationRef.current
+      startedInRunRef.current = new Set()
+
+      if (resetResults) {
+        setFirstFinisher(null)
+        setRevealTriggered(false)
+        setResults(buildInitialResults(apiKeys, mode))
+      }
+
+      if (mode === EXECUTION_MODES.SEQUENTIAL) {
+        for (const prov of PROVIDERS) {
+          if (runId !== runGenerationRef.current) break
+          if (startedInRunRef.current.has(prov.id)) continue
+          startedInRunRef.current.add(prov.id)
+
+          const configuredKey = (apiKeys?.[prov.id] || '').trim()
+          if (!configuredKey) {
+            await runProvider(prov, runId)
+            continue
+          }
+
+          setResults((prev) => ({
+            ...prev,
+            [prov.id]: {
+              status: 'running',
+              loading: true,
+              content: null,
+              error: null,
+              duration: null,
+            },
+          }))
+
+          await runProvider(prov, runId)
+        }
+        return
+      }
+
+      PROVIDERS.forEach((prov) => {
+        startedInRunRef.current.add(prov.id)
+        runProvider(prov, runId)
+      })
+    },
+    [apiKeys, runProvider]
+  )
+
+  // Fire provider API calls according to the selected execution mode on mount
   useEffect(() => {
     if (!agent || !inputs || !apiKeys) return
 
-    PROVIDERS.forEach((prov) => runProvider(prov))
+    startBattle(executionMode)
 
-    // Cleanup: abort all pending requests when component unmounts
+    // Cleanup: cancel sequential queue and abort all pending requests on unmount
     return () => {
+      runGenerationRef.current += 1
       Object.values(abortControllersRef.current).forEach((controller) => {
         controller.abort()
       })
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleExecutionModeChange = (nextMode) => {
+    const normalized = normalizeBattleExecutionMode(nextMode)
+    setExecutionMode(normalized)
+    setBattleExecutionMode(normalized)
+
+    if (normalized === EXECUTION_MODES.PARALLEL) {
+      const runId = runGenerationRef.current
+      PROVIDERS.forEach((prov) => {
+        if (startedInRunRef.current.has(prov.id)) return
+        startedInRunRef.current.add(prov.id)
+        const configuredKey = (apiKeys?.[prov.id] || '').trim()
+        if (configuredKey) {
+          setResults((prev) => ({
+            ...prev,
+            [prov.id]: {
+              status: 'running',
+              loading: true,
+              content: null,
+              error: null,
+              duration: null,
+            },
+          }))
+        }
+        runProvider(prov, runId)
+      })
+    }
+  }
 
   // Retry just one provider's panel: clears only that panel's output/error
   // state and re-fires runAgent for that provider alone.
@@ -268,12 +416,19 @@ export default function BattleModeArena() {
     const prov = PROVIDERS.find((p) => p.id === providerId)
     if (!prov) return
 
+    startedInRunRef.current.add(providerId)
     setResults((prev) => ({
       ...prev,
-      [providerId]: { loading: true, content: null, error: null, duration: null },
+      [providerId]: {
+        status: 'running',
+        loading: true,
+        content: null,
+        error: null,
+        duration: null,
+      },
     }))
 
-    runProvider(prov)
+    runProvider(prov, runGenerationRef.current)
   }
 
   const handlePickWinner = (providerId) => {
@@ -379,6 +534,46 @@ export default function BattleModeArena() {
             <span className="dark:text-text-primary text-gray-900 font-semibold">{agent.name}</span>{' '}
             across your configured providers
           </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <div
+              role="group"
+              aria-label="Execution mode"
+              className="inline-flex border dark:border-border border-gray-300 dark:bg-surface-card bg-white"
+            >
+              <button
+                type="button"
+                aria-pressed={executionMode === EXECUTION_MODES.PARALLEL}
+                onClick={() => handleExecutionModeChange(EXECUTION_MODES.PARALLEL)}
+                className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  executionMode === EXECUTION_MODES.PARALLEL
+                    ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white'
+                    : 'dark:text-text-muted text-gray-700 hover:dark:text-white hover:text-gray-900'
+                }`}
+              >
+                Parallel
+              </button>
+              <button
+                type="button"
+                aria-pressed={executionMode === EXECUTION_MODES.SEQUENTIAL}
+                onClick={() => handleExecutionModeChange(EXECUTION_MODES.SEQUENTIAL)}
+                className={`px-3 py-1.5 text-xs font-semibold border-l dark:border-border border-gray-300 transition-colors ${
+                  executionMode === EXECUTION_MODES.SEQUENTIAL
+                    ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white'
+                    : 'dark:text-text-muted text-gray-700 hover:dark:text-white hover:text-gray-900'
+                }`}
+              >
+                Sequential
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => startBattle(executionMode, { resetResults: true })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border dark:border-border border-gray-300 dark:bg-surface-card bg-white dark:text-text-secondary text-gray-800 hover:border-gray-400 transition-colors"
+            >
+              <RefreshCw size={12} aria-hidden="true" />
+              Re-run Battle
+            </button>
+          </div>
         </div>
 
         {/* Prompt Comparison Viewer */}
@@ -625,6 +820,14 @@ export default function BattleModeArena() {
                       {prov.label}
                     </h2>
 
+                    <span
+                      data-testid={`arena-status-${prov.id}`}
+                      data-status={r.status}
+                      className={`text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 border ${STATUS_STYLES[r.status]}`}
+                    >
+                      {STATUS_LABELS[r.status]}
+                    </span>
+
                     {isFirstFinisher && (
                       <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-300 bg-zinc-400/10 border border-zinc-400/30 px-2 py-0.5 battle-badge-pop">
                         <Zap size={10} />
@@ -632,7 +835,7 @@ export default function BattleModeArena() {
                       </span>
                     )}
 
-                    {(r.duration || r.error) && !r.loading && (
+                    {!r.loading && r.status !== 'queued' && (
                       <div className="ml-auto flex items-center gap-2">
                         {r.duration && (
                           <span className="text-[11px] dark:text-text-muted text-gray-700 font-medium">
@@ -653,6 +856,15 @@ export default function BattleModeArena() {
 
                   {/* Content */}
                   <div className="flex-1 p-5 overflow-y-auto max-h-[60vh]">
+                    {r.status === 'queued' && (
+                      <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
+                        <Clock size={24} className="dark:text-text-muted text-gray-600" />
+                        <span className="text-xs dark:text-text-muted text-gray-700 font-medium">
+                          Queued — waiting for previous provider...
+                        </span>
+                      </div>
+                    )}
+
                     {r.loading && (
                       <div className="flex flex-col items-center justify-center py-16 gap-3">
                         <Loader2 size={28} className={`animate-spin ${prov.loaderColor}`} />
