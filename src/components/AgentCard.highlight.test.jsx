@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { expectNoA11yViolations } from '../test/a11y'
 
 vi.mock('../lib/useFavorites', () => ({
   useFavorites: () => ({ isFavorite: () => false, toggleFavorite: vi.fn() }),
@@ -76,5 +77,56 @@ describe('AgentCard search highlighting', () => {
     const link = screen.getByRole('link', { name: /Blank Agent/ })
     expect(link.querySelector('mark')).toBeNull()
     expect(document.body).not.toHaveTextContent('Matches search "description"')
+  })
+
+  it('highlights category in grid variant and handles tricky regex characters safely', () => {
+    const trickyAgent = {
+      id: 'cpp-helper',
+      name: 'C++ (Compiler) *Pro*',
+      description: 'Reviews C++ (template) *macros* safely',
+      category: 'C++ / Systems',
+      provider: 'openai',
+      icon: 'Bot',
+    }
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <AgentCard agent={trickyAgent} variant="grid" searchQuery="c++" />
+      </MemoryRouter>
+    )
+
+    const link = screen.getByRole('link', { name: /C\+\+ \(Compiler\) \*Pro\*/ })
+    expect([...link.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
+      'C++',
+      'C++',
+      'C++',
+    ])
+
+    for (const query of ['(', '*']) {
+      rerender(
+        <MemoryRouter>
+          <AgentCard agent={trickyAgent} variant="row" searchQuery={query} />
+        </MemoryRouter>
+      )
+      const marks = [...screen.getByRole('link').querySelectorAll('mark')]
+      expect(marks.length).toBeGreaterThan(0)
+      expect(marks.every((mark) => mark.textContent === query)).toBe(true)
+    }
+  })
+
+  it('keeps DOM accessible with no aria violations when highlights are active', async () => {
+    const { container, rerender } = renderCard({ variant: 'row', searchQuery: 'grid' })
+    for (const mark of container.querySelectorAll('mark')) {
+      expect(mark.getAttributeNames().filter((attr) => attr.startsWith('aria-'))).toEqual([])
+      expect(mark).not.toHaveAttribute('role')
+    }
+    await expectNoA11yViolations(container)
+
+    rerender(
+      <MemoryRouter>
+        <AgentCard agent={agent} variant="grid" searchQuery="engineering" />
+      </MemoryRouter>
+    )
+    await expectNoA11yViolations(container)
   })
 })

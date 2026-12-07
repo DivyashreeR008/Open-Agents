@@ -223,6 +223,30 @@ export default function HomePage() {
     return favorites.map((id) => agents.find((a) => a.id === id)).filter(Boolean)
   }, [favorites, agents])
 
+  // Pre-index searchable agent text once per catalogue load so filtering 870+ agents stays fast.
+  const searchableByAgent = useMemo(() => {
+    const index = new Map()
+    for (const agent of agents) {
+      const provider = agent.provider || 'any'
+      index.set(
+        agent,
+        [
+          agent.name,
+          agent.description,
+          agent.category,
+          agent.id,
+          agent.model,
+          providerLabels[provider],
+          provider,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+      )
+    }
+    return index
+  }, [agents])
+
   // Filter agents based on search + category
   const filteredAgents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -249,26 +273,14 @@ export default function HomePage() {
 
       if (!q) return true
 
-      const searchableText = [
-        agent.name,
-        agent.description,
-        agent.category,
-        agent.id,
-        agent.model,
-        providerLabels[provider],
-        provider,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-
-      return searchableText.includes(q)
+      return (searchableByAgent.get(agent) || '').includes(q)
     })
   }, [
     activeCollectionId,
     agents,
     collections,
     getAgentCollectionId,
+    searchableByAgent,
     searchQuery,
     selectedCategory,
     selectedProvider,
