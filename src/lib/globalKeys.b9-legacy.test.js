@@ -34,4 +34,13 @@ describe('legacy session key expiry', () => {
     expect(getGlobalKeys().openai).toBe('')
     expect(sessionStorage.getItem(SESSION_KEY)).toBeNull()
   })
+
+  it('does not wrap a whitespace-only legacy session value as a live credential', async () => {
+    const { getAvailableProviders } = await import('./globalKeys')
+    sessionStorage.setItem(SESSION_KEY, '   ')
+
+    expect(getGlobalKeys().openai).toBe('   ')
+    expect(sessionStorage.getItem(SESSION_KEY)).toBe('   ')
+    expect(getAvailableProviders()).toEqual([])
+  })
 })

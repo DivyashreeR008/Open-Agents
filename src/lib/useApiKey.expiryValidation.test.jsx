@@ -16,8 +16,12 @@ describe('API key expiry and format contract', () => {
     expect(validateApiKeyFormat('anthropic', 'sk-ant-live')).toBe('')
     expect(validateApiKeyFormat('gemini', 'AIzaSyLive')).toBe('')
     expect(validateApiKeyFormat('openrouter', 'sk-or-v1-live')).toBe('')
+    expect(validateApiKeyFormat('openai', null)).toBe('')
     expect(validateApiKeyFormat('openai', 'sk-ant-live')).toContain('Anthropic key')
     expect(validateApiKeyFormat('gemini', 'sk-proj-live')).toContain('Gemini key')
+    expect(validateApiKeyFormat('openai', 'unrecognized-prefix')).toContain(
+      'Expected a key starting with sk-.'
+    )
   })
 
   it('refuses to persist a mismatched key and clears the save opt-in', () => {

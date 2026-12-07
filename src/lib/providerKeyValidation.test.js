@@ -29,4 +29,21 @@ describe('provider key validation', () => {
       expect(validateProviderKey(provider, key)).toMatch(expected)
     })
   })
+
+  it('gives the expected prefix hint for unrecognized key formats and ignores non-strings', () => {
+    expect(validateProviderKey('openai', 'token-xyz')).toBe(
+      'This does not look like an OpenAI key. Expected a key starting with sk-.'
+    )
+    expect(validateProviderKey('anthropic', 'token-xyz')).toBe(
+      'This does not look like an Anthropic key. Expected a key starting with sk-ant-.'
+    )
+    expect(validateProviderKey('gemini', 'token-xyz')).toBe(
+      'This does not look like an Gemini key. Expected a key starting with AIza.'
+    )
+    expect(validateProviderKey('openrouter', 'token-xyz')).toBe(
+      'This does not look like an OpenRouter key. Expected a key starting with sk-or-.'
+    )
+    expect(validateProviderKey('openai', null)).toBe('')
+    expect(validateProviderKey('openai', 12345)).toBe('')
+  })
 })
