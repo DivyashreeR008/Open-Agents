@@ -205,14 +205,36 @@ const ERROR_MESSAGES = {
   503: 'The API service is temporarily unavailable. Try again in a minute.',
 }
 
-// Retry policy for rate limited (429) responses. Only the request itself is
-// retried, which happens before any response body is read, so the streaming
-// path can never replay chunks the user has already seen.
+// Retry policy for transient failures: rate limits (429), 5xx responses,
+// and network errors. Only the request itself is retried, which happens
+// before any response body is read, so the streaming path can never replay
+// chunks the user has already seen. Waits use exponential backoff with full
+// jitter; a Retry-After the provider asks for is honoured exactly instead.
 const MAX_ATTEMPTS = 3
 const BASE_RETRY_DELAY_MS = 1000
 // If the provider asks us to wait longer than this, don't sit on a spinner for
 // minutes: stop and tell the user how long to wait instead.
 const MAX_RETRY_DELAY_MS = 20000
+
+/**
+ * Work out how long to wait before the next retry, in ms.
+ *
+ * Full jitter: the wait is a random fraction of the exponential backoff
+ * (base * 2^(attempt - 1), capped), so clients that hit the limit together
+ * do not retry in lockstep and hammer the provider again at the same instant.
+ * A Retry-After the provider asked for is honoured exactly instead — it is
+ * the provider's own instruction, not our guess.
+ *
+ * @param {number} attempt 1-based attempt that just failed
+ * @param {number|null} retryAfterMs provider-requested wait, or null
+ * @param {function} [random=Math.random] () => [0, 1), injectable for tests
+ * @returns {number}
+ */
+export function computeRetryDelayMs(attempt, retryAfterMs = null, random = Math.random) {
+  if (retryAfterMs != null) return retryAfterMs
+  const ceiling = Math.min(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1), MAX_RETRY_DELAY_MS)
+  return Math.round(random() * ceiling)
+}
 
 /**
  * Work out whether a failed response is a short-lived rate limit, an
@@ -351,6 +373,22 @@ async function handleErrorResponse(response, provider = 'unknown', retries = 0) 
       ? ERROR_MESSAGES[response.status]
       : `API returned status ${response.status}. Please check your configuration.`
 
+  // A 5xx is transient by definition, so fetchWithRetry gets another attempt.
+  // Mark it retryable and remember any Retry-After the provider sent.
+  if (response.status >= 500) {
+    const retryAfterMs = getRetryAfterMs(response, detail)
+    let message = friendlyMessage
+    if (retries > 0) {
+      message += ` Retried ${retries} time${retries === 1 ? '' : 's'} and the server is still returning errors.`
+    }
+    const error = new Error(detail ? `${message}\n\nDetails: ${detail}` : message)
+    error.type = 'server_error'
+    error.status = response.status
+    error.provider = provider
+    error.retryAfterMs = retryAfterMs
+    throw error
+  }
+
   throw new Error(detail ? `${friendlyMessage}\n\nDetails: ${detail}` : friendlyMessage)
 }
 
@@ -374,24 +412,65 @@ function sleep(ms, signal) {
 }
 
 /**
- * fetch() that retries rate limited (429) responses with backoff, up to
- * MAX_ATTEMPTS tries in total. Quota failures and every other error are
- * thrown straight away. Resolves with the first OK response.
+ * fetch() that retries transient failures with exponential backoff and full
+ * jitter, up to MAX_ATTEMPTS tries in total. Retried: rate limits (429,
+ * unless the provider says the quota is exhausted), 5xx responses, and
+ * network errors. Auth failures (401), quota failures, and every other 4xx
+ * are thrown straight away. Resolves with the first OK response.
+ *
+ * @returns {Promise<{response: Response, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ *   every wait that happened before the successful attempt, so callers can
+ *   surface the attempts in the execution trace. A failure thrown after the
+ *   retries are exhausted carries the same list on `error.retries`.
  */
 async function fetchWithRetry(url, init, provider) {
+  const retries = []
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(url, init)
-    if (response.ok) return response
+    let response
+    try {
+      response = await fetch(url, init)
+    } catch (error) {
+      // The request never reached the provider (offline, DNS, dropped
+      // connection). Anything that is not a network error — an abort, a bad
+      // header — is the caller's problem, not a retryable one.
+      if (!isNetworkError(error) || attempt >= MAX_ATTEMPTS) {
+        error.retries = retries
+        throw error
+      }
+      const delay = computeRetryDelayMs(attempt)
+      retries.push({ attempt, status: 'network', delayMs: delay })
+      try {
+        await sleep(delay, init.signal)
+      } catch (sleepError) {
+        sleepError.retries = retries
+        throw sleepError
+      }
+      continue
+    }
+    if (response.ok) return { response, retries }
 
     try {
       await handleErrorResponse(response, provider, attempt - 1)
     } catch (error) {
-      if (error?.type !== 'rate_limited' || attempt >= MAX_ATTEMPTS) throw error
+      const retryable = error?.type === 'rate_limited' || error?.type === 'server_error'
+      if (!retryable || attempt >= MAX_ATTEMPTS) {
+        error.retries = retries
+        throw error
+      }
 
-      const delay = error.retryAfterMs ?? BASE_RETRY_DELAY_MS * 2 ** (attempt - 1)
-      if (delay > MAX_RETRY_DELAY_MS) throw error
+      const delay = error.retryAfterMs ?? computeRetryDelayMs(attempt)
+      if (delay > MAX_RETRY_DELAY_MS) {
+        error.retries = retries
+        throw error
+      }
 
-      await sleep(delay, init.signal)
+      retries.push({ attempt, status: response.status, delayMs: delay })
+      try {
+        await sleep(delay, init.signal)
+      } catch (sleepError) {
+        sleepError.retries = retries
+        throw sleepError
+      }
     }
   }
 }
@@ -405,7 +484,7 @@ async function fetchWithRetry(url, init, provider) {
  * @param {string} params.apiKey
  * @param {string} params.systemPrompt
  * @param {string} params.userMessage
- * @returns {Promise<{content: string, tokens: number, duration: number}>}
+ * @returns {Promise<{content: string, tokens: number, duration: number, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
  */
 export async function runAgent(
   { provider, model, apiKey, systemPrompt, userMessage },
@@ -430,7 +509,7 @@ export async function runAgent(
   const startTime = performance.now()
 
   try {
-    const response = await fetchWithRetry(
+    const { response, retries } = await fetchWithRetry(
       url,
       {
         method: 'POST',
@@ -453,12 +532,16 @@ export async function runAgent(
       content: parsed.content,
       tokens: parsed.tokens,
       duration,
+      retries,
     }
   } catch (error) {
     if (isNetworkError(error)) {
-      throw new Error("Couldn't reach the API. Check your internet connection and try again.", {
-        cause: error,
-      })
+      const connectionError = new Error(
+        "Couldn't reach the API. Check your internet connection and try again.",
+        { cause: error }
+      )
+      connectionError.retries = error.retries ?? []
+      throw connectionError
     }
     throw error
   }
@@ -476,7 +559,7 @@ export async function runAgent(
  * @param {string} params.userMessage
  * @param {(text: string) => void} params.onChunk — called with each token/chunk
  * @param {AbortSignal} [params.signal] — optional AbortSignal to cancel streaming
- * @returns {Promise<{content: string, duration: number}>}
+ * @returns {Promise<{content: string, duration: number, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
  */
 export async function streamAgent({
   provider,
@@ -514,7 +597,7 @@ export async function streamAgent({
   try {
     // Retries only wrap the request itself. Once we have an OK response and
     // start reading chunks, a failure is never retried (it would replay text).
-    const response = await fetchWithRetry(
+    const { response, retries } = await fetchWithRetry(
       url,
       {
         method: 'POST',
@@ -598,16 +681,20 @@ export async function streamAgent({
     return {
       content: fullContent,
       duration,
+      retries,
     }
   } catch (error) {
     if (error.name === 'AbortError') {
       const duration = Math.round(performance.now() - startTime)
-      return { content: fullContent, duration }
+      return { content: fullContent, duration, retries: error.retries ?? [] }
     }
     if (isNetworkError(error)) {
-      throw new Error("Couldn't reach the API. Check your internet connection and try again.", {
-        cause: error,
-      })
+      const connectionError = new Error(
+        "Couldn't reach the API. Check your internet connection and try again.",
+        { cause: error }
+      )
+      connectionError.retries = error.retries ?? []
+      throw connectionError
     }
     throw error
   }

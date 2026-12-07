@@ -289,7 +289,12 @@ export default function WorkflowRunner() {
           systemPrompt: step.agent.systemPrompt,
           userMessage: currentInput,
         })
-        execSteps[i] = { ...execSteps[i], status: 'done', output: result.content }
+        execSteps[i] = {
+          ...execSteps[i],
+          status: 'done',
+          output: result.content,
+          retries: result.retries ?? [],
+        }
         syncSteps()
         recordAnalyticsRun({
           agentId: step.agent.id,
@@ -311,7 +316,12 @@ export default function WorkflowRunner() {
           }
         }
       } catch (err) {
-        execSteps[i] = { ...execSteps[i], status: 'failed', error: err.message }
+        execSteps[i] = {
+          ...execSteps[i],
+          status: 'failed',
+          error: err.message,
+          retries: err.retries ?? [],
+        }
         syncSteps()
         failed = true
         break
@@ -525,6 +535,15 @@ export default function WorkflowRunner() {
                 </div>
 
                 {/* Step Body */}
+                {step.retries?.length > 0 && (
+                  <div className="px-4 pt-3">
+                    <p className="text-[11px] dark:text-text-muted text-gray-400">
+                      Retried {step.retries.length} time{step.retries.length === 1 ? '' : 's'}
+                      {` (${step.retries.map((retry) => retry.status).join(', ')})`}
+                    </p>
+                  </div>
+                )}
+
                 {step.status === 'running' && (
                   <div className="p-4 text-center">
                     <div className="flex items-center justify-center gap-2">
