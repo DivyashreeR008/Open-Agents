@@ -1,38 +1,39 @@
+import { findHighlightRanges } from '../lib/highlightText'
+
 /**
  * Render text with case-insensitive query matches wrapped in <mark>.
  *
- * The original casing is preserved, repeated matches are all marked, and the
- * query is treated as literal text rather than a regular expression.
+ * The original casing is preserved, repeated and overlapping matches are
+ * handled safely without nested marks, and queries are matched literally
+ * rather than compiled into regular expressions (preventing ReDoS).
  */
 export default function HighlightedText({ text, query }) {
   const value = String(text ?? '')
-  const needle = String(query ?? '').trim()
+  const ranges = findHighlightRanges(value, query)
 
-  if (!needle) return value
+  if (ranges.length === 0) return value
 
-  const lowerValue = value.toLowerCase()
-  const lowerNeedle = needle.toLowerCase()
   const parts = []
   let cursor = 0
-  let matchIndex = lowerValue.indexOf(lowerNeedle)
-  let matchNumber = 0
 
-  while (matchIndex !== -1) {
-    if (matchIndex > cursor) {
-      parts.push(value.slice(cursor, matchIndex))
+  ranges.forEach(({ start, end }, matchNumber) => {
+    if (start > cursor) {
+      parts.push(value.slice(cursor, start))
     }
     parts.push(
-      <mark key={`match-${matchNumber}`} className="bg-zinc-200 text-inherit dark:bg-zinc-700">
-        {value.slice(matchIndex, matchIndex + needle.length)}
+      <mark
+        key={`match-${matchNumber}`}
+        className="bg-zinc-200 text-zinc-950 dark:bg-zinc-700 dark:text-white"
+      >
+        {value.slice(start, end)}
       </mark>
     )
-    matchNumber += 1
-    cursor = matchIndex + needle.length
-    matchIndex = lowerValue.indexOf(lowerNeedle, cursor)
+    cursor = end
+  })
+
+  if (cursor < value.length) {
+    parts.push(value.slice(cursor))
   }
 
-  if (matchNumber === 0) return value
-
-  parts.push(value.slice(cursor))
   return parts
 }
