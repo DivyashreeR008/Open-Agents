@@ -36,6 +36,7 @@ import {
   getEmailLogs,
 } from '../lib/automationsService'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { PAUSE_AFTER_FAILED_WINDOWS, describeAttempt } from '../lib/runRetry'
 import AutomationRunDrawer from '../components/AutomationRunDrawer'
 import CreateAutomationModal from '../components/CreateAutomationModal'
 import {
@@ -323,6 +324,16 @@ export default function AutomationDetailPage() {
         </div>
       </div>
 
+      {automation.pausedReason === 'repeated_failures' && !automation.enabled && (
+        <div
+          role="status"
+          className="p-3 text-xs border border-zinc-500/30 bg-zinc-500/5 text-zinc-700 dark:text-zinc-300"
+        >
+          Paused after {PAUSE_AFTER_FAILED_WINDOWS} scheduled runs failed in a row. Check the last
+          error in the history, fix it, then resume the automation.
+        </div>
+      )}
+
       {testEmailStatus && (
         <div className="p-3 text-xs font-semibold bg-zinc-500/10 border border-zinc-500/20 text-zinc-500 flex items-center gap-2">
           <CheckCircle2 size={15} />
@@ -487,6 +498,11 @@ export default function AutomationDetailPage() {
                               catch-up
                             </span>
                           )}
+                          {(run.attempt > 1 || run.decision) && describeAttempt(run) && (
+                            <span className="ml-1.5 text-[10px] font-semibold uppercase text-gray-500">
+                              {describeAttempt(run).label}
+                            </span>
+                          )}
                         </td>
                         <td className="px-5 py-3.5 font-medium text-gray-700 dark:text-gray-300">
                           {formatDate(run.startedAt)}
@@ -498,6 +514,11 @@ export default function AutomationDetailPage() {
                           {run.catchUp && run.scheduledFor && (
                             <span className="block text-[11px] font-normal text-gray-500 dark:text-gray-400">
                               was due {formatDate(run.scheduledFor)}
+                            </span>
+                          )}
+                          {run.decision && describeAttempt(run, formatDate)?.outcome && (
+                            <span className="block text-[11px] font-normal text-gray-500 dark:text-gray-400">
+                              {describeAttempt(run, formatDate).outcome}
                             </span>
                           )}
                         </td>
