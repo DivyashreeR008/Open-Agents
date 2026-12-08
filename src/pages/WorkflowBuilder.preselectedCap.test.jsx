@@ -36,5 +36,9 @@ describe('WorkflowBuilder preselected suite capacity', () => {
     expect(screen.getByText('5/5 agents')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(5)
     expect(screen.queryByRole('button', { name: /Add (first|next) agent/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'A workflow can chain up to 5 agents, so 1 agent was not added: Agent 6.'
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('pre-loaded 5 of 6 suite agents')
   })
 })

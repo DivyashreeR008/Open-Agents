@@ -61,10 +61,12 @@ describe('WorkflowBuilder catalogue and blank draft edges', () => {
     expect(screen.queryByRole('button', { name: /Show \d+ more of/ })).not.toBeInTheDocument()
   })
 
-  it('keeps the suite banner but selects nothing when no id is known', async () => {
+  it('says nothing could be loaded and selects nothing when no id is known', async () => {
     renderPage({ preselectedAgents: ['missing-one', 'missing-two'] })
 
-    expect(await screen.findByText('Suite imported!')).toBeInTheDocument()
+    expect(await screen.findByText('No suite agents could be loaded.')).toBeInTheDocument()
+    expect(screen.queryByText('Suite imported!')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('missing-one, missing-two')
     expect(screen.getByText('0/5 agents')).toBeInTheDocument()
     expect(screen.queryAllByRole('button', { name: /^Remove / })).toEqual([])
     expect(screen.getByRole('button', { name: 'Save Workflow' })).toBeDisabled()
