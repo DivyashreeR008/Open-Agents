@@ -323,6 +323,50 @@ export function importAgent(listingId) {
   return draft
 }
 
+/**
+ * Take a listing off the marketplace shelf on this device. Drafts already
+ * imported from it are self-contained copies, so they keep working; they are
+ * only stamped with `sourceListingWithdrawnAt` so the UI can say where they
+ * came from. The listing's personal vote goes with it.
+ * @param {string} listingId
+ * @returns {{ listing: object, draftCount: number }|{ persisted: false }|null}
+ *   null when the listing no longer exists
+ */
+export function withdrawListing(listingId) {
+  const listings = loadListings()
+  const listing = listings.find((item) => item.id === listingId)
+  if (!listing) return null
+
+  const drafts = loadDrafts()
+  const affected = drafts.filter((draft) => draft.sourceListingId === listing.id)
+  const withdrawnAt = new Date().toISOString()
+
+  if (affected.length > 0) {
+    const marked = drafts.map((draft) =>
+      draft.sourceListingId === listing.id
+        ? { ...draft, sourceListingWithdrawnAt: withdrawnAt }
+        : draft
+    )
+    if (!saveJson(DRAFTS_KEY, marked)) return { persisted: false }
+  }
+
+  const remaining = listings.filter((item) => item.id !== listing.id)
+  if (!saveJson(LISTINGS_KEY, remaining)) {
+    // Keep the two stores in step: undo the draft stamp if the listing stayed.
+    if (affected.length > 0) saveJson(DRAFTS_KEY, drafts)
+    return { persisted: false }
+  }
+
+  const votes = loadVotes()
+  if (listing.id in votes) {
+    const rest = { ...votes }
+    delete rest[listing.id]
+    saveJson(VOTES_KEY, rest)
+  }
+
+  return { listing, draftCount: affected.length }
+}
+
 const DRAFT_PROVIDERS = ['openai', 'anthropic', 'gemini', 'openrouter', 'any']
 const PLACEHOLDER_PATTERN = /^YOUR_[A-Z0-9_]+_HERE$/
 
@@ -347,6 +391,9 @@ function normalizeDraft(draft) {
     pendingCredentialFields: pending,
     readyToRun: pending.length === 0,
     importedAt: typeof draft.importedAt === 'string' ? draft.importedAt : '',
+    ...(typeof draft.sourceListingWithdrawnAt === 'string'
+      ? { sourceListingWithdrawnAt: draft.sourceListingWithdrawnAt }
+      : {}),
   }
 }
 

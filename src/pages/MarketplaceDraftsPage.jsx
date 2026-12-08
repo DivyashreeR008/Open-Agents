@@ -76,6 +76,11 @@ export default function MarketplaceDraftsPage() {
                   ? `${draft.pendingCredentialFields.length} field(s) to complete`
                   : 'Ready to run'}
               </span>
+              {draft.sourceListingWithdrawnAt && (
+                <span className="mt-1 block text-[11px] text-zinc-500 dark:text-text-secondary">
+                  From a withdrawn listing. This copy still works.
+                </span>
+              )}
               <p className="mt-2.5 line-clamp-2 min-h-10 text-xs leading-relaxed text-zinc-500 dark:text-text-secondary">
                 {draft.description || 'No description.'}
               </p>
