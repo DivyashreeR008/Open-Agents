@@ -23,6 +23,7 @@ import {
   Sparkles,
   RefreshCw,
   CalendarX,
+  KeyRound,
   X,
 } from 'lucide-react'
 import {
@@ -450,6 +451,11 @@ export default function AutomationsPage() {
                           <Mail size={10} /> Email
                         </span>
                       )}
+                      {!auto.hasKey && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 border border-zinc-500/50 text-zinc-700 dark:text-zinc-300 flex items-center gap-1">
+                          <KeyRound size={10} aria-hidden="true" /> Needs API key
+                        </span>
+                      )}
                       {summarizeHistory(autoRuns).missed > 0 && (
                         <span className="text-[10px] font-semibold px-2 py-0.5 border border-dashed border-zinc-500/50 text-zinc-500 flex items-center gap-1">
                           <CalendarX size={10} /> {summarizeHistory(autoRuns).missed} missed
@@ -503,6 +509,27 @@ export default function AutomationsPage() {
                       </span>
                     </div>
                   </div>
+
+                  {!auto.hasKey && (
+                    <div className="mt-3 flex items-center justify-between gap-3 p-3 border border-zinc-500/30 bg-zinc-500/5 text-xs text-zinc-700 dark:text-zinc-300">
+                      <span>
+                        {auto.enabled
+                          ? 'Runs are skipped until the API key is added again.'
+                          : 'Add the API key again before resuming.'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingAutomation(auto)
+                          setIsCreateModalOpen(true)
+                        }}
+                        aria-label={`Restore API key for ${auto.name}`}
+                        className="flex-shrink-0 px-2.5 py-1 font-semibold border border-zinc-500/40 hover:bg-zinc-500/10 transition-colors"
+                      >
+                        Restore key
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Bottom Actions Toolbar */}

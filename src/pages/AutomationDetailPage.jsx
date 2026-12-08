@@ -323,6 +323,22 @@ export default function AutomationDetailPage() {
         </div>
       </div>
 
+      {!automation.hasKey && (
+        <div className="p-3 text-xs border border-zinc-500/30 bg-zinc-500/5 text-zinc-700 dark:text-zinc-300 flex items-center justify-between gap-3">
+          <span>
+            This automation has no API key. Scheduled runs are skipped and recorded in the history
+            until you add the key again.
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsEditModalOpen(true)}
+            className="flex-shrink-0 px-2.5 py-1 font-semibold border border-zinc-500/40 hover:bg-zinc-500/10 transition-colors"
+          >
+            Restore key
+          </button>
+        </div>
+      )}
+
       {testEmailStatus && (
         <div className="p-3 text-xs font-semibold bg-zinc-500/10 border border-zinc-500/20 text-zinc-500 flex items-center gap-2">
           <CheckCircle2 size={15} />
