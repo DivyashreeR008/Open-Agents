@@ -23,6 +23,8 @@ import {
 import { clearAutomationKeys } from '../lib/automationsService'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard'
+import ConfirmDialog from '../components/ConfirmDialog'
 import openaiLogo from '../assets/openai.svg'
 import anthropicLogo from '../assets/anthropic.svg'
 import geminiLogo from '../assets/gemini.svg'
@@ -75,11 +77,15 @@ function formatProviderList(providerIds) {
   return providerIds.map((id) => PROVIDER_LABEL_BY_ID[id] || id).join(', ')
 }
 
+const EMPTY_KEYS = { openai: '', anthropic: '', gemini: '', openrouter: '' }
+
 export default function SettingsPage() {
   useDocumentTitle('Settings')
 
   // ── Form state
   const [keys, setKeys] = useState({ openai: '', anthropic: '', gemini: '', openrouter: '' })
+  // What is stored right now. A field differing from it is an unsaved edit.
+  const [baseline, setBaseline] = useState(EMPTY_KEYS)
   const [defaultProvider, setDefaultProvider] = useState('')
   const [showKey, setShowKey] = useState({
     openai: false,
@@ -99,6 +105,9 @@ export default function SettingsPage() {
   const [storageStatus, setStorageStatus] = useState(() => getKeyStorageStatus())
   const [confirmClearAll, setConfirmClearAll] = useState(false)
   const [confirmClearProvider, setConfirmClearProvider] = useState(null)
+  const unsavedProviders = PROVIDERS.filter((p) => keys[p.id] !== baseline[p.id])
+  const dirty = unsavedProviders.length > 0
+  const guard = useUnsavedChangesGuard(dirty)
   const messageTimer = useRef(null)
   const clearAllTriggerRef = useRef(null)
   const clearAllConfirmRef = useRef(null)
@@ -139,12 +148,14 @@ export default function SettingsPage() {
   // ── Load from localStorage on mount
   useEffect(() => {
     const stored = getGlobalKeys()
-    setKeys({
+    const loaded = {
       openai: stored.openai || '',
       anthropic: stored.anthropic || '',
       gemini: stored.gemini || '',
       openrouter: stored.openrouter || '',
-    })
+    }
+    setKeys(loaded)
+    setBaseline(loaded)
     setDefaultProvider(stored.defaultProvider || '')
     setSavedStatus({
       openai: !!stored.openai,
@@ -182,6 +193,13 @@ export default function SettingsPage() {
         openrouter: !!current.openrouter,
       })
       setStorageStatus(getKeyStorageStatus())
+      // Every field the storage layer took (or that was empty) is now settled;
+      // a field that failed to save stays an unsaved edit.
+      setBaseline((prev) =>
+        Object.fromEntries(
+          PROVIDERS.map((p) => [p.id, failed.includes(p.id) ? prev[p.id] : keys[p.id]])
+        )
+      )
 
       const parts = []
       if (stored.length > 0) {
@@ -219,6 +237,7 @@ export default function SettingsPage() {
   const handleClearKey = async (provider) => {
     clearGlobalKey(provider)
     setKeys((prev) => ({ ...prev, [provider]: '' }))
+    setBaseline((prev) => ({ ...prev, [provider]: '' }))
     setSavedStatus((prev) => ({ ...prev, [provider]: false }))
     setConfirmClearProvider(null)
     // clearGlobalKey already removes a preference that pointed at this
@@ -241,7 +260,8 @@ export default function SettingsPage() {
 
   const handleClearAll = async () => {
     clearAllGlobalKeys()
-    setKeys({ openai: '', anthropic: '', gemini: '', openrouter: '' })
+    setKeys(EMPTY_KEYS)
+    setBaseline(EMPTY_KEYS)
     setDefaultProvider('')
     setSavedStatus({ openai: false, anthropic: false, gemini: false, openrouter: false })
     setConfirmClearProvider(null)
@@ -302,6 +322,13 @@ export default function SettingsPage() {
           <div className="flex items-center gap-2">
             <KeyRound size={16} className="text-zinc-600 dark:text-zinc-300" />
             <h2 className="text-sm font-bold dark:text-text-primary text-gray-900">API Keys</h2>
+            {dirty && (
+              <span
+                className="text-[10px] font-bold px-1.5 py-0.5 bg-amber-500/10 text-amber-700 border border-amber-500/30 dark:text-amber-300"
+              >
+                Unsaved changes
+              </span>
+            )}
           </div>
           <p className="text-xs dark:text-text-secondary text-gray-500 mt-0.5">
             Add keys for the providers you use. You only need one to get started.
@@ -440,6 +467,7 @@ export default function SettingsPage() {
             className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 transition-all duration-150 active:scale-[0.97]"
           >
             Save Keys
+            {dirty && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
           </button>
         </div>
       </section>
@@ -566,6 +594,20 @@ export default function SettingsPage() {
           )}
         </div>
       </section>
+      {guard.pending && (
+        <ConfirmDialog
+          title="Leave without saving?"
+          description={`You have unsaved changes to the ${formatProviderList(
+            unsavedProviders.map((p) => p.id)
+          )} key${unsavedProviders.length === 1 ? '' : 's'}. Leaving now discards ${
+            unsavedProviders.length === 1 ? 'it' : 'them'
+          }; nothing typed here is stored until you press Save Keys.`}
+          confirmLabel="Leave without saving"
+          cancelLabel="Keep editing"
+          onConfirm={guard.leave}
+          onClose={guard.stay}
+        />
+      )}
     </div>
   )
 }
