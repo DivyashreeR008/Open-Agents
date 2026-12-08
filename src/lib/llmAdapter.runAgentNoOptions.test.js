@@ -27,6 +27,7 @@ describe('runAgent optional request options', () => {
 
     expect(result).toMatchObject({ content: 'answer', tokens: 5 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock.mock.calls[0][1].signal).toBeUndefined()
+    // The adapter always supplies its own signal so a timeout can cancel the request.
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false)
   })
 })

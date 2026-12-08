@@ -112,9 +112,12 @@ describe('runAgent requests', () => {
 
   it('forwards the abort signal', async () => {
     const fetch = stub(reply({}))
-    const { signal } = new AbortController()
-    await ask({}, { signal })
-    expect(sent(fetch).init.signal).toBe(signal)
+    const controller = new AbortController()
+    await ask({}, { signal: controller.signal })
+    const sentSignal = sent(fetch).init.signal
+    expect(sentSignal.aborted).toBe(false)
+    controller.abort()
+    expect(sentSignal.aborted).toBe(true)
   })
 })
 

@@ -149,7 +149,13 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
       setResults((prev) =>
         prev.map((row, index) =>
           indexes.includes(index)
-            ? { ...row, status: 'waiting', output: undefined, error: undefined }
+            ? {
+                ...row,
+                status: 'waiting',
+                output: undefined,
+                error: undefined,
+                transient: undefined,
+              }
             : row
         )
       )
@@ -492,6 +498,12 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
               )}
               {r.status === 'failed' && r.error && (
                 <div className="px-3 py-2 text-xs text-zinc-400">{r.error}</div>
+              )}
+              {r.status === 'failed' && r.transient && (
+                <div className="px-3 pb-2 text-xs text-amber-700 dark:text-amber-200">
+                  Temporary problem, not a problem with this row. Use Retry unfinished to run it
+                  again.
+                </div>
               )}
               {r.status === 'cancelled' && (
                 <div className="px-3 py-2 text-xs text-amber-700 dark:text-amber-200">

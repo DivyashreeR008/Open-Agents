@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 describe('one-shot abort handling', () => {
-  it('passes the signal to fetch and rethrows an AbortError', async () => {
+  it('rethrows an AbortError and gives fetch a signal that follows the caller', async () => {
     const controller = new AbortController()
     const fetchMock = vi
       .fn()
@@ -24,7 +24,10 @@ describe('one-shot abort handling', () => {
     await expect(runAgent(args, { signal: controller.signal })).rejects.toMatchObject({
       name: 'AbortError',
     })
-    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal)
+    const sentSignal = fetchMock.mock.calls[0][1].signal
+    expect(sentSignal.aborted).toBe(false)
+    controller.abort()
+    expect(sentSignal.aborted).toBe(true)
   })
 
   it('does not retry an aborted request', async () => {
