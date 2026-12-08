@@ -5,12 +5,11 @@ describe('automation run malformed store', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => localStorage.clear())
 
-  it('falls back to seed runs when stored run JSON is corrupt', () => {
+  it('falls back to an empty history (no invented runs) when stored run JSON is corrupt', () => {
     localStorage.setItem('oa_automation_runs_v2', '[broken')
     const runs = loadRuns()
 
     expect(Array.isArray(runs)).toBe(true)
-    expect(runs.length).toBeGreaterThan(0)
-    expect(runs[0]).toHaveProperty('automationId')
+    expect(runs).toEqual([])
   })
 })

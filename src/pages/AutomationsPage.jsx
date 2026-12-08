@@ -32,6 +32,8 @@ import {
   deleteAutomation,
   runAutomationNow,
   initAutomationEngine,
+  addExampleAutomations,
+  removeExampleAutomations,
 } from '../lib/automationsService'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import CreateAutomationModal from '../components/CreateAutomationModal'
@@ -89,6 +91,16 @@ export default function AutomationsPage() {
     reloadData()
   }
 
+  const handleAddExamples = () => {
+    addExampleAutomations()
+    reloadData()
+  }
+
+  const handleRemoveExamples = async () => {
+    await removeExampleAutomations()
+    reloadData()
+  }
+
   const handleRunNow = async (id) => {
     setRunningMap((prev) => ({ ...prev, [id]: true }))
     try {
@@ -110,6 +122,7 @@ export default function AutomationsPage() {
 
   // KPIs
   const totalCount = automations.length
+  const exampleCount = automations.filter((a) => a.example === true).length
   const activeCount = automations.filter((a) => a.enabled).length
   // Missed and skipped windows did not run, so they are not counted as runs here.
   const totalRunsCount = runs.filter((r) => !isUnexecutedRun(r)).length
@@ -338,6 +351,29 @@ export default function AutomationsPage() {
         </div>
       </div>
 
+      {/* Example content notice */}
+      {exampleCount > 0 && (
+        <div
+          role="note"
+          className="p-3 sm:p-4 border border-dashed dark:border-border/80 border-gray-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <p className="text-xs text-gray-600 dark:text-gray-300">
+            {exampleCount === 1
+              ? '1 example automation is shown'
+              : `${exampleCount} example automations are shown`}
+            . Examples are placeholders to show how a schedule looks. They have no key and no run
+            history, and they never run until you add a key and resume them.
+          </p>
+          <button
+            type="button"
+            onClick={handleRemoveExamples}
+            className="h-8 px-3 text-xs font-semibold border border-zinc-500/40 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-500/10 transition-colors shrink-0"
+          >
+            Remove examples
+          </button>
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <div className="p-3 sm:p-4 border dark:border-border/80 border-gray-200 dark:bg-surface-card bg-white flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
@@ -400,7 +436,7 @@ export default function AutomationsPage() {
           <p className="text-xs text-gray-500 dark:text-gray-400 max-w-sm mx-auto mb-6">
             {searchQuery || statusFilter !== 'all' || scheduleFilter !== 'all'
               ? 'Try adjusting your search query or filters to find what you are looking for.'
-              : 'Put your favorite agents on recurring autopilot with automated runs and email reports.'}
+              : 'Put your favorite agents on recurring autopilot with automated runs and email reports. Each automation needs its own API key, stored encrypted on this device, and every run it makes appears in its history. Nothing is created for you.'}
           </p>
           <button
             onClick={() => {
@@ -411,6 +447,15 @@ export default function AutomationsPage() {
           >
             Schedule Your First Agent
           </button>
+          {automations.length === 0 && (
+            <button
+              type="button"
+              onClick={handleAddExamples}
+              className="mt-3 block mx-auto text-xs font-semibold underline text-gray-600 dark:text-gray-300 hover:text-black dark:hover:text-white"
+            >
+              Or add two example automations to look around
+            </button>
+          )}
         </div>
       )}
 
@@ -448,6 +493,27 @@ export default function AutomationsPage() {
                       {auto.emailNotification && (
                         <span className="text-[10px] font-semibold px-2 py-0.5 bg-zinc-500/10 text-zinc-500 flex items-center gap-1">
                           <Mail size={10} /> Email
+                        </span>
+                      )}
+                      {auto.example === true && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 uppercase bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                          Example
+                        </span>
+                      )}
+                      {!auto.hasKey && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 border border-dashed border-zinc-500/50 text-zinc-500 flex items-center gap-1">
+                          No API key
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAutomation(auto)
+                              setIsCreateModalOpen(true)
+                            }}
+                            className="underline hover:text-zinc-900 dark:hover:text-white"
+                            aria-label={`Add an API key for ${auto.name}`}
+                          >
+                            Add key
+                          </button>
                         </span>
                       )}
                       {summarizeHistory(autoRuns).missed > 0 && (

@@ -388,8 +388,11 @@ export function getEmailLogs() {
   }
 }
 
-// ── Default Seed Automations if empty ──
-const INITIAL_SEED_AUTOMATIONS = [
+// ── Example automations ──
+// Nothing is written to the user's storage on first load. The two examples below are only added
+// when the user asks for them, are marked `example: true`, start paused and without a key, and
+// can be removed together. They carry no run history: a run only exists if one really happened.
+const EXAMPLE_TEMPLATES = [
   {
     id: 'auto_tech_seo_daily',
     name: 'Daily Blog SEO & Keyword Strategy',
@@ -400,7 +403,6 @@ const INITIAL_SEED_AUTOMATIONS = [
     model: 'gpt-4o-mini',
     schedule: 'daily',
     cron: '0 9 * * *',
-    enabled: true,
     inputs: {
       draft:
         'Top emerging AI agents and automated workflow frameworks in 2026 for developer productivity.',
@@ -408,12 +410,8 @@ const INITIAL_SEED_AUTOMATIONS = [
     },
     systemPrompt:
       'You are an expert SEO optimizer. Enhance content with high-intent keywords, meta tags, and structured headers.',
-    emailNotification: true,
-    notificationEmail: 'user@example.com',
-    createdAt: Date.now() - 3 * 24 * 60 * 60 * 1000,
-    lastRunAt: Date.now() - 4 * 60 * 60 * 1000,
-    nextRunAt: Date.now() + 20 * 60 * 60 * 1000,
-    hasKey: true,
+    emailNotification: false,
+    notificationEmail: '',
   },
   {
     id: 'auto_code_review_hourly',
@@ -425,72 +423,18 @@ const INITIAL_SEED_AUTOMATIONS = [
     model: 'gemini-1.5-flash',
     schedule: 'hourly',
     cron: '0 * * * *',
-    enabled: true,
     inputs: {
       code: 'function processQueue(tasks) { return tasks.filter(t => t.active).map(t => t.execute()); }',
     },
     systemPrompt: 'Analyze code cyclomatic complexity and suggest safe refactoring.',
     emailNotification: false,
     notificationEmail: '',
-    createdAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
-    lastRunAt: Date.now() - 25 * 60 * 1000,
-    nextRunAt: Date.now() + 35 * 60 * 1000,
-    hasKey: true,
   },
 ]
 
-const INITIAL_SEED_RUNS = [
-  {
-    id: 'run_seed_1',
-    automationId: 'auto_tech_seo_daily',
-    automationName: 'Daily Blog SEO & Keyword Strategy',
-    agentName: 'Blog Post SEO Optimizer',
-    status: 'success',
-    startedAt: Date.now() - 4 * 60 * 60 * 1000,
-    completedAt: Date.now() - 4 * 60 * 60 * 1000 + 3200,
-    duration: 3200,
-    tokens: 480,
-    output: `# Optimized SEO Strategy: AI Agents & Developer Autopilot 2026
-
-## Target Keywords
-- Primary: **AI Agents for Developers 2026** (Vol: 18.2K, KD: 34%)
-- Secondary: *Automated LLM Workflows*, *Autonomous Developer Productivity*
-
-## Meta Title & Description
-- **Title**: 10 Best AI Agents & Autopilot Workflows for Developers in 2026
-- **Meta Description**: Recurring AI agent automations and encrypted keys for automating code reviews, SEO, and study schedules.
-
-## Header Hierarchy
-1. \`# 10 Best AI Agents for 2026\`
-2. \`## Why Scheduled Autopilots Change Software Engineering\`
-3. \`### Security & Device-bound Key Protection (AES-GCM)\`
-4. \`## Conclusion & Next Steps\`
-`,
-    error: null,
-    emailSent: true,
-  },
-  {
-    id: 'run_seed_2',
-    automationId: 'auto_code_review_hourly',
-    automationName: 'Hourly Code Hygiene & Complexity Audit',
-    agentName: 'Code Complexity Analyzer',
-    status: 'success',
-    startedAt: Date.now() - 25 * 60 * 1000,
-    completedAt: Date.now() - 25 * 60 * 1000 + 1950,
-    duration: 1950,
-    tokens: 240,
-    output: `### Code Complexity Analysis Report
-- **Cyclomatic Complexity**: 2 (Low - Excellent)
-- **Maintainability Index**: 88/100
-- **Cognitive Load**: Minimal
-
-#### Recommendations
-- The function is clean and functional. Consider handling asynchronous tasks with \`Promise.allSettled\` if \`execute()\` returns a promise.
-`,
-    error: null,
-    emailSent: false,
-  },
-]
+export function isExampleAutomation(automation) {
+  return Boolean(automation && automation.example === true)
+}
 
 // ── Local Storage Load & Save Helpers ──
 function loadStoredList(key, fallback) {
@@ -503,7 +447,7 @@ function loadStoredList(key, fallback) {
 
   try {
     const raw = localStorage.getItem(key)
-    if (!raw) return reset()
+    if (!raw) return fallback
 
     const parsed = JSON.parse(raw)
     const valid =
@@ -515,8 +459,54 @@ function loadStoredList(key, fallback) {
   }
 }
 
+// Earlier versions wrote two example automations and two invented runs into every new install,
+// and marked the automations as having a key that never existed (which made the scheduler run them
+// and record failures). Those records are recognised by their fixed ids and repaired in place:
+// the invented runs are dropped, the automations are marked as examples (so they are labelled and
+// removable), an invented last-run time is cleared, and the key flag is cleared unless the vault
+// really holds a key for that id. Anything else the user owns is left alone.
+const LEGACY_SEED_RUN_IDS = new Set(['run_seed_1', 'run_seed_2'])
+const EXAMPLE_IDS = new Set(EXAMPLE_TEMPLATES.map((template) => template.id))
+
+function readRawList(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '[]')
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function repairLegacySeedAutomations(automations) {
+  if (!automations.some((automation) => EXAMPLE_IDS.has(automation.id))) return automations
+
+  const vault = getVault()
+  const realRunIds = new Set(
+    readRawList(RUNS_KEY)
+      .filter((run) => !LEGACY_SEED_RUN_IDS.has(run.id))
+      .map((run) => run.automationId)
+  )
+
+  let changed = false
+  const repaired = automations.map((automation) => {
+    if (!EXAMPLE_IDS.has(automation.id)) return automation
+    const next = { ...automation }
+    if (next.example !== true) next.example = true
+    if (next.hasKey === true && !Object.hasOwn(vault, next.id)) next.hasKey = false
+    if (!realRunIds.has(next.id) && next.lastRunAt) next.lastRunAt = null
+    if (JSON.stringify(next) !== JSON.stringify(automation)) changed = true
+    return next
+  })
+  if (!changed) return automations
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(repaired))
+  } catch {}
+  return repaired
+}
+
 export function loadAutomations() {
-  return loadStoredList(STORAGE_KEY, INITIAL_SEED_AUTOMATIONS)
+  return repairLegacySeedAutomations(loadStoredList(STORAGE_KEY, []))
 }
 
 export function saveAutomations(automations) {
@@ -527,7 +517,52 @@ export function saveAutomations(automations) {
 }
 
 export function loadRuns() {
-  return loadStoredList(RUNS_KEY, INITIAL_SEED_RUNS)
+  const runs = loadStoredList(RUNS_KEY, [])
+  const real = runs.filter((run) => !LEGACY_SEED_RUN_IDS.has(run.id))
+  if (real.length === runs.length) return runs
+  try {
+    localStorage.setItem(RUNS_KEY, JSON.stringify(real))
+  } catch {}
+  return real
+}
+
+/**
+ * Adds the example automations the user asked for. They start paused, without a key and with no
+ * history, and are marked `example: true`. Examples already present are not added twice.
+ *
+ * @returns {object[]} the examples that were added
+ */
+export function addExampleAutomations(now = Date.now()) {
+  const existing = loadAutomations()
+  const have = new Set(existing.map((automation) => automation.id))
+  const added = EXAMPLE_TEMPLATES.filter((template) => !have.has(template.id)).map((template) => {
+    const preset =
+      SCHEDULE_PRESETS.find((p) => p.value === template.schedule) || SCHEDULE_PRESETS[1]
+    return {
+      ...template,
+      example: true,
+      enabled: false,
+      hasKey: false,
+      createdAt: now,
+      lastRunAt: null,
+      nextRunAt: now + preset.ms,
+    }
+  })
+  if (added.length > 0) saveAutomations([...added, ...existing])
+  return added
+}
+
+/**
+ * Removes every example automation together with its runs and vault entry, in one action.
+ *
+ * @returns {Promise<number>} number of examples removed
+ */
+export async function removeExampleAutomations() {
+  const examples = loadAutomations().filter(isExampleAutomation)
+  for (const example of examples) {
+    await deleteAutomation(example.id)
+  }
+  return examples.length
 }
 
 export function saveRuns(runs) {
