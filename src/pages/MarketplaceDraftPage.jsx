@@ -125,6 +125,13 @@ export default function MarketplaceDraftPage() {
         }
       />
 
+      {draft.sourceListingWithdrawnAt && (
+        <p className="mb-5 border border-zinc-200 p-3 text-xs text-zinc-600 dark:border-border dark:text-text-secondary">
+          The listing this draft was imported from has been withdrawn from the marketplace. This
+          copy is unaffected and still works.
+        </p>
+      )}
+
       {removeError && (
         <p
           role="alert"

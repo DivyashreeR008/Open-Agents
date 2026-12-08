@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Tag,
   PackageOpen,
+  Trash2,
 } from 'lucide-react'
 import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
@@ -24,6 +25,7 @@ import {
   loadListings,
   publishAgent,
   importAgent,
+  withdrawListing,
   loadDrafts,
   getImportedListingIds,
   rateAgent,
@@ -560,7 +562,67 @@ function PublishModal({ agents, onClose, onPublished }) {
   )
 }
 
-function ListingCard({ listing, onImport, onRate, imported, userVote }) {
+function WithdrawDialog({ listing, draftCount, onCancel, onConfirm }) {
+  const panelRef = useRef(null)
+  useDialogFocus(panelRef, { onClose: onCancel })
+  const titleId = 'withdraw-title'
+  const bodyId = 'withdraw-body'
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
+      onClick={onCancel}
+    >
+      <div
+        ref={panelRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        className="w-full max-w-md border p-5 dark:bg-surface dark:border-border bg-white border-gray-200"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id={titleId} className="text-sm font-bold dark:text-text-primary text-gray-900">
+          Withdraw "{listing.name}"?
+        </h2>
+        <div
+          id={bodyId}
+          className="mt-2 space-y-1.5 text-xs dark:text-text-secondary text-gray-600"
+        >
+          <p>
+            The listing is removed from the marketplace right away, along with its ratings and
+            import count.
+          </p>
+          <p>
+            {draftCount > 0
+              ? `${draftCount} draft${draftCount === 1 ? '' : 's'} you already imported from it keep${draftCount === 1 ? 's' : ''} working and will be marked as coming from a withdrawn listing.`
+              : 'No drafts were imported from it.'}
+          </p>
+          <p>This cannot be undone. To list it again you would publish it again.</p>
+        </div>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            data-autofocus
+            onClick={onCancel}
+            className="px-3 py-1.5 text-xs font-semibold border border-gray-300 hover:bg-gray-100 dark:border-border dark:text-text-primary dark:hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-zinc-500/40"
+          >
+            Keep listing
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="px-3 py-1.5 text-xs font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 focus:outline-none focus:ring-2 focus:ring-zinc-500/40"
+          >
+            Withdraw listing
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ListingCard({ listing, onImport, onRate, onWithdraw, imported, userVote }) {
   return (
     <div className=" border p-4 flex flex-col gap-2.5 transition-colors dark:bg-surface-card dark:border-border dark:hover:border-zinc-400 bg-white border-gray-200 hover:border-zinc-400">
       <div className="flex items-start justify-between gap-2">
@@ -618,6 +680,15 @@ function ListingCard({ listing, onImport, onRate, imported, userVote }) {
               View draft
             </Link>
           )}
+          <button
+            type="button"
+            onClick={(event) => onWithdraw(listing, event.currentTarget)}
+            aria-label={`Withdraw ${listing.name} from the marketplace`}
+            title="Withdraw listing"
+            className="p-1 text-zinc-500 transition-colors hover:text-black dark:text-text-secondary dark:hover:text-white"
+          >
+            <Trash2 size={13} aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>
@@ -634,6 +705,8 @@ export default function MarketplacePage() {
   const [category, setCategory] = useState('')
   const [sortOrder, setSortOrder] = useState('newest')
   const [showPublish, setShowPublish] = useState(false)
+  const [withdrawTarget, setWithdrawTarget] = useState(null)
+  const countRef = useRef(null)
   const [importedIds, setImportedIds] = useState(getImportedListingIds)
   const [draftCount, setDraftCount] = useState(() => loadDrafts().length)
   const { notice, flash } = useFlashNotice()
@@ -709,6 +782,44 @@ export default function MarketplacePage() {
     } else {
       flash(`Your ${outcome.vote}-star rating was saved.`)
     }
+  }
+
+  const requestWithdraw = (listing) => {
+    const draftCount = loadDrafts().filter((draft) => draft.sourceListingId === listing.id).length
+    setWithdrawTarget({ listing, draftCount })
+  }
+
+  const confirmWithdraw = () => {
+    const { listing } = withdrawTarget
+    setWithdrawTarget(null)
+    const result = (() => {
+      try {
+        return withdrawListing(listing.id)
+      } catch {
+        return { persisted: false }
+      }
+    })()
+    setListings(loadListings())
+    setUserVotes(loadUserVotes())
+    setImportedIds(getImportedListingIds())
+
+    if (result && result.persisted === false) {
+      flash(
+        'Withdrawing failed because browser storage is unavailable or full. The listing is still there. Free space or leave private mode, then try again.'
+      )
+      return
+    }
+    // The card that held focus is gone, so land on the result count.
+    countRef.current?.focus()
+    if (!result) {
+      flash(`"${listing.name}" was already gone from the marketplace.`)
+      return
+    }
+    flash(
+      result.draftCount > 0
+        ? `Withdrew "${listing.name}". ${result.draftCount} imported draft${result.draftCount === 1 ? ' keeps' : 's keep'} working.`
+        : `Withdrew "${listing.name}" from the marketplace.`
+    )
   }
 
   const handlePublished = (listing) => {
@@ -827,7 +938,7 @@ export default function MarketplacePage() {
       )}
 
       <div className="flex items-center justify-between gap-2 mb-2 text-[11px] dark:text-text-muted text-gray-400">
-        <p>
+        <p ref={countRef} tabIndex={-1} className="outline-none">
           {visible.length} of {listings.length} listing{listings.length === 1 ? '' : 's'}
         </p>
         <p aria-live="polite">Sorted by {activeSort.label.toLowerCase()}.</p>
@@ -842,6 +953,7 @@ export default function MarketplacePage() {
               listing={listing}
               onImport={handleImport}
               onRate={handleRate}
+              onWithdraw={requestWithdraw}
               imported={importedIds.has(listing.id)}
               userVote={userVotes[listing.id] ?? null}
             />
@@ -859,6 +971,15 @@ export default function MarketplacePage() {
               : 'Try a different search term or category.'}
           </p>
         </div>
+      )}
+
+      {withdrawTarget && (
+        <WithdrawDialog
+          listing={withdrawTarget.listing}
+          draftCount={withdrawTarget.draftCount}
+          onCancel={() => setWithdrawTarget(null)}
+          onConfirm={confirmWithdraw}
+        />
       )}
 
       {showPublish && (
