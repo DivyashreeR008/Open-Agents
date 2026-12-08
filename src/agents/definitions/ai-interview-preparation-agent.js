@@ -66,7 +66,7 @@ const aiInterviewPreparationAgent = {
       id: 'resumeUpload',
       label: 'Resume (Paste text or details)',
       type: 'textarea',
-      placeholder: 'Paste resume details to tailor the questions...',
+      placeholder: 'e.g., Junior frontend engineer, 2 years, TypeScript, built a checkout flow',
       required: false,
     },
     {
@@ -80,21 +80,23 @@ const aiInterviewPreparationAgent = {
       id: 'previousInterviewHistory',
       label: 'Previous Interview History',
       type: 'textarea',
-      placeholder: 'Describe any relevant past interview history or challenges...',
+      placeholder:
+        'e.g., Startup phone screen, rejected after I got stuck on an edge case and panicked',
       required: false,
     },
     {
       id: 'focusTopics',
       label: 'Topics to Focus On',
       type: 'textarea',
-      placeholder: 'e.g., Dynamic Programming, Graphs, Microservices...',
+      placeholder: 'e.g., API design, Graphs, Microservices...',
       required: false,
     },
     {
       id: 'jobDescription',
       label: 'Job Description (Optional)',
       type: 'textarea',
-      placeholder: 'Paste the job description for a more tailored interview...',
+      placeholder:
+        'e.g., Senior backend engineer, 5+ years of Node.js and PostgreSQL, builds and maintains REST APIs',
       required: false,
     },
   ],
