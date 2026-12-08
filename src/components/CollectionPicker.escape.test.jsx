@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CollectionPicker from './CollectionPicker'
+import { setCollectionPickerDraft } from '../lib/collectionPickerDraft'
 
 const field = () => screen.getByLabelText(/New collection name/i)
 
 beforeEach(() => {
   localStorage.clear()
+  setCollectionPickerDraft('')
 })
 
 describe('CollectionPicker Escape key', () => {

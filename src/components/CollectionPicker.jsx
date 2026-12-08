@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FolderPlus, Plus, X } from 'lucide-react'
 import { DEFAULT_COLLECTION_ID, MAX_COLLECTIONS, useCollections } from '../lib/useCollections'
 import { useDialogFocus } from '../hooks/useDialogFocus'
+import { getCollectionPickerDraft, setCollectionPickerDraft } from '../lib/collectionPickerDraft'
 
 export default function CollectionPicker({ agentId, onClose }) {
   const {
@@ -13,8 +14,13 @@ export default function CollectionPicker({ agentId, onClose }) {
     getAgentCollectionId,
     isAgentInCollection,
   } = useCollections()
-  const [name, setName] = useState('')
+  // Reopening the picker brings back a name that was typed but not created.
+  const [name, setName] = useState(getCollectionPickerDraft)
   const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    setCollectionPickerDraft(name)
+  }, [name])
 
   const panelRef = useRef(null)
   const nameInputRef = useRef(null)
