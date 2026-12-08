@@ -2,12 +2,17 @@ import { supabase, isSupabaseConfigured } from './supabase'
 import { runAgent } from './llmAdapter'
 import { recordAnalyticsRun } from './useAnalytics'
 import { CredentialProtectionError, getOrCreateDeviceKey } from './automationKeyStore'
+import {
+  createVaultRecord,
+  getVaultRecordCiphertext,
+  loadVault,
+  saveVault,
+} from './automationVault'
 import { dueWindows, normalizeMissedPolicy, planDueRuns } from './missedRuns'
 import { ACTIVITY_EVENT } from './agentActivity'
 
 const STORAGE_KEY = 'oa_automations_v2'
 const RUNS_KEY = 'oa_automation_runs_v2'
-const VAULT_KEY = 'oa_encrypted_vault_v2'
 const EMAIL_LOGS_KEY = 'oa_automation_email_logs_v2'
 
 export const SCHEDULE_PRESETS = [
@@ -151,19 +156,8 @@ async function decryptLegacySecret(encryptedValue) {
 }
 
 // ── Local Vault for Encrypted Provider Keys ──
-function getVault() {
-  try {
-    return JSON.parse(localStorage.getItem(VAULT_KEY) || '{}')
-  } catch {
-    return {}
-  }
-}
-
-function saveVault(vault) {
-  try {
-    localStorage.setItem(VAULT_KEY, JSON.stringify(vault))
-  } catch {}
-}
+// Versioned per-key records live in automationVault.js; getVault reads them and migrates old ones.
+const getVault = loadVault
 
 export async function storeAutomationKey(automationId, plainKey) {
   if (!plainKey) return
@@ -171,7 +165,7 @@ export async function storeAutomationKey(automationId, plainKey) {
   // deliberately propagate to the UI; there is no reversible fallback.
   const encrypted = await encryptSecret(plainKey)
   const vault = getVault()
-  vault[automationId] = encrypted
+  vault[automationId] = createVaultRecord(encrypted)
   saveVault(vault)
 
   // v2 keys are device-bound and are never uploaded. Remove any legacy server
@@ -187,17 +181,18 @@ export async function storeAutomationKey(automationId, plainKey) {
 
 export async function retrieveAutomationKey(automationId) {
   const vault = getVault()
-  const encrypted = vault[automationId]
+  const record = vault[automationId]
 
-  if (!encrypted) return ''
-  if (typeof encrypted === 'string' && encrypted.startsWith(ENCRYPTION_VERSION)) {
+  if (!record) return ''
+  const encrypted = getVaultRecordCiphertext(record)
+  if (encrypted.startsWith(ENCRYPTION_VERSION)) {
     return await decryptSecret(encrypted)
   }
 
   // Migrate only values that authenticate under the old AES-GCM scheme. A
   // legacy base64 fallback cannot be distinguished safely and requires entry.
   const plainText = await decryptLegacySecret(encrypted)
-  vault[automationId] = await encryptSecret(plainText)
+  vault[automationId] = createVaultRecord(await encryptSecret(plainText))
   saveVault(vault)
   return plainText
 }
