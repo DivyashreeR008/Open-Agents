@@ -11,6 +11,8 @@ const svc = vi.hoisted(() => ({
   deleteAutomation: vi.fn(),
   runAutomationNow: vi.fn(),
   initAutomationEngine: vi.fn(),
+  addExampleAutomations: vi.fn(),
+  removeExampleAutomations: vi.fn(),
 }))
 const notification = vi.hoisted(() => ({ permission: 'default', request: vi.fn() }))
 
@@ -21,6 +23,8 @@ vi.mock('../lib/automationsService', () => ({
   deleteAutomation: svc.deleteAutomation,
   runAutomationNow: svc.runAutomationNow,
   initAutomationEngine: svc.initAutomationEngine,
+  addExampleAutomations: svc.addExampleAutomations,
+  removeExampleAutomations: svc.removeExampleAutomations,
 }))
 vi.mock('../lib/useDocumentTitle', () => ({ useDocumentTitle: vi.fn() }))
 vi.mock('../components/CreateAutomationModal', () => ({
@@ -127,5 +131,38 @@ describe('AutomationsPage automations without a key', () => {
     expect(screen.getAllByText(/No API key/)).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Add an API key for Needs key' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Automation form Needs key')
+  })
+})
+
+describe('AutomationsPage examples', () => {
+  it('explains the first run instead of showing invented activity, and adds examples on request', () => {
+    renderPage()
+    expect(screen.getByText(/Nothing is created for you/)).toBeInTheDocument()
+    expect(screen.queryByText('Example')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /add two example automations/i }))
+    expect(svc.addExampleAutomations).toHaveBeenCalledTimes(1)
+  })
+
+  it('labels examples and removes them from one button', async () => {
+    svc.automations = [
+      { id: 'e1', name: 'Sample', example: true, enabled: false, hasKey: false },
+      { id: 'a2', name: 'Mine', enabled: true, hasKey: true },
+    ]
+    svc.removeExampleAutomations.mockResolvedValue(1)
+    renderPage()
+
+    expect(screen.getByText('Example')).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('1 example automation is shown')
+    expect(screen.queryByRole('button', { name: /add two example/i })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove examples' }))
+    await waitFor(() => expect(svc.removeExampleAutomations).toHaveBeenCalledTimes(1))
+  })
+
+  it('shows no examples notice when none exist', () => {
+    svc.automations = [{ id: 'a2', name: 'Mine', enabled: true, hasKey: true }]
+    renderPage()
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 })

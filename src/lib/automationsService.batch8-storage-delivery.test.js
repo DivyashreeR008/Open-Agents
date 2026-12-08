@@ -19,13 +19,13 @@ afterEach(() => {
 })
 
 describe('automation storage shape recovery', () => {
-  it('replaces an object automation store with the seed list', () => {
+  it('replaces an object automation store with an empty list', () => {
     localStorage.setItem('oa_automations_v2', JSON.stringify({ id: 'not-a-list' }))
 
     const automations = loadAutomations()
 
     expect(Array.isArray(automations)).toBe(true)
-    expect(automations[0]).toHaveProperty('id')
+    expect(automations).toEqual([])
     expect(JSON.parse(localStorage.getItem('oa_automations_v2'))).toEqual(automations)
   })
 
@@ -34,8 +34,7 @@ describe('automation storage shape recovery', () => {
 
     const runs = loadRuns()
 
-    expect(Array.isArray(runs)).toBe(true)
-    expect(runs[0]).toHaveProperty('automationId')
+    expect(runs).toEqual([])
   })
 })
 

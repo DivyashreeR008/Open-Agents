@@ -5,40 +5,24 @@ import { loadAutomations, loadRuns } from './automationsService'
 const AUTOMATIONS_KEY = 'oa_automations_v2'
 const RUNS_KEY = 'oa_automation_runs_v2'
 
-describe('automation and run seed loading', () => {
+describe('first load creates no records', () => {
   beforeEach(() => {
     localStorage.clear()
   })
 
-  it('seeds the two starting automations on a first visit and keeps them stable', () => {
-    const first = loadAutomations()
-
-    expect(first.map((automation) => automation.id)).toEqual([
-      'auto_tech_seo_daily',
-      'auto_code_review_hourly',
-    ])
-    expect(first.every((automation) => automation.enabled)).toBe(true)
-    expect(first.some((automation) => automation.hasKey)).toBe(false)
-    expect(JSON.parse(localStorage.getItem(AUTOMATIONS_KEY))).toHaveLength(2)
-
-    const second = loadAutomations()
-    expect(second).toEqual(first)
+  it('returns empty lists and writes nothing to storage on a first visit', () => {
+    expect(loadAutomations()).toEqual([])
+    expect(loadRuns()).toEqual([])
+    expect(localStorage.getItem(AUTOMATIONS_KEY)).toBeNull()
+    expect(localStorage.getItem(RUNS_KEY)).toBeNull()
   })
 
-  it('seeds the two starter runs on a first visit', () => {
-    const runs = loadRuns()
-
-    expect(runs.map((run) => run.id)).toEqual(['run_seed_1', 'run_seed_2'])
-    expect(runs.every((run) => run.status === 'success')).toBe(true)
-    expect(JSON.parse(localStorage.getItem(RUNS_KEY))).toHaveLength(2)
-  })
-
-  it('falls back to the seed data when stored JSON is corrupt', () => {
+  it('falls back to empty lists, not invented data, when stored JSON is corrupt', () => {
     localStorage.setItem(AUTOMATIONS_KEY, '{"broken":')
     localStorage.setItem(RUNS_KEY, 'not-json')
 
-    expect(loadAutomations()).toHaveLength(2)
-    expect(loadRuns()).toHaveLength(2)
+    expect(loadAutomations()).toEqual([])
+    expect(loadRuns()).toEqual([])
   })
 
   it('returns stored records unchanged when they are valid', () => {
