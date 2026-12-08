@@ -68,7 +68,7 @@ describe('MarketplacePage publishing and import', () => {
         <MarketplacePage />
       </MemoryRouter>
     )
-    expect(screen.getByText('The marketplace is empty.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing has been published on this device yet.')).toBeInTheDocument()
   })
 
   it('opens and closes the publish form', async () => {
@@ -150,7 +150,9 @@ describe('MarketplacePage publishing and import', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('Published "My Pack" to the marketplace.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Saved "My Pack" to this browser. It is not shared with anyone else.')
+    ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'My Pack' })).toBeInTheDocument()
     expect(screen.getByText('by Chanchal')).toBeInTheDocument()
     expect(screen.getByText('alpha')).toBeInTheDocument()
@@ -194,7 +196,7 @@ describe('MarketplacePage publishing and import', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText('0 imports')).toBeInTheDocument()
+    expect(screen.getByText('0 imports on this device')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Import' }))
 
     expect(
@@ -203,7 +205,7 @@ describe('MarketplacePage publishing and import', () => {
       )
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Imported' })).toBeInTheDocument()
-    expect(screen.getByText('1 import')).toBeInTheDocument()
+    expect(screen.getByText('1 import on this device')).toBeInTheDocument()
 
     const drafts = JSON.parse(localStorage.getItem(DRAFTS_KEY))
     expect(drafts).toHaveLength(1)
@@ -300,7 +302,7 @@ describe('MarketplacePage publishing and import', () => {
     expect(
       screen.getByText(/Import could not be saved because browser storage is unavailable or full/i)
     ).toBeInTheDocument()
-    expect(screen.getByText('0 imports')).toBeInTheDocument()
+    expect(screen.getByText('0 imports on this device')).toBeInTheDocument()
     expect(localStorage.getItem(DRAFTS_KEY)).toBeNull()
   })
 
@@ -319,7 +321,7 @@ describe('MarketplacePage publishing and import', () => {
     expect(
       screen.getByText(/Import failed because the listing is no longer available/i)
     ).toBeInTheDocument()
-    expect(screen.getByText('The marketplace is empty.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing has been published on this device yet.')).toBeInTheDocument()
   })
 
   it('recognizes an imported listing after remounting and does not duplicate the draft', async () => {
@@ -341,7 +343,7 @@ describe('MarketplacePage publishing and import', () => {
       </MemoryRouter>
     )
     expect(screen.getByRole('button', { name: 'Imported' })).toBeDisabled()
-    expect(screen.getByText('1 import')).toBeInTheDocument()
+    expect(screen.getByText('1 import on this device')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(DRAFTS_KEY))).toHaveLength(1)
   })
 
