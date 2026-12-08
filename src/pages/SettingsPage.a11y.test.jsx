@@ -97,3 +97,26 @@ describe('Settings feedback and keyboard behaviour', () => {
     expect(screen.getByRole('button', { name: 'Clear All Keys' })).toHaveFocus()
   })
 })
+
+describe('Settings session spending limit', () => {
+  it('sets, warns about and removes the limit', () => {
+    localStorage.setItem(
+      'oa_session_spend',
+      JSON.stringify({ runs: [], totalSpend: 3, version: 2 })
+    )
+    renderSettings()
+    expect(screen.getByRole('heading', { name: 'Session Spending Limit' })).toBeInTheDocument()
+    expect(screen.queryByText(/Over your spending limit/)).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Session spend limit (USD)'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set limit' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Over your spending limit: $3.00 spent of $2.00.'
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove limit' }))
+    expect(screen.queryByText(/Over your spending limit/)).not.toBeInTheDocument()
+    expect(localStorage.getItem('oa_session_spend_limit')).toBeNull()
+  })
+})

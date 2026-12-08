@@ -25,6 +25,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Added
 
+- Session spending limit: set, change or remove a dollar limit from Settings or the spend panel in the header; once the estimated session spend reaches it, the header button turns red with an "Over limit" label, the spend panel and the analytics page show an alert, and the change is announced to screen readers (#300).
 - Per-agent activity joins retained manual and scheduled outputs with visible trigger types and original run IDs, including conservative matching of older scheduler records (#299).
 
 - Accessibility statement, known limitations, and barrier reporting guidance linked from the About resources and support documentation (#358).

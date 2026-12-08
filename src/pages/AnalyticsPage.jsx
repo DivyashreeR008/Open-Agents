@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useAnalytics } from '../lib/useAnalytics'
 import { useSessionSpend } from '../lib/useSessionSpend'
+import { SpendLimitWarning } from '../components/SpendLimit'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { formatCost } from '../lib/formatting'
@@ -83,7 +84,7 @@ export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('all')
   const [confirmingClear, setConfirmingClear] = useState(false)
   const { stats, clearAnalytics } = useAnalytics(timeRange)
-  const { runs: spendRuns, totalSpend } = useSessionSpend()
+  const { runs: spendRuns, totalSpend, limit: spendLimit } = useSessionSpend()
   const totalTokens = useMemo(
     () => spendRuns.reduce((sum, r) => sum + (r.inputTokens || 0) + (r.outputTokens || 0), 0),
     [spendRuns]
@@ -133,7 +134,12 @@ export default function AnalyticsPage() {
             icon={<Zap size={16} />}
             delay={200}
           >
-            <TokenUsageSection runs={spendRuns} totalTokens={totalTokens} totalSpend={totalSpend} />
+            <TokenUsageSection
+              runs={spendRuns}
+              totalTokens={totalTokens}
+              totalSpend={totalSpend}
+              limit={spendLimit}
+            />
           </SectionCard>
         )}
 
@@ -187,7 +193,12 @@ export default function AnalyticsPage() {
             icon={<Zap size={16} />}
             delay={200}
           >
-            <TokenUsageSection runs={spendRuns} totalTokens={totalTokens} totalSpend={totalSpend} />
+            <TokenUsageSection
+              runs={spendRuns}
+              totalTokens={totalTokens}
+              totalSpend={totalSpend}
+              limit={spendLimit}
+            />
           </SectionCard>
         )}
       </div>
@@ -304,7 +315,12 @@ export default function AnalyticsPage() {
       {/* ── Token Usage & Cost (current session) ── */}
       {spendRuns.length > 0 && (
         <SectionCard title="Token Usage & Cost (This Session)" icon={<Zap size={16} />} delay={760}>
-          <TokenUsageSection runs={spendRuns} totalTokens={totalTokens} totalSpend={totalSpend} />
+          <TokenUsageSection
+            runs={spendRuns}
+            totalTokens={totalTokens}
+            totalSpend={totalSpend}
+            limit={spendLimit}
+          />
         </SectionCard>
       )}
 
@@ -851,11 +867,12 @@ function RecentTimeline({ runs, navigate }) {
 
 // ── Token Usage & Cost Section ──────────────────────────────────────────────
 
-function TokenUsageSection({ runs, totalTokens, totalSpend }) {
+function TokenUsageSection({ runs, totalTokens, totalSpend, limit }) {
   const recentRuns = runs.slice(0, 10)
 
   return (
     <div>
+      <SpendLimitWarning totalSpend={totalSpend} limit={limit} className="mb-3" />
       <div className="grid grid-cols-2 gap-3 mb-4">
         <div className="p-3 dark:bg-surface-input bg-gray-50 border dark:border-border border-gray-200">
           <div className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary tabular-nums">
