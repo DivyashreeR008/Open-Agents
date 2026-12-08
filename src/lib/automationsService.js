@@ -4,6 +4,12 @@ import { recordAnalyticsRun } from './useAnalytics'
 import { CredentialProtectionError, getOrCreateDeviceKey } from './automationKeyStore'
 import { dueWindows, normalizeMissedPolicy, planDueRuns } from './missedRuns'
 import { ACTIVITY_EVENT } from './agentActivity'
+import {
+  MAX_RUN_ATTEMPTS,
+  PAUSE_AFTER_FAILED_WINDOWS,
+  decideAfterFailure,
+  isRetryableRunError,
+} from './runRetry'
 
 const STORAGE_KEY = 'oa_automations_v2'
 const RUNS_KEY = 'oa_automation_runs_v2'
@@ -630,6 +636,13 @@ export async function updateAutomation(id, updates) {
     if (!(existing[index].nextRunAt > Date.now())) updates.nextRunAt = Date.now() + preset.ms
   }
 
+  // Resuming starts clean: the failures that paused it should not count against it again.
+  if (updates.enabled === true && !existing[index].enabled) {
+    updates.consecutiveFailures = 0
+    updates.retry = null
+    updates.pausedReason = null
+  }
+
   const updatedAutomation = { ...existing[index], ...updates, updatedAt: Date.now() }
   existing[index] = updatedAutomation
   saveAutomations(existing)
@@ -715,6 +728,7 @@ export async function runAutomationNow(automationId, options = {}) {
   activeRunningIds.add(automationId)
   const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
   const startedAt = Date.now()
+  const attempt = Number.isInteger(options.attempt) && options.attempt > 0 ? options.attempt : 1
 
   // Create running record
   const initialRunRecord = {
@@ -738,6 +752,8 @@ export async function runAutomationNow(automationId, options = {}) {
     ...(options.scheduledFor
       ? { scheduledFor: options.scheduledFor, catchUp: Boolean(options.catchUp) }
       : {}),
+    // A scheduled window is tried more than once when it fails for a reason that may pass.
+    ...(options.scheduledFor ? { attempt, maxAttempts: MAX_RUN_ATTEMPTS } : {}),
   }
 
   const currentRuns = loadRuns()
@@ -745,6 +761,7 @@ export async function runAutomationNow(automationId, options = {}) {
 
   let outputContent = ''
   let errorMsg = null
+  let rawError = null
   let tokenCount = 0
 
   try {
@@ -788,7 +805,14 @@ export async function runAutomationNow(automationId, options = {}) {
       duration: result.duration,
     })
   } catch (err) {
-    errorMsg = err.message || (typeof err === 'string' ? err : 'Execution error')
+    rawError = err
+    errorMsg =
+      err?.message ||
+      (err?.type === 'invalid_api_key'
+        ? 'The provider rejected the API key. Edit this automation and enter a valid key.'
+        : typeof err === 'string'
+          ? err
+          : 'Execution error')
   } finally {
     activeRunningIds.delete(automationId)
   }
@@ -819,6 +843,52 @@ export async function runAutomationNow(automationId, options = {}) {
     }
   }
 
+  // A scheduled window that failed may be tried again; repeated failures pause the automation.
+  // Manual runs are never retried and do not count towards that.
+  let followUp = null
+  if (options.scheduledFor) {
+    const latest = getAutomation(automation.id) || automation
+    if (status === 'success') {
+      followUp = {
+        patch: { consecutiveFailures: 0, retry: null },
+        decision: attempt > 1 ? 'recovered' : null,
+      }
+    } else {
+      const outcome = decideAfterFailure({
+        attempt,
+        retryable: isRetryableRunError(rawError ?? errorMsg),
+        failedWindows: latest.consecutiveFailures || 0,
+        completedAt,
+        nextWindowAt: latest.nextRunAt,
+      })
+      followUp = {
+        decision: outcome.decision,
+        retryAt: outcome.retryAt,
+        patch:
+          outcome.decision === 'retry'
+            ? {
+                retry: {
+                  window: options.scheduledFor,
+                  attempt: attempt + 1,
+                  at: outcome.retryAt,
+                  catchUp: Boolean(options.catchUp),
+                },
+              }
+            : {
+                retry: null,
+                consecutiveFailures: outcome.failedWindows,
+                ...(outcome.decision === 'paused'
+                  ? { enabled: false, pausedReason: 'repeated_failures' }
+                  : {}),
+              },
+      }
+      // The user turned the automation off while this attempt ran: do not queue another.
+      if (!latest.enabled && outcome.decision === 'retry') {
+        followUp = { decision: 'gave_up', patch: { retry: null } }
+      }
+    }
+  }
+
   // Update run record
   const finishedRunRecord = {
     ...initialRunRecord,
@@ -830,6 +900,8 @@ export async function runAutomationNow(automationId, options = {}) {
     error: errorMsg,
     emailSent,
     emailError,
+    ...(followUp?.decision ? { decision: followUp.decision } : {}),
+    ...(followUp?.retryAt ? { retryAt: followUp.retryAt } : {}),
   }
 
   const allRuns = loadRuns().map((r) => (r.id === runId ? finishedRunRecord : r))
@@ -839,20 +911,31 @@ export async function runAutomationNow(automationId, options = {}) {
   // scheduler moved it past the windows it was handling before it started (see checkDueAutomations).
   const preset =
     SCHEDULE_PRESETS.find((p) => p.value === automation.schedule) || SCHEDULE_PRESETS[1]
-  updateAutomation(
-    automation.id,
-    options.keepSchedule
-      ? { lastRunAt: completedAt }
-      : { lastRunAt: completedAt, nextRunAt: completedAt + preset.ms }
-  )
+  updateAutomation(automation.id, {
+    ...(followUp?.patch || {}),
+    lastRunAt: completedAt,
+    ...(options.keepSchedule ? {} : { nextRunAt: completedAt + preset.ms }),
+  })
 
-  // Trigger browser notification if supported
+  // Trigger browser notification if supported. A pause is the one failure that needs the user.
   if ('Notification' in window && Notification.permission === 'granted') {
+    const paused = followUp?.decision === 'paused'
+    const retrying = followUp?.decision === 'retry'
     new Notification(
-      status === 'success' ? `${automation.name} Finished` : `${automation.name} Failed`,
+      status === 'success'
+        ? `${automation.name} Finished`
+        : paused
+          ? `${automation.name} was paused`
+          : `${automation.name} Failed`,
       {
         body:
-          status === 'success' ? `Output generated in ${(duration / 1000).toFixed(1)}s` : errorMsg,
+          status === 'success'
+            ? `Output generated in ${(duration / 1000).toFixed(1)}s`
+            : paused
+              ? `It failed ${PAUSE_AFTER_FAILED_WINDOWS} scheduled runs in a row. Last error: ${errorMsg}`
+              : retrying
+                ? `${errorMsg} It will be tried again.`
+                : errorMsg,
         icon: '/favicon.ico',
       }
     )
@@ -910,6 +993,26 @@ function addUnexecutedRecord(automation, { status, count, first, last, now, poli
  */
 export async function checkDueAutomations(now = Date.now()) {
   const handled = []
+
+  // Retries of windows that failed earlier come first. They are cleared before they start, so a
+  // second tick that begins while one is in progress does not start it again.
+  for (const item of loadAutomations()) {
+    const retry = item.retry
+    if (!item.enabled || !retry || !(now >= retry.at)) continue
+    if (activeRunningIds.has(item.id)) continue
+    patchAutomation(item.id, { retry: null })
+    try {
+      await runAutomationNow(item.id, {
+        scheduledFor: retry.window,
+        catchUp: Boolean(retry.catchUp),
+        keepSchedule: true,
+        attempt: retry.attempt,
+      })
+    } catch (e) {
+      console.error(`Retry of scheduled run for ${item.name} failed:`, e)
+    }
+    handled.push({ id: item.id, retried: retry.window, attempt: retry.attempt })
+  }
 
   for (const item of loadAutomations()) {
     if (!item.enabled) continue

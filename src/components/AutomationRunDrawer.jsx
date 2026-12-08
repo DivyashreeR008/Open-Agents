@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import OutputRenderer from './OutputRenderer'
 import { describeUnexecutedRun, isUnexecutedRun } from '../lib/missedRuns'
+import { describeAttempt } from '../lib/runRetry'
 
 export default function AutomationRunDrawer({ run, isOpen, onClose }) {
   const [copied, setCopied] = useTimedState(false, isOpen && Boolean(run))
@@ -87,6 +88,8 @@ export default function AutomationRunDrawer({ run, isOpen, onClose }) {
       second: '2-digit',
     })
   }
+
+  const attemptInfo = describeAttempt(run, formatDate)
 
   const duration = Number.isFinite(run.duration) ? `${(run.duration / 1000).toFixed(2)}s` : '—'
 
@@ -200,6 +203,12 @@ export default function AutomationRunDrawer({ run, isOpen, onClose }) {
                 Nothing was sent to the model provider for{' '}
                 {run.status === 'missed' ? 'these windows' : 'these runs'}, so there is no output.
               </p>
+            </div>
+          )}
+
+          {attemptInfo && (attemptInfo.outcome || run.attempt > 1) && (
+            <div className="p-3 border border-zinc-500/20 bg-zinc-500/10 text-xs text-gray-700 dark:text-gray-200">
+              This was {attemptInfo.label}. {attemptInfo.outcome}
             </div>
           )}
 
