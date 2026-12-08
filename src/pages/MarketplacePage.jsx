@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Tag,
   PackageOpen,
+  Info,
 } from 'lucide-react'
 import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
@@ -33,6 +34,9 @@ import {
   sortListings,
 } from '../lib/marketplace'
 
+const LOCAL_ONLY_NOTICE =
+  'Everything here is saved in this browser on this device only. Nothing is sent to a server, other people cannot see what you publish, and ratings and import counts only reflect your own activity.'
+
 const publishedDateFormatter = new Intl.DateTimeFormat('en', {
   year: 'numeric',
   month: 'short',
@@ -53,10 +57,10 @@ function StarRating({ listing, userVote, onRate }) {
   const displayValue = preview || average
   const hasUserVote = userVote !== null && userVote !== undefined
   const checkedStar = userVote ?? 1
-  const ratingLabel = `Rate ${listing.name}. Average ${average > 0 ? average.toFixed(1) : 'not rated yet'} from ${ratingCount} rating${ratingCount === 1 ? '' : 's'}.`
+  const ratingLabel = `Rate ${listing.name}. Average ${average > 0 ? average.toFixed(1) : 'not rated yet'} from ${ratingCount} rating${ratingCount === 1 ? '' : 's'}. Saved on this device only.`
   const averageText =
     average > 0
-      ? `Average ${average.toFixed(1)} from ${ratingCount} rating${ratingCount === 1 ? '' : 's'}`
+      ? `Average ${average.toFixed(1)} from ${ratingCount} rating${ratingCount === 1 ? '' : 's'} saved on this device`
       : 'No ratings yet'
 
   const selectStar = (event, nextStar) => {
@@ -526,6 +530,17 @@ function PublishModal({ agents, onClose, onPublished }) {
             />
           </div>
 
+          <div
+            id="publish-local-only"
+            className="flex items-start gap-2 p-2.5 bg-zinc-500/10 border border-zinc-500/20"
+          >
+            <Info size={14} className="text-zinc-400 flex-shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-[11px] dark:text-text-secondary text-gray-600">
+              Publishing saves this listing in this browser only. No one else can see or import it,
+              and nothing is uploaded.
+            </p>
+          </div>
+
           <div className="flex items-start gap-2 p-2.5 bg-zinc-500/10 border border-zinc-500/20">
             <ShieldCheck size={14} className="text-zinc-400 flex-shrink-0 mt-0.5" />
             <p className="text-[11px] text-zinc-400/90">
@@ -600,7 +615,7 @@ function ListingCard({ listing, onImport, onRate, imported, userVote }) {
         <StarRating listing={listing} userVote={userVote} onRate={onRate} />
         <div className="flex items-center gap-2">
           <span className="text-[11px] dark:text-text-muted text-gray-400">
-            {listing.importCount} import{listing.importCount === 1 ? '' : 's'}
+            {listing.importCount} import{listing.importCount === 1 ? '' : 's'} on this device
           </span>
           <button
             onClick={() => onImport(listing.id)}
@@ -721,7 +736,7 @@ export default function MarketplacePage() {
     setShowPublish(false)
     setListings(loadListings())
     setUserVotes(loadUserVotes())
-    flash(`Published "${listing.name}" to the marketplace.`)
+    flash(`Saved "${listing.name}" to this browser. It is not shared with anyone else.`)
   }
 
   const inputClass = `h-8 px-3 border text-sm transition-all
@@ -742,7 +757,7 @@ export default function MarketplacePage() {
               Agent Marketplace
             </h1>
             <p className="text-[11px] dark:text-text-muted text-gray-400">
-              Publish your agents and import ones built by the community
+              Save your agents here and import them as drafts. Listings stay in this browser.
             </p>
           </div>
         </div>
@@ -814,6 +829,14 @@ export default function MarketplacePage() {
         Search covers listing names, authors, descriptions, and tags.
       </p>
 
+      <div
+        id="marketplace-local-notice"
+        className="flex items-start gap-2 mb-4 p-2.5 border bg-zinc-500/10 border-zinc-500/20"
+      >
+        <Info size={14} className="flex-shrink-0 mt-0.5 text-zinc-500" aria-hidden="true" />
+        <p className="text-[11px] dark:text-text-secondary text-gray-600">{LOCAL_ONLY_NOTICE}</p>
+      </div>
+
       {/* Notice */}
       {notice && (
         <div
@@ -851,11 +874,13 @@ export default function MarketplacePage() {
         <div className="text-center py-16">
           <Store size={28} className="mx-auto mb-3 dark:text-text-muted text-gray-300" />
           <p className="text-sm dark:text-text-secondary text-gray-500 mb-1">
-            {listings.length === 0 ? 'The marketplace is empty.' : 'No agents match your filters.'}
+            {listings.length === 0
+              ? 'Nothing has been published on this device yet.'
+              : 'No agents match your filters.'}
           </p>
           <p className="text-xs dark:text-text-muted text-gray-400">
             {listings.length === 0
-              ? 'Be the first to publish an agent for the community.'
+              ? 'Publish one of your agents to keep it here. It stays in this browser and is not shared.'
               : 'Try a different search term or category.'}
           </p>
         </div>
