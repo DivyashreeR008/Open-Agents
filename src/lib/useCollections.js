@@ -58,15 +58,21 @@ function normalizeCollection(collection) {
   if (!normalizedName && !isDefaultCollection) return null
 
   const now = new Date().toISOString()
-  const agentIds = Array.isArray(collection.agentIds)
+  // The default collection is the "All Agents" catch-all that deleted
+  // collections fall back into, so the per-collection cap does not apply to it.
+  // Clamping it would silently forget agents that a delete reported as kept.
+  const uniqueAgentIds = Array.isArray(collection.agentIds)
     ? [
         ...new Set(
           collection.agentIds
             .filter((id) => typeof id === 'string' && id.trim())
             .map((id) => id.trim())
         ),
-      ].slice(0, MAX_AGENTS_PER_COLLECTION)
+      ]
     : []
+  const agentIds = isDefaultCollection
+    ? uniqueAgentIds
+    : uniqueAgentIds.slice(0, MAX_AGENTS_PER_COLLECTION)
 
   return {
     id:
