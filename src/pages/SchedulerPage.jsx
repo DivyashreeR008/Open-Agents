@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
 import {
   Clock,
   Play,
@@ -53,8 +54,18 @@ function formatDuration(ms) {
 export default function SchedulerPage() {
   useDocumentTitle('Scheduled Agents')
 
-  const { jobs, results, running, toggleJob, deleteJob, runJob, deleteResult, clearResultsForJob } =
-    useScheduler()
+  const {
+    jobs,
+    results,
+    running,
+    toggleJob,
+    deleteJob,
+    runJob,
+    deleteResult,
+    clearResultsForJob,
+    restoreJobKey,
+  } = useScheduler()
+  const [keyDrafts, setKeyDrafts] = useState({})
 
   const [expandedJob, setExpandedJob] = useState(null)
   const [expandedResult, setExpandedResult] = useState(null)
@@ -153,6 +164,11 @@ export default function SchedulerPage() {
                       <span className="text-[10px] px-1.5 py-0.5 dark:bg-surface-hover bg-gray-100 dark:text-text-muted text-gray-500">
                         {scheduleLabel}
                       </span>
+                      {job.missingKey && (
+                        <span className="text-[10px] px-1.5 py-0.5 border border-zinc-500/50 text-zinc-700 dark:text-zinc-300">
+                          Needs API key
+                        </span>
+                      )}
                       {!job.enabled && (
                         <span className="text-[10px] px-1.5 py-0.5 bg-gray-200 text-gray-500 dark:bg-surface-hover dark:text-text-muted">
                           Paused
@@ -231,6 +247,33 @@ export default function SchedulerPage() {
                   </div>
                 </div>
 
+                {job.missingKey && (
+                  <div className="border-t dark:border-border border-gray-100 px-4 py-3 flex items-center gap-2 flex-wrap">
+                    <p className="text-xs flex-1 min-w-[12rem] dark:text-text-secondary text-gray-600">
+                      This job's key is gone (keys last for the browser session). Runs are skipped
+                      until you add it again.
+                    </p>
+                    <input
+                      type="password"
+                      aria-label={`API key for ${job.label}`}
+                      {...apiKeyFieldProps(`scheduler-restore-${job.id}`)}
+                      value={keyDrafts[job.id] || ''}
+                      onChange={(e) => setKeyDrafts((d) => ({ ...d, [job.id]: e.target.value }))}
+                      className="h-8 px-2 text-xs font-mono border dark:bg-surface-input dark:border-border bg-white border-gray-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        restoreJobKey(job.id, (keyDrafts[job.id] || '').trim())
+                        setKeyDrafts((d) => ({ ...d, [job.id]: '' }))
+                      }}
+                      className="h-8 px-3 text-xs font-semibold border border-zinc-500/40 hover:bg-zinc-500/10"
+                    >
+                      Restore key
+                    </button>
+                  </div>
+                )}
+
                 {/* Results panel */}
                 {isExpanded && (
                   <div className="border-t dark:border-border border-gray-100 px-4 py-3 animate-fade-in">
@@ -287,6 +330,7 @@ function ResultCard({ result, expanded, onToggle, onDelete }) {
           <CheckCircle2 size={13} className="text-zinc-400 flex-shrink-0" />
         )}
         <span className="text-[11px] dark:text-text-secondary text-gray-600 flex-1">
+          {result.skipped ? 'Skipped · ' : ''}
           {formatDate(result.ranAt)}
           {durationLabel ? ` · ${durationLabel}` : ''}
         </span>

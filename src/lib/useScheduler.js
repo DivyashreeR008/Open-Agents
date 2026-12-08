@@ -8,6 +8,8 @@ const STORAGE_KEY = 'oa_scheduled_jobs'
 const HISTORY_KEY = 'oa_scheduler_results'
 const API_KEY_PREFIX = 'oa_scheduler_key_'
 const MAX_RESULTS = 50
+export const MISSING_KEY_MESSAGE =
+  'Skipped: the API key for this job is no longer available. Add the key again to resume.'
 
 const activeJobIds = new Set()
 
@@ -39,7 +41,7 @@ function removeStoredJobKey(jobId) {
 }
 
 function stripJobSecret(job) {
-  const { apiKey, ...safeJob } = job
+  const { apiKey, missingKey, ...safeJob } = job
   return safeJob
 }
 
@@ -48,6 +50,7 @@ function loadJobs() {
     return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]').map((job) => ({
       ...job,
       apiKey: getStoredJobKey(job.id),
+      missingKey: !getStoredJobKey(job.id),
     }))
   } catch {
     return []
@@ -111,6 +114,7 @@ function notify(title, body) {
  *   ranAt: number,
  *   duration: number,
  *   error: string | null,
+ *   skipped?: true,            // the run did not start (for example the key was missing)
  * }
  */
 export function useScheduler({ autoRun = true } = {}) {
@@ -260,6 +264,39 @@ export function useScheduler({ autoRun = true } = {}) {
     return newResult
   }, [])
 
+  // ── A due job whose key is gone cannot run: record why, tell the user, and move the schedule on
+  // so the same window is not reported again on the next check.
+  const skipJobWithoutKey = useCallback((job, now) => {
+    const interval = SCHEDULE_OPTIONS.find((s) => s.value === job.schedule)
+    const skipped = {
+      id: `result_${now}_${Math.random().toString(36).slice(2)}`,
+      agentId: job.agentId,
+      trigger: 'scheduled',
+      jobId: job.id,
+      jobLabel: job.label,
+      agentName: job.agentName,
+      output: '',
+      ranAt: now,
+      duration: 0,
+      error: MISSING_KEY_MESSAGE,
+      skipped: true,
+    }
+    setResults((prev) => [skipped, ...prev].slice(0, MAX_RESULTS))
+    setJobs((prev) =>
+      prev.map((j) =>
+        j.id === job.id ? { ...j, nextRunAt: now + (interval?.ms ?? 86_400_000) } : j
+      )
+    )
+    notify(`Skipped: ${job.label}`, `${job.agentName}: ${MISSING_KEY_MESSAGE}`)
+  }, [])
+
+  // ── Give a job its key again (the key lives in sessionStorage, outside the saved job)
+  const restoreJobKey = useCallback((jobId, apiKey) => {
+    if (!apiKey) return
+    setStoredJobKey(jobId, apiKey)
+    setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, apiKey, missingKey: false } : j)))
+  }, [])
+
   // ── On mount and every minute: check for due jobs and run them (if autoRun is true)
   useEffect(() => {
     if (!autoRun) return
@@ -269,11 +306,13 @@ export function useScheduler({ autoRun = true } = {}) {
       const now = Date.now()
       currentJobs.forEach((job) => {
         if (!job.enabled) return
-        if (!job.apiKey) return
         if (activeJobIds.has(job.id)) return
-        if (now >= job.nextRunAt) {
-          runJob(job, { trigger: 'scheduled' })
+        if (!(now >= job.nextRunAt)) return
+        if (!job.apiKey) {
+          skipJobWithoutKey(job, now)
+          return
         }
+        runJob(job, { trigger: 'scheduled' })
       })
     }
 
@@ -283,7 +322,7 @@ export function useScheduler({ autoRun = true } = {}) {
     // Then check every 60 seconds
     const interval = setInterval(checkDue, 60_000)
     return () => clearInterval(interval)
-  }, [runJob, autoRun])
+  }, [runJob, skipJobWithoutKey, autoRun])
 
   return {
     jobs,
@@ -295,5 +334,6 @@ export function useScheduler({ autoRun = true } = {}) {
     deleteResult,
     clearResultsForJob,
     runJob,
+    restoreJobKey,
   }
 }

@@ -746,10 +746,12 @@ export async function runAutomationNow(automationId, options = {}) {
   let outputContent = ''
   let errorMsg = null
   let tokenCount = 0
+  let keyMissing = false
 
   try {
     const apiKey = await retrieveAutomationKey(automation.id)
     if (!apiKey) {
+      keyMissing = true
       throw new Error(
         'Encrypted API Key is missing. Please edit this automation and re-enter your API key.'
       )
@@ -839,12 +841,13 @@ export async function runAutomationNow(automationId, options = {}) {
   // scheduler moved it past the windows it was handling before it started (see checkDueAutomations).
   const preset =
     SCHEDULE_PRESETS.find((p) => p.value === automation.schedule) || SCHEDULE_PRESETS[1]
-  updateAutomation(
-    automation.id,
-    options.keepSchedule
-      ? { lastRunAt: completedAt }
-      : { lastRunAt: completedAt, nextRunAt: completedAt + preset.ms }
-  )
+  // A key that is gone from the vault is recorded on the automation, so the pages show that it
+  // needs a key instead of an automation that looks healthy and fails every time.
+  updateAutomation(automation.id, {
+    lastRunAt: completedAt,
+    ...(options.keepSchedule ? {} : { nextRunAt: completedAt + preset.ms }),
+    ...(keyMissing ? { hasKey: false } : {}),
+  })
 
   // Trigger browser notification if supported
   if ('Notification' in window && Notification.permission === 'granted') {
@@ -868,6 +871,17 @@ function patchAutomation(id, patch) {
   if (index === -1) return
   list[index] = { ...list[index], ...patch }
   saveAutomations(list)
+}
+
+// Tells the user that a scheduled run could not start, so they can add the key again.
+function notifySkippedForMissingKey(automation) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  try {
+    new Notification(`${automation.name} was skipped`, {
+      body: 'Its API key is missing. Open Automations and restore the key so it can run.',
+      icon: '/favicon.ico',
+    })
+  } catch {}
 }
 
 // A scheduled window that did not run. `status` is 'missed' when the app was not running at the
@@ -937,6 +951,7 @@ export async function checkDueAutomations(now = Date.now()) {
         policy,
         reason: 'no_key',
       })
+      notifySkippedForMissingKey(item)
       handled.push({ id: item.id, ran: [], skipped: due.count, missed: 0 })
       continue
     }
