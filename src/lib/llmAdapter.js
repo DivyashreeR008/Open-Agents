@@ -203,13 +203,22 @@ const ERROR_MESSAGES = {
   500: 'The API server encountered an error. Try again shortly.',
   502: 'Bad gateway — the API is temporarily unavailable.',
   503: 'The API service is temporarily unavailable. Try again in a minute.',
+  504: 'The API took too long to answer. Try again shortly.',
 }
 
-// Retry policy for rate limited (429) responses. Only the request itself is
-// retried, which happens before any response body is read, so the streaming
-// path can never replay chunks the user has already seen.
+// Retry policy for rate limited (429) and temporarily unavailable (502, 503,
+// 504) responses. Only the request itself is retried, which happens before any
+// response body is read, so the streaming path can never replay chunks the user
+// has already seen. A plain 500 is not retried: it is no promise that the same
+// request will work a moment later.
 const MAX_ATTEMPTS = 3
 const BASE_RETRY_DELAY_MS = 1000
+const RETRYABLE_SERVER_STATUSES = new Set([502, 503, 504])
+// Deadline for one provider request: from sending it to the response headers
+// (a one-shot request answers only once the model is done), then for every
+// further wait on the body. Without it a stalled connection waits for the
+// caller to cancel, which for a batch row or a scheduled run is never.
+export const REQUEST_TIMEOUT_MS = 120000
 // If the provider asks us to wait longer than this, don't sit on a spinner for
 // minutes: stop and tell the user how long to wait instead.
 const MAX_RETRY_DELAY_MS = 20000
@@ -300,7 +309,7 @@ async function handleErrorResponse(response, provider = 'unknown', retries = 0) 
   let detail = ''
   let errBody = null
   try {
-    errBody = await response.json()
+    errBody = await raceTimeout(response.json(), REQUEST_TIMEOUT_MS, provider)
     detail = errBody?.error?.message || JSON.stringify(errBody)
   } catch {
     // Could not parse error body
@@ -351,7 +360,41 @@ async function handleErrorResponse(response, provider = 'unknown', retries = 0) 
       ? ERROR_MESSAGES[response.status]
       : `API returned status ${response.status}. Please check your configuration.`
 
-  throw new Error(detail ? `${friendlyMessage}\n\nDetails: ${detail}` : friendlyMessage)
+  const retried =
+    retries > 0 ? ` Retried ${retries} time${retries === 1 ? '' : 's'} and it is still failing.` : ''
+  const message = `${friendlyMessage}${retried}`
+  const error = new Error(detail ? `${message}\n\nDetails: ${detail}` : message)
+  error.status = response.status
+  error.provider = provider
+  error.retryAfterMs = getRetryAfterMs(response, '')
+  throw error
+}
+
+function timeoutError(provider, ms) {
+  const seconds = Math.round(ms / 1000)
+  const error = new Error(
+    `The provider did not respond within ${seconds} seconds, so the request was stopped. Check your connection or try again in a moment.`
+  )
+  error.type = 'timeout'
+  error.provider = provider
+  return error
+}
+
+/**
+ * Settle with `promise`, or reject with a timeout error after `ms`. `onTimeout`
+ * runs first so the caller can cancel the work that is being waited on.
+ */
+function raceTimeout(promise, ms, provider, onTimeout) {
+  let timer
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      // Reject first: cancelling can make the awaited promise reject with an
+      // AbortError, which must not win the race and hide the timeout.
+      reject(timeoutError(provider, ms))
+      onTimeout?.()
+    }, ms)
+  })
+  return Promise.race([promise, expired]).finally(() => clearTimeout(timer))
 }
 
 /** setTimeout that rejects with an AbortError as soon as the signal aborts. */
@@ -374,24 +417,42 @@ function sleep(ms, signal) {
 }
 
 /**
- * fetch() that retries rate limited (429) responses with backoff, up to
- * MAX_ATTEMPTS tries in total. Quota failures and every other error are
- * thrown straight away. Resolves with the first OK response.
+ * fetch() with a deadline per attempt that retries rate limited (429) and
+ * temporarily unavailable (502, 503, 504) responses with backoff (Retry-After
+ * first), up to MAX_ATTEMPTS tries in total. A timeout, quota failures and every
+ * other error are thrown straight away. Resolves with the first OK response.
  */
 async function fetchWithRetry(url, init, provider) {
+  const callerSignal = init.signal
   for (let attempt = 1; ; attempt++) {
-    const response = await fetch(url, init)
+    // Each attempt gets its own controller so a timeout can cancel just that
+    // request. It follows the caller's signal, so cancelling still works, for
+    // the body as well: the listener stays until this attempt fails.
+    const controller = new AbortController()
+    const forwardAbort = () => controller.abort(callerSignal.reason)
+    if (callerSignal?.aborted) forwardAbort()
+    else callerSignal?.addEventListener('abort', forwardAbort, { once: true })
+
+    const response = await raceTimeout(
+      fetch(url, { ...init, signal: controller.signal }),
+      REQUEST_TIMEOUT_MS,
+      provider,
+      () => controller.abort()
+    )
     if (response.ok) return response
 
     try {
       await handleErrorResponse(response, provider, attempt - 1)
     } catch (error) {
-      if (error?.type !== 'rate_limited' || attempt >= MAX_ATTEMPTS) throw error
+      callerSignal?.removeEventListener('abort', forwardAbort)
+      const retryable =
+        error?.type === 'rate_limited' || RETRYABLE_SERVER_STATUSES.has(error?.status)
+      if (!retryable || attempt >= MAX_ATTEMPTS) throw error
 
       const delay = error.retryAfterMs ?? BASE_RETRY_DELAY_MS * 2 ** (attempt - 1)
       if (delay > MAX_RETRY_DELAY_MS) throw error
 
-      await sleep(delay, init.signal)
+      await sleep(delay, callerSignal)
     }
   }
 }
@@ -442,10 +503,14 @@ export async function runAgent(
     )
 
     // A body that is not JSON still goes through the parser and its fallbacks.
-    const data = await response.json().catch((error) => {
-      if (error.name !== 'SyntaxError') throw error
-      return null
-    })
+    const data = await raceTimeout(
+      response.json().catch((error) => {
+        if (error.name !== 'SyntaxError') throw error
+        return null
+      }),
+      REQUEST_TIMEOUT_MS,
+      provider
+    )
     const parsed = config.parseResponse(data ?? {})
     const duration = Math.round(performance.now() - startTime)
 
@@ -555,7 +620,13 @@ export async function streamAgent({
     }
 
     while (true) {
-      const { done, value } = await reader.read()
+      // A stream that goes quiet is cut off rather than waited on forever.
+      const { done, value } = await raceTimeout(
+        reader.read(),
+        REQUEST_TIMEOUT_MS,
+        provider,
+        () => reader.cancel().catch(() => {})
+      )
       if (done) break
 
       buffer += decoder.decode(value, { stream: true })
@@ -604,6 +675,7 @@ export async function streamAgent({
       const duration = Math.round(performance.now() - startTime)
       return { content: fullContent, duration }
     }
+    if (error.type === 'timeout') error.partialContent = fullContent
     if (isNetworkError(error)) {
       throw new Error("Couldn't reach the API. Check your internet connection and try again.", {
         cause: error,
