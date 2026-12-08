@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Store,
@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   Tag,
   PackageOpen,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react'
 import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
@@ -560,6 +562,44 @@ function PublishModal({ agents, onClose, onPublished }) {
   )
 }
 
+function ListingReadme({ listing }) {
+  const [open, setOpen] = useState(false)
+  const panelId = useId()
+  const readme = (listing.readme || '').trim()
+  if (!readme) return null
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`${open ? 'Hide' : 'Show'} usage notes for ${listing.name}`}
+        className="flex items-center gap-1 text-[11px] font-medium text-zinc-600 hover:text-black dark:text-text-secondary dark:hover:text-white"
+      >
+        {open ? (
+          <ChevronDown size={12} aria-hidden="true" />
+        ) : (
+          <ChevronRight size={12} aria-hidden="true" />
+        )}
+        Usage notes
+      </button>
+      {open && (
+        <div
+          id={panelId}
+          role="region"
+          aria-label={`Usage notes for ${listing.name}`}
+          tabIndex={0}
+          className="mt-1.5 max-h-48 overflow-y-auto whitespace-pre-wrap break-words border p-2 text-[11px] leading-relaxed dark:border-border dark:text-text-secondary border-gray-200 text-gray-700"
+        >
+          {readme}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ListingCard({ listing, onImport, onRate, imported, userVote }) {
   return (
     <div className=" border p-4 flex flex-col gap-2.5 transition-colors dark:bg-surface-card dark:border-border dark:hover:border-zinc-400 bg-white border-gray-200 hover:border-zinc-400">
@@ -595,6 +635,8 @@ function ListingCard({ listing, onImport, onRate, imported, userVote }) {
           ))}
         </div>
       )}
+
+      <ListingReadme listing={listing} />
 
       <div className="flex items-center justify-between mt-auto pt-1">
         <StarRating listing={listing} userVote={userVote} onRate={onRate} />
