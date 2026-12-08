@@ -34,6 +34,8 @@ import {
   initAutomationEngine,
 } from '../lib/automationsService'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useRefreshOnChange } from '../hooks/useRefreshOnChange'
+import { AUTOMATION_STORAGE_KEYS } from '../lib/automationStorageKeys'
 import CreateAutomationModal from '../components/CreateAutomationModal'
 import { isUnexecutedRun, summarizeHistory } from '../lib/missedRuns'
 
@@ -74,9 +76,10 @@ export default function AutomationsPage() {
   useEffect(() => {
     reloadData()
     initAutomationEngine()
-    const interval = setInterval(reloadData, 5000)
-    return () => clearInterval(interval)
   }, [])
+
+  // Changes arrive as events (a save in this tab, another tab, coming back to a hidden tab).
+  useRefreshOnChange(reloadData, AUTOMATION_STORAGE_KEYS)
 
   const handleToggle = async (id) => {
     await toggleAutomation(id)

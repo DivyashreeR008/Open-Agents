@@ -19,6 +19,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- The automations list and detail pages no longer re-read storage on a 5 and 4 second timer; they refresh when data is saved, when another tab changes it, and when a hidden tab is shown again (#111).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).

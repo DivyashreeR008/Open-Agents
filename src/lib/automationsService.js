@@ -4,11 +4,16 @@ import { recordAnalyticsRun } from './useAnalytics'
 import { CredentialProtectionError, getOrCreateDeviceKey } from './automationKeyStore'
 import { dueWindows, normalizeMissedPolicy, planDueRuns } from './missedRuns'
 import { ACTIVITY_EVENT } from './agentActivity'
+import {
+  AUTOMATIONS_STORAGE_KEY,
+  AUTOMATION_RUNS_STORAGE_KEY,
+  AUTOMATION_EMAIL_LOGS_STORAGE_KEY,
+} from './automationStorageKeys'
 
-const STORAGE_KEY = 'oa_automations_v2'
-const RUNS_KEY = 'oa_automation_runs_v2'
+const STORAGE_KEY = AUTOMATIONS_STORAGE_KEY
+const RUNS_KEY = AUTOMATION_RUNS_STORAGE_KEY
 const VAULT_KEY = 'oa_encrypted_vault_v2'
-const EMAIL_LOGS_KEY = 'oa_automation_email_logs_v2'
+const EMAIL_LOGS_KEY = AUTOMATION_EMAIL_LOGS_STORAGE_KEY
 
 export const SCHEDULE_PRESETS = [
   {
@@ -375,6 +380,7 @@ export async function sendResendNotification({
   } catch {}
   try {
     localStorage.setItem(EMAIL_LOGS_KEY, JSON.stringify([logEntry, ...existingLogs].slice(0, 50)))
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
   } catch {}
 
   return logEntry

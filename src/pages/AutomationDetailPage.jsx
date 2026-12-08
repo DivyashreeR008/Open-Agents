@@ -36,6 +36,8 @@ import {
   getEmailLogs,
 } from '../lib/automationsService'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useRefreshOnChange } from '../hooks/useRefreshOnChange'
+import { AUTOMATION_STORAGE_KEYS } from '../lib/automationStorageKeys'
 import AutomationRunDrawer from '../components/AutomationRunDrawer'
 import CreateAutomationModal from '../components/CreateAutomationModal'
 import {
@@ -90,9 +92,10 @@ export default function AutomationDetailPage() {
 
   useEffect(() => {
     reloadData()
-    const interval = setInterval(reloadData, 4000)
-    return () => clearInterval(interval)
   }, [id])
+
+  // Changes arrive as events (a save in this tab, another tab, coming back to a hidden tab).
+  useRefreshOnChange(reloadData, AUTOMATION_STORAGE_KEYS)
 
   if (!automation) {
     return (
