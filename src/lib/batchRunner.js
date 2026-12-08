@@ -5,6 +5,7 @@
 
 import { runAgent } from './llmAdapter'
 import { recordAnalyticsRun } from './useAnalytics'
+import { isTransientError } from './transientError'
 
 /**
  * Parse pasted multi-line text into batch items.
@@ -180,9 +181,13 @@ export async function runBatch({
           onItemUpdate(index, { status: 'cancelled' })
           return
         }
+        // `transient` marks a failure that a later retry can fix (timeout,
+        // rate limit, provider outage, lost connection), as opposed to one
+        // that needs attention first (bad key, exhausted quota, bad request).
         onItemUpdate(index, {
           status: 'failed',
           error: err?.message || err?.detail || 'Failed to process this item.',
+          transient: isTransientError(err),
         })
       }
     }

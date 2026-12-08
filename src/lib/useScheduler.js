@@ -3,11 +3,17 @@ import { streamAgent } from './llmAdapter'
 import { resolveAgentModel } from './resolveAgentModel'
 import { recordAnalyticsRun } from './useAnalytics'
 import { ACTIVITY_EVENT } from './agentActivity'
+import { isTransientError } from './transientError'
 
 const STORAGE_KEY = 'oa_scheduled_jobs'
 const HISTORY_KEY = 'oa_scheduler_results'
 const API_KEY_PREFIX = 'oa_scheduler_key_'
 const MAX_RESULTS = 50
+// A scheduled run that fails for a temporary reason (timeout, rate limit,
+// provider outage, lost connection) is tried again after this delay instead of
+// waiting for the next slot, at most this many times in a row.
+export const TRANSIENT_RETRY_DELAY_MS = 10 * 60 * 1000
+export const MAX_TRANSIENT_RETRIES = 3
 
 const activeJobIds = new Set()
 
@@ -176,6 +182,7 @@ export function useScheduler({ autoRun = true } = {}) {
     const runId = `result_${startTime}_${Math.random().toString(36).slice(2)}`
     let output = ''
     let errorMsg = null
+    let transient = false
 
     try {
       const agent = job.agentDefinition
@@ -218,6 +225,7 @@ export function useScheduler({ autoRun = true } = {}) {
       )
     } catch (err) {
       errorMsg = err.message || 'Unknown error'
+      transient = isTransientError(err)
       notify(`Failed: ${job.label} — Agent run failed`, `${job.agentName}: ${errorMsg}`)
     } finally {
       activeJobIds.delete(job.id)
@@ -240,21 +248,26 @@ export function useScheduler({ autoRun = true } = {}) {
       ranAt: now,
       duration,
       error: errorMsg,
+      transient,
     }
 
     setResults((prev) => [newResult, ...prev].slice(0, MAX_RESULTS))
 
-    // Update job timestamps
+    // Update job timestamps. A temporary failure of a scheduled run is retried
+    // soon, a few times, rather than losing the whole slot.
     setJobs((prev) =>
-      prev.map((j) =>
-        j.id === job.id
-          ? {
-              ...j,
-              lastRunAt: now,
-              nextRunAt: now + (interval?.ms ?? 86_400_000),
-            }
-          : j
-      )
+      prev.map((j) => {
+        if (j.id !== job.id) return j
+        const retryCount = j.retryCount || 0
+        const retrySoon =
+          transient && options.trigger === 'scheduled' && retryCount < MAX_TRANSIENT_RETRIES
+        return {
+          ...j,
+          lastRunAt: now,
+          nextRunAt: now + (retrySoon ? TRANSIENT_RETRY_DELAY_MS : (interval?.ms ?? 86_400_000)),
+          retryCount: retrySoon ? retryCount + 1 : 0,
+        }
+      })
     )
 
     return newResult

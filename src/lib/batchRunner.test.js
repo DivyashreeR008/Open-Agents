@@ -152,7 +152,7 @@ describe('runBatch', () => {
 
     expect(updates).toEqual([
       { index: 0, status: 'running' },
-      { index: 0, status: 'failed', error: 'quota exhausted' },
+      { index: 0, status: 'failed', error: 'quota exhausted', transient: false },
     ])
     expect(analytics.recordAnalyticsRun).not.toHaveBeenCalled()
   })

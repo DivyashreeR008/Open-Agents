@@ -5,6 +5,8 @@
  * Supports both one-shot (`runAgent`) and streaming (`streamAgent`) modes.
  */
 
+import { RETRYABLE_SERVER_STATUSES } from './transientError'
+
 /**
  * Pull a readable message out of a provider error object that arrives as an
  * event inside an already open (200) stream.
@@ -213,7 +215,6 @@ const ERROR_MESSAGES = {
 // request will work a moment later.
 const MAX_ATTEMPTS = 3
 const BASE_RETRY_DELAY_MS = 1000
-const RETRYABLE_SERVER_STATUSES = new Set([502, 503, 504])
 // Deadline for one provider request: from sending it to the response headers
 // (a one-shot request answers only once the model is done), then for every
 // further wait on the body. Without it a stalled connection waits for the
@@ -297,6 +298,14 @@ function isNetworkError(error) {
   return error.name === 'TypeError' && NETWORK_ERRORS.includes(error.message)
 }
 
+function unreachableError(cause) {
+  const error = new Error("Couldn't reach the API. Check your internet connection and try again.", {
+    cause,
+  })
+  error.type = 'network'
+  return error
+}
+
 /**
  * Handle non-OK HTTP responses consistently.
  *
@@ -361,7 +370,9 @@ async function handleErrorResponse(response, provider = 'unknown', retries = 0) 
       : `API returned status ${response.status}. Please check your configuration.`
 
   const retried =
-    retries > 0 ? ` Retried ${retries} time${retries === 1 ? '' : 's'} and it is still failing.` : ''
+    retries > 0
+      ? ` Retried ${retries} time${retries === 1 ? '' : 's'} and it is still failing.`
+      : ''
   const message = `${friendlyMessage}${retried}`
   const error = new Error(detail ? `${message}\n\nDetails: ${detail}` : message)
   error.status = response.status
@@ -419,8 +430,9 @@ function sleep(ms, signal) {
 /**
  * fetch() with a deadline per attempt that retries rate limited (429) and
  * temporarily unavailable (502, 503, 504) responses with backoff (Retry-After
- * first), up to MAX_ATTEMPTS tries in total. A timeout, quota failures and every
- * other error are thrown straight away. Resolves with the first OK response.
+ * first), up to MAX_ATTEMPTS tries in total. A request that failed to connect at
+ * all (fetch rejecting with a TypeError) is retried the same way. A timeout,
+ * quota failures and every other error are thrown straight away. Resolves with the first OK response.
  */
 async function fetchWithRetry(url, init, provider) {
   const callerSignal = init.signal
@@ -433,12 +445,22 @@ async function fetchWithRetry(url, init, provider) {
     if (callerSignal?.aborted) forwardAbort()
     else callerSignal?.addEventListener('abort', forwardAbort, { once: true })
 
-    const response = await raceTimeout(
-      fetch(url, { ...init, signal: controller.signal }),
-      REQUEST_TIMEOUT_MS,
-      provider,
-      () => controller.abort()
-    )
+    let response
+    try {
+      response = await raceTimeout(
+        fetch(url, { ...init, signal: controller.signal }),
+        REQUEST_TIMEOUT_MS,
+        provider,
+        () => controller.abort()
+      )
+    } catch (error) {
+      // A dropped connection or a failed DNS lookup is retried like a 503. A
+      // cancel, a timeout and every other error are not.
+      if (!isNetworkError(error) || callerSignal?.aborted || attempt >= MAX_ATTEMPTS) throw error
+      callerSignal?.removeEventListener('abort', forwardAbort)
+      await sleep(BASE_RETRY_DELAY_MS * 2 ** (attempt - 1), callerSignal)
+      continue
+    }
     if (response.ok) return response
 
     try {
@@ -520,11 +542,7 @@ export async function runAgent(
       duration,
     }
   } catch (error) {
-    if (isNetworkError(error)) {
-      throw new Error("Couldn't reach the API. Check your internet connection and try again.", {
-        cause: error,
-      })
-    }
+    if (isNetworkError(error)) throw unreachableError(error)
     throw error
   }
 }
@@ -621,11 +639,8 @@ export async function streamAgent({
 
     while (true) {
       // A stream that goes quiet is cut off rather than waited on forever.
-      const { done, value } = await raceTimeout(
-        reader.read(),
-        REQUEST_TIMEOUT_MS,
-        provider,
-        () => reader.cancel().catch(() => {})
+      const { done, value } = await raceTimeout(reader.read(), REQUEST_TIMEOUT_MS, provider, () =>
+        reader.cancel().catch(() => {})
       )
       if (done) break
 
@@ -676,11 +691,7 @@ export async function streamAgent({
       return { content: fullContent, duration }
     }
     if (error.type === 'timeout') error.partialContent = fullContent
-    if (isNetworkError(error)) {
-      throw new Error("Couldn't reach the API. Check your internet connection and try again.", {
-        cause: error,
-      })
-    }
+    if (isNetworkError(error)) throw unreachableError(error)
     throw error
   }
 }

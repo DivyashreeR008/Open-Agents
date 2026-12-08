@@ -20,6 +20,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 ### Fixed
 
 - Provider requests now time out after 2 minutes with a clear message, and 502, 503 and 504 responses are retried with backoff like rate limits (#76).
+- Requests that fail to connect are retried, batch rows mark temporary failures as safe to retry, and a scheduled run that fails temporarily is tried again after 10 minutes, up to 3 times (#76).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
