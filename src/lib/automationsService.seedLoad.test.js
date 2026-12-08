@@ -17,7 +17,8 @@ describe('automation and run seed loading', () => {
       'auto_tech_seo_daily',
       'auto_code_review_hourly',
     ])
-    expect(first.every((automation) => automation.enabled && automation.hasKey)).toBe(true)
+    expect(first.every((automation) => automation.enabled)).toBe(true)
+    expect(first.some((automation) => automation.hasKey)).toBe(false)
     expect(JSON.parse(localStorage.getItem(AUTOMATIONS_KEY))).toHaveLength(2)
 
     const second = loadAutomations()
