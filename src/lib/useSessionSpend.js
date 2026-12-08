@@ -1,7 +1,15 @@
 import { useState, useCallback, useEffect } from 'react'
 import { estimateInputCost, estimateOutputCost, getPricing } from './modelPricing'
+import { normalizeSpendLimit } from './spendLimit'
+
+export { MAX_SPEND_LIMIT, normalizeSpendLimit } from './spendLimit'
 
 const STORAGE_KEY = 'oa_session_spend'
+// The limit is kept apart from the spend record so resetting the session never erases it.
+const LIMIT_STORAGE_KEY = 'oa_session_spend_limit'
+// Same-tab change notice. The `storage` event only reaches other tabs, so without this the
+// navbar, the analytics page and the runner would each show their own stale copy.
+const SPEND_CHANGE_EVENT = 'oa:session-spend-change'
 const MAX_RUNS = 200
 const CUMULATIVE_TOTAL_VERSION = 2
 
@@ -28,6 +36,20 @@ function normalizeRun(run) {
     outputCost,
     totalCost: componentTotal > 0 ? componentTotal : storedTotal,
   }
+}
+
+function loadLimit() {
+  try {
+    return normalizeSpendLimit(JSON.parse(localStorage.getItem(LIMIT_STORAGE_KEY)))
+  } catch {
+    return null
+  }
+}
+
+function announce(detail) {
+  try {
+    window.dispatchEvent(new CustomEvent(SPEND_CHANGE_EVENT, { detail }))
+  } catch {}
 }
 
 function loadSession() {
@@ -63,15 +85,31 @@ function saveSession(data) {
 
 export function useSessionSpend() {
   const [sessionData, setSessionData] = useState(() => loadSession())
+  const [limit, setLimitState] = useState(() => loadLimit())
 
   useEffect(() => {
     const handleStorage = (e) => {
       if (e.key === STORAGE_KEY) {
         setSessionData(loadSession())
+      } else if (e.key === LIMIT_STORAGE_KEY) {
+        setLimitState(loadLimit())
+      } else if (e.key === null) {
+        // localStorage.clear() in another tab
+        setSessionData(loadSession())
+        setLimitState(loadLimit())
       }
     }
+    const handleChange = (e) => {
+      const detail = e.detail || {}
+      if (detail.session) setSessionData(detail.session)
+      if ('limit' in detail) setLimitState(detail.limit)
+    }
     window.addEventListener('storage', handleStorage)
-    return () => window.removeEventListener('storage', handleStorage)
+    window.addEventListener(SPEND_CHANGE_EVENT, handleChange)
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener(SPEND_CHANGE_EVENT, handleChange)
+    }
   }, [])
 
   const addRun = useCallback(({ model, inputTokens, outputTokens, inputCost, outputCost }) => {
@@ -118,19 +156,48 @@ export function useSessionSpend() {
     }
     saveSession(newData)
     setSessionData(newData)
+    announce({ session: newData })
   }, [])
 
   const clearSession = useCallback(() => {
     try {
       localStorage.removeItem(STORAGE_KEY)
     } catch {}
-    setSessionData({ runs: [], totalSpend: 0, startedAt: null })
+    const empty = { runs: [], totalSpend: 0, startedAt: null }
+    setSessionData(empty)
+    announce({ session: empty })
   }, [])
+
+  /**
+   * Sets the spending limit in dollars, or removes it when given an empty value.
+   * Rejects anything that is not a finite amount above zero (and below MAX_SPEND_LIMIT),
+   * leaving the current limit unchanged.
+   *
+   * @returns {{ ok: true, limit: number|null } | { ok: false }}
+   */
+  const setLimit = useCallback((value) => {
+    const removing = value == null || (typeof value === 'string' && value.trim() === '')
+    const next = removing ? null : normalizeSpendLimit(value)
+    if (!removing && next === null) return { ok: false }
+    try {
+      if (next === null) localStorage.removeItem(LIMIT_STORAGE_KEY)
+      else localStorage.setItem(LIMIT_STORAGE_KEY, JSON.stringify(next))
+    } catch {}
+    setLimitState(next)
+    announce({ limit: next })
+    return { ok: true, limit: next }
+  }, [])
+
+  const removeLimit = useCallback(() => setLimit(null), [setLimit])
 
   return {
     runs: sessionData.runs,
     totalSpend: sessionData.totalSpend,
     startedAt: sessionData.startedAt,
+    limit,
+    overLimit: limit !== null && sessionData.totalSpend >= limit,
+    setLimit,
+    removeLimit,
     addRun,
     clearSession,
   }

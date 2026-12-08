@@ -12,6 +12,7 @@ import {
   Settings,
   PanelLeft,
   ExternalLink,
+  AlertTriangle,
 } from 'lucide-react'
 
 import GitHubIcon from './GitHubIcon'
@@ -20,6 +21,7 @@ import KeyboardShortcutsModal from './KeyboardShortcutsModal'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useSessionSpend } from '../lib/useSessionSpend'
 import { formatCost } from '../lib/formatting'
+import { SpendLimitControl, SpendLimitWarning } from './SpendLimit'
 import {
   applyResolvedTheme,
   readThemeMode,
@@ -59,7 +61,8 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
   const themeMenuRef = useRef(null)
   const spendMenuRef = useRef(null)
   const spendToggleRef = useRef(null)
-  const { totalSpend, runs, startedAt, clearSession } = useSessionSpend()
+  const { totalSpend, runs, startedAt, clearSession, limit, overLimit, setLimit, removeLimit } =
+    useSessionSpend()
   const navigate = useNavigate()
 
   const resolvedTheme = resolveThemeMode(themeMode, systemDark)
@@ -228,22 +231,37 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
               <HelpCircle size={16} />
             </button>
 
-            {totalSpend > 0 && (
+            {(totalSpend > 0 || limit != null) && (
               <div className="relative hidden md:block" ref={spendMenuRef}>
                 <button
                   ref={spendToggleRef}
                   id="nav-spend-toggle"
                   type="button"
                   onClick={() => setShowSpendPopup((p) => !p)}
-                  className="inline-flex h-8 items-center gap-1 border px-2 font-mono text-[11px] font-medium tabular-nums transition-colors border-zinc-500/25 bg-zinc-500/10 text-zinc-600 hover:bg-zinc-500/20 dark:text-zinc-400"
-                  aria-label="Session spend"
+                  className={`inline-flex h-8 items-center gap-1 border px-2 font-mono text-[11px] font-medium tabular-nums transition-colors ${
+                    overLimit
+                      ? 'border-red-500/60 bg-red-500/15 text-red-700 hover:bg-red-500/25 dark:text-red-300'
+                      : 'border-zinc-500/25 bg-zinc-500/10 text-zinc-600 hover:bg-zinc-500/20 dark:text-zinc-400'
+                  }`}
+                  aria-label={
+                    overLimit
+                      ? `Session spend, limit of ${formatCost(limit)} reached`
+                      : 'Session spend'
+                  }
                   aria-haspopup="dialog"
                   aria-expanded={showSpendPopup}
                   aria-controls="nav-spend-details"
                 >
-                  <DollarSign size={11} />
+                  {overLimit ? <AlertTriangle size={11} /> : <DollarSign size={11} />}
                   {formatCost(totalSpend, { symbol: false })}
+                  {overLimit && <span className="font-semibold">Over limit</span>}
                 </button>
+
+                {overLimit && (
+                  <span role="status" className="sr-only">
+                    Session spend has reached your limit of {formatCost(limit)}.
+                  </span>
+                )}
 
                 {showSpendPopup && (
                   <div
@@ -261,6 +279,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                     <div className="mb-1 font-mono text-lg font-semibold tabular-nums text-zinc-900 dark:text-text-primary">
                       {formatCost(totalSpend)}
                     </div>
+                    <SpendLimitWarning totalSpend={totalSpend} limit={limit} className="mb-2" />
                     <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
                       {startedAt
                         ? `Tracked since ${new Date(startedAt).toLocaleString()} · persists across reloads`
@@ -282,12 +301,19 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                         Showing newest 10 of {runs.length} runs
                       </p>
                     )}
+                    <SpendLimitControl
+                      key={limit ?? 'none'}
+                      limit={limit}
+                      onSetLimit={setLimit}
+                      onRemoveLimit={removeLimit}
+                      compact
+                    />
                     <button
                       onClick={() => {
                         clearSession()
                         setShowSpendPopup(false)
                       }}
-                      className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-400 transition-colors hover:text-black dark:hover:text-white dark:text-text-muted"
+                      className="mt-2 inline-flex items-center gap-1 font-mono text-[10px] text-zinc-400 transition-colors hover:text-black dark:hover:text-white dark:text-text-muted"
                     >
                       <RotateCcw size={10} />
                       Reset

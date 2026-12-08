@@ -80,6 +80,7 @@ window rather than preventing access.
 | `localStorage` | `oa_prompt_history`           | Prompts you explicitly save, plus an optional agent name                                                | One hundred most recent prompts; individual entries or the whole list can be deleted         |
 | `localStorage` | `oa_analytics`                | Run metadata: agent, provider, model, duration, and timestamp. No prompt or output text.                | Five hundred most recent events; can be cleared from Analytics                               |
 | `localStorage` | `oa_session_spend`            | Token counts and estimated cost for recent runs                                                         | Two hundred most recent runs; can be cleared from the spend panel                            |
+| `localStorage` | `oa_session_spend_limit`      | Your session spending limit in dollars (a number)                                                       | Removed with the limit control; clearing site data also removes it                           |
 
 The app also stores non-secret preferences and workflow content, such as theme,
 favorites, collections, sidebar state, marketplace data, and dismissed banners.

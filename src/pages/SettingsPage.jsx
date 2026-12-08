@@ -23,6 +23,8 @@ import {
 import { clearAutomationKeys } from '../lib/automationsService'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useSessionSpend } from '../lib/useSessionSpend'
+import { SpendLimitControl, SpendLimitWarning } from '../components/SpendLimit'
 import openaiLogo from '../assets/openai.svg'
 import anthropicLogo from '../assets/anthropic.svg'
 import geminiLogo from '../assets/gemini.svg'
@@ -77,6 +79,7 @@ function formatProviderList(providerIds) {
 
 export default function SettingsPage() {
   useDocumentTitle('Settings')
+  const { totalSpend, limit, setLimit, removeLimit } = useSessionSpend()
 
   // ── Form state
   const [keys, setKeys] = useState({ openai: '', anthropic: '', gemini: '', openrouter: '' })
@@ -495,6 +498,31 @@ export default function SettingsPage() {
               ))}
             </select>
           )}
+        </div>
+      </section>
+
+      {/* ─────────────────────────────────────────── */}
+      {/* Session spending limit                      */}
+      {/* ─────────────────────────────────────────── */}
+      <section className="mb-8 border dark:bg-surface-card dark:border-border bg-white border-gray-200 overflow-hidden">
+        <div className="px-5 py-4 border-b dark:border-border border-gray-100">
+          <h2 className="text-sm font-bold dark:text-text-primary text-gray-900">
+            Session Spending Limit
+          </h2>
+          <p className="text-xs dark:text-text-secondary text-gray-500 mt-0.5">
+            Get a warning in the header and on the analytics page once the estimated session spend
+            reaches this amount. It only warns; it does not stop runs. Schedules and batch runs are
+            not counted unless they are reported to the session total.
+          </p>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          <SpendLimitWarning totalSpend={totalSpend} limit={limit} />
+          <SpendLimitControl
+            key={limit ?? 'none'}
+            limit={limit}
+            onSetLimit={setLimit}
+            onRemoveLimit={removeLimit}
+          />
         </div>
       </section>
 
