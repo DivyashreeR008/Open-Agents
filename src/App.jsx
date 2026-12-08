@@ -15,6 +15,7 @@ import ScrollRestoration from './components/ScrollRestoration'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const AgentPage = lazy(() => import('./pages/AgentPage'))
+const ComparePage = lazy(() => import('./pages/ComparePage'))
 const BattleModeLanding = lazy(() => import('./pages/BattleModeLanding'))
 const BattleModeSetup = lazy(() => import('./pages/BattleModeSetup'))
 const BattleModeArena = lazy(() => import('./pages/BattleModeArena'))
@@ -140,6 +141,7 @@ export default function App() {
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/agent/:id" element={<AgentPage />} />
+                <Route path="/compare" element={<ComparePage />} />
                 <Route path="/suites" element={<SuitesPage />} />
                 <Route path="/collections" element={<CollectionsPage />} />
                 <Route path="/collections/:id" element={<CollectionDetailPage />} />
