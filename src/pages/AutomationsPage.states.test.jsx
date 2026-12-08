@@ -101,3 +101,31 @@ describe('AutomationsPage empty and notification states', () => {
     expect(screen.queryByRole('button', { name: /Enable Alerts/ })).not.toBeInTheDocument()
   })
 })
+
+describe('AutomationsPage automations without a key', () => {
+  it('marks them and opens the edit form from the Add key button', () => {
+    svc.automations = [
+      {
+        id: 'a1',
+        name: 'Needs key',
+        enabled: true,
+        hasKey: false,
+        schedule: 'daily',
+        cron: '0 9 * * *',
+      },
+      {
+        id: 'a2',
+        name: 'Has key',
+        enabled: true,
+        hasKey: true,
+        schedule: 'daily',
+        cron: '0 9 * * *',
+      },
+    ]
+    renderPage()
+
+    expect(screen.getAllByText(/No API key/)).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Add an API key for Needs key' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Automation form Needs key')
+  })
+})

@@ -450,6 +450,22 @@ export default function AutomationsPage() {
                           <Mail size={10} /> Email
                         </span>
                       )}
+                      {!auto.hasKey && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 border border-dashed border-zinc-500/50 text-zinc-500 flex items-center gap-1">
+                          No API key
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAutomation(auto)
+                              setIsCreateModalOpen(true)
+                            }}
+                            className="underline hover:text-zinc-900 dark:hover:text-white"
+                            aria-label={`Add an API key for ${auto.name}`}
+                          >
+                            Add key
+                          </button>
+                        </span>
+                      )}
                       {summarizeHistory(autoRuns).missed > 0 && (
                         <span className="text-[10px] font-semibold px-2 py-0.5 border border-dashed border-zinc-500/50 text-zinc-500 flex items-center gap-1">
                           <CalendarX size={10} /> {summarizeHistory(autoRuns).missed} missed

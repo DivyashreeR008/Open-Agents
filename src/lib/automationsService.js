@@ -413,7 +413,7 @@ const INITIAL_SEED_AUTOMATIONS = [
     createdAt: Date.now() - 3 * 24 * 60 * 60 * 1000,
     lastRunAt: Date.now() - 4 * 60 * 60 * 1000,
     nextRunAt: Date.now() + 20 * 60 * 60 * 1000,
-    hasKey: true,
+    hasKey: false,
   },
   {
     id: 'auto_code_review_hourly',
@@ -435,7 +435,7 @@ const INITIAL_SEED_AUTOMATIONS = [
     createdAt: Date.now() - 2 * 24 * 60 * 60 * 1000,
     lastRunAt: Date.now() - 25 * 60 * 1000,
     nextRunAt: Date.now() + 35 * 60 * 1000,
-    hasKey: true,
+    hasKey: false,
   },
 ]
 
@@ -515,8 +515,34 @@ function loadStoredList(key, fallback) {
   }
 }
 
+// Earlier versions seeded the example automations with `hasKey: true` although no key was ever
+// stored for them, so the scheduler ran them and recorded failures. Correct only these known ids,
+// and only when the vault really has no entry, so a key the user added later is never touched.
+const SEED_AUTOMATION_IDS = new Set(INITIAL_SEED_AUTOMATIONS.map((automation) => automation.id))
+
+function correctSeededKeyFlags(automations) {
+  const stale = automations.filter(
+    (automation) => SEED_AUTOMATION_IDS.has(automation.id) && automation.hasKey === true
+  )
+  if (stale.length === 0) return automations
+
+  const vault = getVault()
+  const toClear = new Set(
+    stale.filter((automation) => !Object.hasOwn(vault, automation.id)).map((a) => a.id)
+  )
+  if (toClear.size === 0) return automations
+
+  const corrected = automations.map((automation) =>
+    toClear.has(automation.id) ? { ...automation, hasKey: false } : automation
+  )
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(corrected))
+  } catch {}
+  return corrected
+}
+
 export function loadAutomations() {
-  return loadStoredList(STORAGE_KEY, INITIAL_SEED_AUTOMATIONS)
+  return correctSeededKeyFlags(loadStoredList(STORAGE_KEY, INITIAL_SEED_AUTOMATIONS))
 }
 
 export function saveAutomations(automations) {
