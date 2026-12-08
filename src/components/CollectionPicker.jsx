@@ -17,7 +17,18 @@ export default function CollectionPicker({ agentId, onClose }) {
   const [message, setMessage] = useState('')
 
   const panelRef = useRef(null)
-  useDialogFocus(panelRef, { onClose })
+  const nameInputRef = useRef(null)
+  // Escape cancels the edit first: with text in the name field it only clears
+  // the text, and the next Escape (or Escape anywhere else) closes the dialog.
+  useDialogFocus(panelRef, {
+    onClose: () => {
+      if (name && document.activeElement === nameInputRef.current) {
+        setName('')
+        return
+      }
+      onClose()
+    },
+  })
 
   const visibleCollections = useMemo(
     () => collections.filter((collection) => collection.id !== DEFAULT_COLLECTION_ID),
@@ -131,6 +142,7 @@ export default function CollectionPicker({ agentId, onClose }) {
             </label>
             <input
               id="collection-picker-name"
+              ref={nameInputRef}
               data-autofocus
               value={name}
               onChange={(event) => setName(event.target.value)}
