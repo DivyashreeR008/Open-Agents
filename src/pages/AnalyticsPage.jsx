@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BarChart3,
@@ -65,6 +65,14 @@ const TIME_RANGES = [
   { value: '90d', label: 'Last 90 Days' },
 ]
 
+function getTimeRangeLabel(timeRange) {
+  return TIME_RANGES.find((range) => range.value === timeRange)?.label || 'All Time'
+}
+
+function pluralize(count, singular, plural = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : plural}`
+}
+
 // ── Heatmap intensity ───────────────────────────────────────────────────────
 function getHeatmapIntensity(count) {
   if (count === 0) return 'bg-gray-100 dark:bg-white/5'
@@ -88,6 +96,7 @@ export default function AnalyticsPage() {
     () => spendRuns.reduce((sum, r) => sum + (r.inputTokens || 0) + (r.outputTokens || 0), 0),
     [spendRuns]
   )
+  const timeRangeLabel = getTimeRangeLabel(timeRange)
 
   const handleConfirmedClear = () => {
     clearAnalytics()
@@ -105,7 +114,10 @@ export default function AnalyticsPage() {
           setTimeRange={setTimeRange}
         />
         <div className=" border p-12 text-center flex flex-col items-center gap-4 dark:bg-surface-card dark:border-border bg-white border-gray-200">
-          <div className="w-16 h-16 bg-zinc-500/10 flex items-center justify-center">
+          <div
+            aria-hidden="true"
+            className="w-16 h-16 bg-zinc-500/10 flex items-center justify-center"
+          >
             <BarChart3 size={32} className="text-zinc-900 dark:text-white" />
           </div>
           <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
@@ -116,12 +128,13 @@ export default function AnalyticsPage() {
             provider breakdown, activity streaks, and more.
           </p>
           <button
+            type="button"
             onClick={() => navigate('/agents')}
             className="inline-flex items-center gap-2 h-8 px-3 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 transition-all duration-200 active:scale-[0.97] mt-2"
           >
-            <Zap size={16} />
+            <Zap size={16} aria-hidden="true" />
             Run an Agent
-            <ArrowRight size={14} />
+            <ArrowRight size={14} aria-hidden="true" />
           </button>
         </div>
 
@@ -161,17 +174,21 @@ export default function AnalyticsPage() {
           setTimeRange={setTimeRange}
         />
         <div className=" border p-12 text-center flex flex-col items-center gap-4 dark:bg-surface-card dark:border-border bg-white border-gray-200">
-          <div className="w-14 h-14 bg-zinc-500/10 flex items-center justify-center">
+          <div
+            aria-hidden="true"
+            className="w-14 h-14 bg-zinc-500/10 flex items-center justify-center"
+          >
             <Filter size={28} className="text-zinc-500" />
           </div>
           <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
             No data in this range
           </h2>
           <p className="text-sm dark:text-text-secondary text-gray-500 max-w-md leading-relaxed">
-            No agent runs found in the selected time range. Try selecting a broader range or "All
-            Time".
+            No agent runs found in the selected time range ({timeRangeLabel}). Try selecting a
+            broader range or "All Time".
           </p>
           <button
+            type="button"
             onClick={() => setTimeRange('all')}
             className="inline-flex items-center gap-2 h-8 px-3 text-sm font-semibold text-zinc-900 border border-zinc-500/40 hover:bg-zinc-500/10 dark:text-white dark:border-white/40 transition-all duration-200 active:scale-[0.97] mt-2"
           >
@@ -204,84 +221,105 @@ export default function AnalyticsPage() {
       />
 
       {/* ── Primary Stat Cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <StatCard
-          icon={<Activity size={18} />}
-          label="Total Runs"
-          value={stats.totalRuns}
-          color="text-zinc-900 dark:text-white"
-          delay={0}
-        />
-        <StatCard
-          icon={<Bot size={18} />}
-          label="Unique Agents"
-          value={stats.uniqueAgents}
-          color="text-zinc-500"
-          delay={60}
-        />
-        <StatCard
-          icon={<Users size={18} />}
-          label="Fav Provider"
-          value={formatProvider(stats.favoriteProvider)}
-          color="text-zinc-500"
-          delay={120}
-        />
-        <StatCard
-          icon={<Flame size={18} />}
-          label="Day Streak"
-          value={stats.currentStreak}
-          color="text-zinc-500"
-          delay={180}
-        />
-      </div>
+      <section aria-label={`Primary metrics (${timeRangeLabel})`}>
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6 list-none">
+          <StatCard
+            icon={<Activity size={18} />}
+            label="Total Runs"
+            value={stats.totalRuns}
+            accessibleText={`Total Runs (${timeRangeLabel}): ${pluralize(stats.totalRuns, 'run')}`}
+            color="text-zinc-900 dark:text-white"
+            delay={0}
+          />
+          <StatCard
+            icon={<Bot size={18} />}
+            label="Unique Agents"
+            value={stats.uniqueAgents}
+            accessibleText={`Unique Agents (${timeRangeLabel}): ${pluralize(stats.uniqueAgents, 'agent')}`}
+            color="text-zinc-500"
+            delay={60}
+          />
+          <StatCard
+            icon={<Users size={18} />}
+            label="Fav Provider"
+            value={formatProvider(stats.favoriteProvider)}
+            accessibleText={`Favorite Provider (${timeRangeLabel}): ${stats.favoriteProvider ? formatProvider(stats.favoriteProvider) : 'None'}`}
+            color="text-zinc-500"
+            delay={120}
+          />
+          <StatCard
+            icon={<Flame size={18} />}
+            label="Day Streak"
+            value={stats.currentStreak}
+            accessibleText={`Current Day Streak (${timeRangeLabel}): ${pluralize(stats.currentStreak, 'day')}`}
+            color="text-zinc-500"
+            delay={180}
+          />
+        </ul>
+      </section>
 
       {/* ── Secondary Insights Row ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
-        <MiniStatCard
-          icon={<Trophy size={14} />}
-          label="Best Streak"
-          value={`${stats.longestStreak} days`}
-          color="text-zinc-500"
-          delay={240}
-        />
-        <MiniStatCard
-          icon={<Target size={14} />}
-          label="Avg/Day"
-          value={stats.avgRunsPerDay}
-          color="text-zinc-500"
-          delay={280}
-        />
-        <MiniStatCard
-          icon={<Calendar size={14} />}
-          label="Peak Day"
-          value={stats.mostProductiveDay || '—'}
-          color="text-zinc-500"
-          delay={320}
-        />
-        <MiniStatCard
-          icon={<BarChart3 size={14} />}
-          label="Categories"
-          value={stats.categoryDistribution.length}
-          color="text-zinc-500"
-          delay={360}
-        />
-      </div>
+      <section aria-label={`Activity insights (${timeRangeLabel})`}>
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8 list-none">
+          <MiniStatCard
+            icon={<Trophy size={14} />}
+            label="Best Streak"
+            value={`${stats.longestStreak} days`}
+            accessibleText={`Best Streak (${timeRangeLabel}): ${pluralize(stats.longestStreak, 'day')}`}
+            color="text-zinc-500"
+            delay={240}
+          />
+          <MiniStatCard
+            icon={<Target size={14} />}
+            label="Avg/Day"
+            value={stats.avgRunsPerDay}
+            accessibleText={`Average runs per active day (${timeRangeLabel}): ${pluralize(stats.avgRunsPerDay, 'run')}`}
+            color="text-zinc-500"
+            delay={280}
+          />
+          <MiniStatCard
+            icon={<Calendar size={14} />}
+            label="Peak Day"
+            value={stats.mostProductiveDay || '—'}
+            accessibleText={`Peak Day (${timeRangeLabel}): ${stats.mostProductiveDay || 'None'}`}
+            color="text-zinc-500"
+            delay={320}
+          />
+          <MiniStatCard
+            icon={<BarChart3 size={14} />}
+            label="Categories"
+            value={stats.categoryDistribution.length}
+            accessibleText={`Categories (${timeRangeLabel}): ${pluralize(stats.categoryDistribution.length, 'category', 'categories')}`}
+            color="text-zinc-500"
+            delay={360}
+          />
+        </ul>
+      </section>
 
       {/* ── Activity Heatmap ── */}
       <SectionCard title="Activity" icon={<TrendingUp size={16} />} delay={400}>
-        <ActivityHeatmap data={stats.heatmapData} />
+        <ActivityHeatmap data={stats.heatmapData} timeRangeLabel={timeRangeLabel} />
       </SectionCard>
 
       {/* ── Two-column: Top Agents + Provider Donut ── */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-4">
         <div className="lg:col-span-3">
           <SectionCard title="Top Agents" icon={<BarChart3 size={16} />} delay={460}>
-            <TopAgentsChart agents={stats.topAgents} navigate={navigate} />
+            <TopAgentsChart
+              agents={stats.topAgents}
+              totalRuns={stats.totalRuns}
+              timeRangeLabel={timeRangeLabel}
+              navigate={navigate}
+            />
           </SectionCard>
         </div>
         <div className="lg:col-span-2">
           <SectionCard title="Providers" icon={<Users size={16} />} delay={520}>
-            <ProviderDonut data={stats.providerDistribution} total={stats.totalRuns} />
+            <ProviderDonut
+              data={stats.providerDistribution}
+              total={stats.totalRuns}
+              timeRangeLabel={timeRangeLabel}
+            />
           </SectionCard>
         </div>
       </div>
@@ -289,16 +327,20 @@ export default function AnalyticsPage() {
       {/* ── Two-column: Categories + Sparkline ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         <SectionCard title="Categories" icon={<BarChart3 size={16} />} delay={580}>
-          <CategoryBars data={stats.categoryDistribution} />
+          <CategoryBars data={stats.categoryDistribution} timeRangeLabel={timeRangeLabel} />
         </SectionCard>
         <SectionCard title="Last 30 Days" icon={<Activity size={16} />} delay={640}>
-          <Sparkline data={stats.dailyRuns} />
+          <Sparkline data={stats.dailyRuns} timeRangeLabel={timeRangeLabel} />
         </SectionCard>
       </div>
 
       {/* ── Recent Activity Timeline ── */}
       <SectionCard title="Recent Activity" icon={<Clock size={16} />} delay={700}>
-        <RecentTimeline runs={stats.recentRuns} navigate={navigate} />
+        <RecentTimeline
+          runs={stats.recentRuns}
+          timeRangeLabel={timeRangeLabel}
+          navigate={navigate}
+        />
       </SectionCard>
 
       {/* ── Token Usage & Cost (current session) ── */}
@@ -332,7 +374,10 @@ function PageHeader({ onClear, hasData, timeRange, setTimeRange }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 bg-zinc-500/10 flex items-center justify-center">
+        <div
+          aria-hidden="true"
+          className="w-10 h-10 bg-zinc-500/10 flex items-center justify-center"
+        >
           <BarChart3 size={20} className="text-zinc-900 dark:text-white" />
         </div>
         <div>
@@ -393,15 +438,16 @@ function PageHeader({ onClear, hasData, timeRange, setTimeRange }) {
             )
           })}
           <span role="status" className="sr-only">
-            Showing {TIME_RANGES.find((range) => range.value === timeRange)?.label}
+            Showing {getTimeRangeLabel(timeRange)}
           </span>
         </div>
         {hasData && (
           <button
+            type="button"
             onClick={onClear}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-500/10 transition-colors"
           >
-            <Trash2 size={13} />
+            <Trash2 size={13} aria-hidden="true" />
             Clear Data
           </button>
         )}
@@ -410,58 +456,81 @@ function PageHeader({ onClear, hasData, timeRange, setTimeRange }) {
   )
 }
 
-function StatCard({ icon, label, value, color, delay }) {
+function StatCard({ icon, label, value, accessibleText, color, delay }) {
   return (
-    <div
+    <li
       className="relative p-4 border border-zinc-200 dark:border-border bg-white dark:bg-surface-card transition-colors duration-200 hover:border-zinc-400 dark:hover:border-zinc-400 animate-fade-in"
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className={`mb-2 ${color}`}>{icon}</div>
-      <div className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary tabular-nums">
+      <div aria-hidden="true" className={`mb-2 ${color}`}>
+        {icon}
+      </div>
+      <div
+        aria-hidden="true"
+        className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary tabular-nums"
+      >
         {value}
       </div>
-      <div className="text-[11px] dark:text-text-muted text-gray-400 font-medium mt-0.5">
+      <div
+        aria-hidden="true"
+        className="text-[11px] dark:text-text-muted text-gray-400 font-medium mt-0.5"
+      >
         {label}
       </div>
-    </div>
+      <span className="sr-only">{accessibleText}</span>
+    </li>
   )
 }
 
-function MiniStatCard({ icon, label, value, color, delay }) {
+function MiniStatCard({ icon, label, value, accessibleText, color, delay }) {
   return (
-    <div
+    <li
       className="flex items-center gap-3 p-3 border dark:bg-surface-card dark:border-border bg-white border-gray-200 animate-fade-in transition-colors duration-200"
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className={`p-2 bg-zinc-500/10 ${color}`}>{icon}</div>
+      <div aria-hidden="true" className={`p-2 bg-zinc-500/10 ${color}`}>
+        {icon}
+      </div>
       <div className="min-w-0">
-        <div className="text-sm font-bold dark:text-text-primary text-gray-900 tabular-nums truncate">
+        <div
+          aria-hidden="true"
+          className="text-sm font-bold dark:text-text-primary text-gray-900 tabular-nums truncate"
+        >
           {value}
         </div>
-        <div className="text-[10px] dark:text-text-muted text-gray-400 font-medium">{label}</div>
+        <div
+          aria-hidden="true"
+          className="text-[10px] dark:text-text-muted text-gray-400 font-medium"
+        >
+          {label}
+        </div>
+        <span className="sr-only">{accessibleText}</span>
       </div>
-    </div>
+    </li>
   )
 }
 
 function SectionCard({ title, icon, delay, children }) {
   return (
-    <div
+    <section
+      aria-label={title}
       className=" border p-4 mb-4 dark:bg-surface-card dark:border-border bg-white border-gray-200 animate-fade-in"
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className="flex items-center gap-2 mb-4">
-        <span className="text-zinc-600 dark:text-zinc-300">{icon}</span>
+        <span aria-hidden="true" className="text-zinc-600 dark:text-zinc-300">
+          {icon}
+        </span>
         <h2 className="eyebrow">{title}</h2>
       </div>
       {children}
-    </div>
+    </section>
   )
 }
 
 // ── Activity Heatmap ────────────────────────────────────────────────────────
 
-function ActivityHeatmap({ data }) {
+function ActivityHeatmap({ data, timeRangeLabel }) {
   // Group by weeks (columns)
   const weeks = useMemo(() => {
     const w = []
@@ -476,14 +545,39 @@ function ActivityHeatmap({ data }) {
     return w
   }, [data])
 
+  const summary = useMemo(() => {
+    if (data.length === 0) {
+      return `No activity heatmap data for the last 12 weeks; selected filter: ${timeRangeLabel}.`
+    }
+    const startDate = data[0].date
+    const endDate = data[data.length - 1].date
+    let totalRuns = 0
+    let activeDays = 0
+    let peakDay = data[0]
+    for (const day of data) {
+      totalRuns += day.count
+      if (day.count > 0) activeDays += 1
+      if (day.count > peakDay.count) peakDay = day
+    }
+    if (totalRuns === 0) {
+      return `Activity over the last 12 weeks (${startDate} to ${endDate}); selected filter: ${timeRangeLabel}. 0 runs across 0 active days.`
+    }
+    return `Activity over the last 12 weeks (${startDate} to ${endDate}); selected filter: ${timeRangeLabel}. ${pluralize(totalRuns, 'run')} across ${pluralize(activeDays, 'active day')}. Peak day: ${peakDay.date} with ${pluralize(peakDay.count, 'run')}.`
+  }, [data, timeRangeLabel])
+
   const dayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
   const [activeDay, setActiveDay] = useState(null)
 
   return (
     <div>
-      <div className="flex gap-0.5 overflow-x-auto pb-2">
+      <p className="sr-only">{summary}</p>
+      <div
+        role="group"
+        aria-label={`Activity heatmap cells (${timeRangeLabel})`}
+        className="flex gap-0.5 overflow-x-auto pb-2"
+      >
         {/* Day labels */}
-        <div className="flex flex-col gap-0.5 mr-1 shrink-0">
+        <div aria-hidden="true" className="flex flex-col gap-0.5 mr-1 shrink-0">
           {dayLabels.map((label, i) => (
             <div
               key={i}
@@ -500,10 +594,10 @@ function ActivityHeatmap({ data }) {
               <div
                 key={day.date}
                 className={`h-[14px] w-[14px] transition-all duration-300 ${getHeatmapIntensity(day.count)}`}
-                title={`${day.date}: ${day.count} run${day.count !== 1 ? 's' : ''}`}
+                title={`${day.date}: ${pluralize(day.count, 'run')}`}
                 role="img"
                 tabIndex={0}
-                aria-label={`${day.date}: ${day.count} run${day.count !== 1 ? 's' : ''}`}
+                aria-label={`${day.date}: ${pluralize(day.count, 'run')}`}
                 onFocus={() => setActiveDay(day)}
                 onClick={() => setActiveDay(day)}
               />
@@ -520,12 +614,10 @@ function ActivityHeatmap({ data }) {
         aria-live="polite"
         className="mt-1 min-h-[1rem] text-[11px] dark:text-text-secondary text-gray-600"
       >
-        {activeDay
-          ? `${activeDay.date}: ${activeDay.count} run${activeDay.count !== 1 ? 's' : ''}`
-          : ''}
+        {activeDay ? `${activeDay.date}: ${pluralize(activeDay.count, 'run')}` : ''}
       </p>
       {/* Legend */}
-      <div className="flex items-center gap-2 mt-2">
+      <div aria-hidden="true" className="flex items-center gap-2 mt-2">
         <span className="text-[10px] dark:text-text-muted text-gray-400">Less</span>
         <div className="flex gap-0.5">
           {[
@@ -545,48 +637,65 @@ function ActivityHeatmap({ data }) {
 
 // ── Top Agents Bar Chart ────────────────────────────────────────────────────
 
-function TopAgentsChart({ agents, navigate }) {
+function TopAgentsChart({ agents, totalRuns, timeRangeLabel, navigate }) {
   if (agents.length === 0) return <EmptyMini text="No agent data yet" />
 
   const maxCount = agents[0]?.count || 1
 
   return (
-    <div className="space-y-2.5">
-      {agents.map((agent, i) => {
-        const pct = Math.max(5, (agent.count / maxCount) * 100)
-        return (
-          <div
-            key={agent.agentId}
-            className="group cursor-pointer"
-            onClick={() => navigate(`/agent/${agent.agentId}`)}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-medium dark:text-text-primary text-gray-700 truncate max-w-[200px] group-hover:text-black dark:group-hover:text-white transition-colors">
-                {agent.agentName}
-              </span>
-              <span className="text-[11px] font-bold tabular-nums dark:text-text-muted text-gray-400">
-                {agent.count}
-              </span>
-            </div>
-            <div className="h-2 bg-gray-100 dark:bg-white/5 overflow-hidden">
-              <div
-                className="h-full bg-zinc-400 group-hover:bg-zinc-300 transition-[width,background-color] duration-700 ease-out"
-                style={{
-                  width: `${pct}%`,
-                  animationDelay: `${i * 80}ms`,
-                }}
-              />
-            </div>
-          </div>
-        )
-      })}
+    <div>
+      <p className="sr-only">
+        Top {pluralize(agents.length, 'agent')} for {timeRangeLabel}
+        {totalRuns > 0 ? ` out of ${pluralize(totalRuns, 'total run')}` : ''}. Leading agent:{' '}
+        {agents[0].agentName} with {pluralize(agents[0].count, 'run')}.
+      </p>
+      <ul aria-label={`Top agents (${timeRangeLabel})`} className="space-y-2.5 list-none">
+        {agents.map((agent, i) => {
+          const pct = Math.max(5, (agent.count / maxCount) * 100)
+          const sharePct = totalRuns > 0 ? Math.round((agent.count / totalRuns) * 100) : null
+          return (
+            <li key={agent.agentId}>
+              <button
+                type="button"
+                className="w-full text-left group cursor-pointer"
+                onClick={() => navigate(`/agent/${agent.agentId}`)}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-medium dark:text-text-primary text-gray-700 truncate max-w-[200px] group-hover:text-black dark:group-hover:text-white transition-colors">
+                    {agent.agentName}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="text-[11px] font-bold tabular-nums dark:text-text-muted text-gray-400"
+                  >
+                    {agent.count}
+                  </span>
+                  <span className="sr-only">
+                    {`, ${pluralize(agent.count, 'run')}`}
+                    {sharePct !== null ? ` (${sharePct}% of total runs)` : ''}, view agent details
+                  </span>
+                </div>
+                <div aria-hidden="true" className="h-2 bg-gray-100 dark:bg-white/5 overflow-hidden">
+                  <div
+                    className="h-full bg-zinc-400 group-hover:bg-zinc-300 transition-[width,background-color] duration-700 ease-out"
+                    style={{
+                      width: `${pct}%`,
+                      animationDelay: `${i * 80}ms`,
+                    }}
+                  />
+                </div>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
 
 // ── Provider Donut (SVG) ────────────────────────────────────────────────────
 
-function ProviderDonut({ data, total }) {
+function ProviderDonut({ data, total, timeRangeLabel }) {
   if (data.length === 0) return <EmptyMini text="No provider data" />
 
   const size = 140
@@ -604,9 +713,17 @@ function ProviderDonut({ data, total }) {
     return { ...item, dash, offset, color: providerInfo.color, label: providerInfo.label }
   })
 
+  const breakdownSummary = segments
+    .map((seg) => `${seg.label}: ${pluralize(seg.count, 'run')} (${seg.pct}%)`)
+    .join('; ')
+
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="relative">
+    <figure className="flex flex-col items-center gap-3">
+      <figcaption className="sr-only">
+        Provider breakdown for {timeRangeLabel}, {pluralize(total, 'run')} total: {breakdownSummary}
+        .
+      </figcaption>
+      <div className="relative" aria-hidden="true">
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
           {/* Background ring */}
           <circle
@@ -645,7 +762,7 @@ function ProviderDonut({ data, total }) {
         </div>
       </div>
       {/* Legend */}
-      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+      <div aria-hidden="true" className="flex flex-wrap justify-center gap-x-3 gap-y-1">
         {segments.map((seg) => (
           <div key={seg.name} className="flex items-center gap-1.5">
             <div className="w-2 h-2 " style={{ backgroundColor: seg.color }} />
@@ -655,48 +772,84 @@ function ProviderDonut({ data, total }) {
           </div>
         ))}
       </div>
-    </div>
+    </figure>
   )
 }
 
 // ── Category Breakdown Bars ─────────────────────────────────────────────────
 
-function CategoryBars({ data }) {
+function CategoryBars({ data, timeRangeLabel }) {
   if (data.length === 0) return <EmptyMini text="No category data" />
 
   const maxCount = data[0]?.count || 1
 
   return (
-    <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
-      {data.map((cat, i) => {
-        const pct = Math.max(5, (cat.count / maxCount) * 100)
-        const gradient = CATEGORY_COLORS[cat.name] || DEFAULT_CATEGORY_COLOR
-        return (
-          <div key={cat.name}>
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-medium dark:text-text-primary text-gray-700">
-                {cat.name}
-              </span>
-              <span className="text-[10px] font-bold tabular-nums dark:text-text-muted text-gray-400">
-                {cat.count} ({cat.pct}%)
-              </span>
-            </div>
-            <div className="h-2 bg-gray-100 dark:bg-white/5 overflow-hidden">
-              <div
-                className={`h-full ${gradient} transition-[width,background-color] duration-700 ease-out`}
-                style={{ width: `${pct}%`, animationDelay: `${i * 60}ms` }}
-              />
-            </div>
-          </div>
-        )
-      })}
+    <div>
+      <p className="sr-only">
+        Category breakdown for {timeRangeLabel} across{' '}
+        {pluralize(data.length, 'category', 'categories')}.
+      </p>
+      <div
+        role="region"
+        aria-label={`Category breakdown for ${timeRangeLabel}, scrollable`}
+        tabIndex={0}
+        className="max-h-64 overflow-y-auto pr-1 custom-scrollbar"
+      >
+        <ul className="space-y-2.5 list-none">
+          {data.map((cat, i) => {
+            const pct = Math.max(5, (cat.count / maxCount) * 100)
+            const gradient = CATEGORY_COLORS[cat.name] || DEFAULT_CATEGORY_COLOR
+            return (
+              <li key={cat.name}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-medium dark:text-text-primary text-gray-700">
+                    {cat.name}
+                  </span>
+                  <span>
+                    <span className="text-[10px] font-bold tabular-nums dark:text-text-muted text-gray-400">
+                      {cat.count} ({cat.pct}%)
+                    </span>
+                    <span className="sr-only"> runs</span>
+                  </span>
+                </div>
+                <div aria-hidden="true" className="h-2 bg-gray-100 dark:bg-white/5 overflow-hidden">
+                  <div
+                    className={`h-full ${gradient} transition-[width,background-color] duration-700 ease-out`}
+                    style={{ width: `${pct}%`, animationDelay: `${i * 60}ms` }}
+                  />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
     </div>
   )
 }
 
 // ── Sparkline (last 30 days) ────────────────────────────────────────────────
 
-function Sparkline({ data }) {
+function Sparkline({ data, timeRangeLabel }) {
+  const gradientId = useId()
+
+  const summary = useMemo(() => {
+    if (!data || data.length < 2) return ''
+    const startDay = data[0]
+    const latestDay = data[data.length - 1]
+    let totalRuns = 0
+    let activeDays = 0
+    let peakDay = startDay
+    for (const day of data) {
+      totalRuns += day.count
+      if (day.count > 0) activeDays += 1
+      if (day.count > peakDay.count) peakDay = day
+    }
+    if (totalRuns === 0) {
+      return `Daily runs over the last 30 days (${startDay.date} to ${latestDay.date}); selected filter: ${timeRangeLabel}. 0 total runs.`
+    }
+    return `Daily runs over the last 30 days (${startDay.date} to ${latestDay.date}); selected filter: ${timeRangeLabel}. ${pluralize(totalRuns, 'run')} across ${pluralize(activeDays, 'active day')}. Peak: ${pluralize(peakDay.count, 'run')} on ${peakDay.date}. Start (${startDay.date}): ${pluralize(startDay.count, 'run')}. Latest (${latestDay.date}): ${pluralize(latestDay.count, 'run')}.`
+  }, [data, timeRangeLabel])
+
   if (!data || data.length < 2) return <EmptyMini text="Not enough data" />
 
   const maxCount = Math.max(...data.map((d) => d.count), 1)
@@ -714,21 +867,23 @@ function Sparkline({ data }) {
   const areaPath = `${linePath} L ${points[points.length - 1].x} ${height} L ${points[0].x} ${height} Z`
 
   return (
-    <div>
+    <figure>
+      <figcaption className="sr-only">{summary}</figcaption>
       <svg
+        aria-hidden="true"
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-28 text-black dark:text-white"
         preserveAspectRatio="none"
       >
         {/* Gradient fill */}
         <defs>
-          <linearGradient id="sparkline-gradient" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="currentColor" stopOpacity="0.3" />
             <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
           </linearGradient>
         </defs>
         {/* Area */}
-        <path d={areaPath} fill="url(#sparkline-gradient)" />
+        <path d={areaPath} fill={`url(#${gradientId})`} />
         {/* Line */}
         <path
           d={linePath}
@@ -750,26 +905,26 @@ function Sparkline({ data }) {
               fill="currentColor"
               className="transition-all duration-300"
             >
-              <title>{`${p.date}: ${p.count} run${p.count !== 1 ? 's' : ''}`}</title>
+              <title>{`${p.date}: ${pluralize(p.count, 'run')}`}</title>
             </circle>
           ))}
       </svg>
       {/* X-axis labels */}
-      <div className="flex justify-between mt-1">
+      <div aria-hidden="true" className="flex justify-between mt-1">
         <span className="text-[9px] dark:text-text-muted text-gray-400">30 days ago</span>
         <span className="text-[9px] dark:text-text-muted text-gray-400">Today</span>
       </div>
-    </div>
+    </figure>
   )
 }
 
 // ── Recent Activity Timeline ────────────────────────────────────────────────
 
-function RecentTimeline({ runs, navigate }) {
+function RecentTimeline({ runs, timeRangeLabel, navigate }) {
   if (!runs || runs.length === 0) return <EmptyMini text="No recent activity" />
 
   return (
-    <div className="space-y-1">
+    <ol aria-label={`Recent activity (${timeRangeLabel})`} className="space-y-1 list-none">
       {runs.map((run, i) => {
         const time = new Date(run.timestamp)
         const timeStr = time.toLocaleString(undefined, {
@@ -780,19 +935,12 @@ function RecentTimeline({ runs, navigate }) {
         })
         const providerInfo = PROVIDER_COLORS[run.provider] || PROVIDER_COLORS.unknown
         const durationStr = run.duration ? `${(run.duration / 1000).toFixed(1)}s` : null
+        const agentId = run.id?.split('_')[0]
 
-        return (
-          <div
-            key={run.id || i}
-            className="flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer group animate-fade-in"
-            style={{ animationDelay: `${i * 40}ms` }}
-            onClick={() => {
-              const agentId = run.id?.split('_')[0]
-              if (agentId) navigate(`/agent/${agentId}`)
-            }}
-          >
+        const rowContent = (
+          <>
             {/* Timeline dot */}
-            <div className="relative flex-shrink-0">
+            <div aria-hidden="true" className="relative flex-shrink-0">
               <div
                 className="w-2.5 h-2.5 ring-2 ring-white dark:ring-surface"
                 style={{ backgroundColor: providerInfo.color }}
@@ -820,7 +968,12 @@ function RecentTimeline({ runs, navigate }) {
                 </span>
                 {run.model && (
                   <>
-                    <span className="text-[10px] dark:text-text-muted text-gray-300">·</span>
+                    <span
+                      aria-hidden="true"
+                      className="text-[10px] dark:text-text-muted text-gray-300"
+                    >
+                      ·
+                    </span>
                     <span className="text-[10px] dark:text-text-muted text-gray-400 truncate max-w-[120px]">
                       {run.model}
                     </span>
@@ -828,9 +981,14 @@ function RecentTimeline({ runs, navigate }) {
                 )}
                 {durationStr && (
                   <>
-                    <span className="text-[10px] dark:text-text-muted text-gray-300">·</span>
+                    <span
+                      aria-hidden="true"
+                      className="text-[10px] dark:text-text-muted text-gray-300"
+                    >
+                      ·
+                    </span>
                     <span className="text-[10px] dark:text-text-muted text-gray-400 flex items-center gap-0.5">
-                      <Clock size={8} />
+                      <Clock size={8} aria-hidden="true" />
                       {durationStr}
                     </span>
                   </>
@@ -842,10 +1000,30 @@ function RecentTimeline({ runs, navigate }) {
             <span className="text-[10px] dark:text-text-muted text-gray-400 tabular-nums shrink-0">
               {timeStr}
             </span>
-          </div>
+          </>
+        )
+
+        return (
+          <li
+            key={run.id || i}
+            className="animate-fade-in"
+            style={{ animationDelay: `${i * 40}ms` }}
+          >
+            {agentId ? (
+              <button
+                type="button"
+                className="w-full text-left flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer group"
+                onClick={() => navigate(`/agent/${agentId}`)}
+              >
+                {rowContent}
+              </button>
+            ) : (
+              <div className="flex items-center gap-3 px-3 py-2.5">{rowContent}</div>
+            )}
+          </li>
         )
       })}
-    </div>
+    </ol>
   )
 }
 
@@ -856,48 +1034,87 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
 
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="p-3 dark:bg-surface-input bg-gray-50 border dark:border-border border-gray-200">
-          <div className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary tabular-nums">
+      <ul
+        aria-label="Session token and cost summary"
+        className="grid grid-cols-2 gap-3 mb-4 list-none"
+      >
+        <li className="p-3 dark:bg-surface-input bg-gray-50 border dark:border-border border-gray-200">
+          <div
+            aria-hidden="true"
+            className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary tabular-nums"
+          >
             {totalTokens.toLocaleString()}
           </div>
-          <div className="text-[10px] dark:text-text-muted text-gray-400 font-medium">
+          <div
+            aria-hidden="true"
+            className="text-[10px] dark:text-text-muted text-gray-400 font-medium"
+          >
             Total tokens (session)
           </div>
-        </div>
-        <div className="p-3 dark:bg-surface-input bg-gray-50 border dark:border-border border-gray-200">
-          <div className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary tabular-nums">
+          <span className="sr-only">
+            Total tokens (this session): {totalTokens.toLocaleString()}{' '}
+            {totalTokens === 1 ? 'token' : 'tokens'}
+          </span>
+        </li>
+        <li className="p-3 dark:bg-surface-input bg-gray-50 border dark:border-border border-gray-200">
+          <div
+            aria-hidden="true"
+            className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary tabular-nums"
+          >
             {formatCost(totalSpend)}
           </div>
-          <div className="text-[10px] dark:text-text-muted text-gray-400 font-medium">
+          <div
+            aria-hidden="true"
+            className="text-[10px] dark:text-text-muted text-gray-400 font-medium"
+          >
             Estimated cost (session)
           </div>
-        </div>
-      </div>
+          <span className="sr-only">Estimated cost (this session): {formatCost(totalSpend)}</span>
+        </li>
+      </ul>
 
       <div className="text-[11px] font-medium dark:text-text-muted text-gray-400 mb-2">
         Recent runs
       </div>
-      <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
-        {recentRuns.map((run, i) => (
-          <div
-            key={`${run.timestamp}-${i}`}
-            className="flex items-center justify-between h-8 px-3 dark:bg-surface-input bg-gray-50 border dark:border-border border-gray-200"
-          >
-            <div className="min-w-0">
-              <div className="text-xs font-medium dark:text-text-primary text-gray-800 truncate max-w-[160px]">
-                {run.model || 'Unknown model'}
-              </div>
-              <div className="text-[10px] dark:text-text-muted text-gray-400">
-                {(run.inputTokens || 0).toLocaleString()} in ·{' '}
-                {(run.outputTokens || 0).toLocaleString()} out
-              </div>
-            </div>
-            <div className="text-xs font-semibold dark:text-text-primary text-gray-900 tabular-nums shrink-0">
-              {formatCost(run.totalCost)}
-            </div>
-          </div>
-        ))}
+      <div
+        role="region"
+        aria-label="Recent session runs, scrollable"
+        tabIndex={0}
+        className="max-h-64 overflow-y-auto pr-1 custom-scrollbar"
+      >
+        <ul className="space-y-1.5 list-none">
+          {recentRuns.map((run, i) => {
+            const inputCount = run.inputTokens || 0
+            const outputCount = run.outputTokens || 0
+            const costStr = formatCost(run.totalCost)
+            const modelName = run.model || 'Unknown model'
+
+            return (
+              <li
+                key={`${run.timestamp}-${i}`}
+                className="flex items-center justify-between h-8 px-3 dark:bg-surface-input bg-gray-50 border dark:border-border border-gray-200"
+              >
+                <div aria-hidden="true" className="min-w-0">
+                  <div className="text-xs font-medium dark:text-text-primary text-gray-800 truncate max-w-[160px]">
+                    {modelName}
+                  </div>
+                  <div className="text-[10px] dark:text-text-muted text-gray-400">
+                    {inputCount.toLocaleString()} in · {outputCount.toLocaleString()} out
+                  </div>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="text-xs font-semibold dark:text-text-primary text-gray-900 tabular-nums shrink-0"
+                >
+                  {costStr}
+                </div>
+                <span className="sr-only">
+                  {`${modelName}: ${inputCount.toLocaleString()} input tokens, ${outputCount.toLocaleString()} output tokens, estimated cost ${costStr}`}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
       </div>
     </div>
   )
@@ -938,10 +1155,11 @@ function ExportBar({ stats }) {
   return (
     <div className="flex justify-center mb-8 animate-fade-in" style={{ animationDelay: '760ms' }}>
       <button
+        type="button"
         onClick={handleExport}
         className="flex items-center gap-2 h-8 px-3 text-xs font-semibold dark:text-text-secondary text-gray-500 border dark:border-border border-gray-200 hover:border-zinc-400 dark:hover:border-zinc-400 hover:text-black dark:hover:text-white transition-all duration-200 active:scale-[0.97]"
       >
-        <Download size={14} />
+        <Download size={14} aria-hidden="true" />
         Export Dashboard Data
       </button>
     </div>
