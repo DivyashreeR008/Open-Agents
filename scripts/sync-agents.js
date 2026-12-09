@@ -200,8 +200,11 @@ async function main() {
 
   if (checkOnly) {
     if (result.content !== source) {
+      console.error("\n❌ Error: AGENTS.md is out of date.")
+      console.error("👉 To fix this, run: npm run sync:agents")
+      console.error("   Then commit the result.\n")
       console.error(
-        `AGENTS.md is out of sync with ${result.total} definitions. Run "npm run sync:agents".`
+        `AGENTS.md is out of sync with ${result.total} definitions.`
       )
       process.exitCode = 1
       return
