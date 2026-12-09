@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import {
   X,
   Clock,
@@ -27,6 +27,7 @@ import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
 import { getGlobalKeys } from '../lib/globalKeys'
 import { useApiKey } from '../lib/useApiKey'
+import { useDialogFocus } from '../hooks/useDialogFocus'
 
 export default function CreateAutomationModal({
   isOpen,
@@ -36,6 +37,8 @@ export default function CreateAutomationModal({
   initialData = null, // for editing
 }) {
   const { agents } = useAgents()
+  const panelRef = useRef(null)
+  const titleId = useId()
   const { apiKey: sharedKey, provider: sharedProvider } = useApiKey()
   const initialProvider =
     initialData?.provider ||
@@ -194,6 +197,10 @@ export default function CreateAutomationModal({
     total: filteredCount,
   } = useProgressiveList(filteredAgents, { pageSize: 24, resetKey: searchAgent })
 
+  // Dialog behaviour while open: focus moves in and stays in, Escape closes, focus goes back to
+  // the control that opened it.
+  useDialogFocus(panelRef, { active: isOpen, onClose })
+
   if (!isOpen) return null
 
   const modelsForProvider = MODELS[provider] || MODELS.openai
@@ -208,11 +215,18 @@ export default function CreateAutomationModal({
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/70 backdrop-blur-md transition-opacity"
+        aria-hidden="true"
         onClick={onClose}
       />
 
       {/* Modal Card */}
-      <div className="relative w-full max-w-2xl my-8 shadow-pop border transition-colors dark:bg-[#111111] dark:border-border/80 bg-white border-gray-200 text-gray-900 dark:text-gray-100 overflow-hidden z-10">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative w-full max-w-2xl my-8 shadow-pop border transition-colors dark:bg-[#111111] dark:border-border/80 bg-white border-gray-200 text-gray-900 dark:text-gray-100 overflow-hidden z-10"
+      >
         {/* Header with Gradient Accent */}
         <div className="relative px-6 py-5 border-b dark:border-border/60 border-gray-100 bg-zinc-500/10">
           <div className="flex items-center justify-between">
@@ -221,7 +235,7 @@ export default function CreateAutomationModal({
                 <Clock size={20} className="animate-pulse" />
               </div>
               <div>
-                <h2 className="text-lg font-bold flex items-center gap-2">
+                <h2 id={titleId} className="text-lg font-bold flex items-center gap-2">
                   {initialData ? 'Edit Scheduled Automation' : 'Schedule AI Agent Autopilot'}
                 </h2>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -230,10 +244,12 @@ export default function CreateAutomationModal({
               </div>
             </div>
             <button
+              type="button"
               onClick={onClose}
+              aria-label={initialData ? 'Close edit automation dialog' : 'Close schedule dialog'}
               className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-surface-hover transition-colors"
             >
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -575,6 +591,7 @@ export default function CreateAutomationModal({
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
+                  aria-label="Send email reports with Resend"
                   checked={emailNotification}
                   onChange={(e) => setEmailNotification(e.target.checked)}
                   className="sr-only peer"
