@@ -32,7 +32,7 @@ There are four storage surfaces:
 | `oa_automations_v2`                  | Automations service                | Automation definitions, schedules, and settings. API keys are not stored in this record. | Delete automations, or clear site data.                                |
 | `oa_automation_runs_v2`              | Automations service                | Automation run history, including skipped and missed runs.                               | Clear automation history, or clear site data.                          |
 | `oa_automation_email_logs_v2`        | Automations service                | The most recent 50 email delivery attempts.                                              | Clear site data.                                                       |
-| `oa_encrypted_vault_v2`              | Automations service                | Ciphertext for automation provider keys. The matching key lives in IndexedDB.            | Remove the automation key, or clear site data.                         |
+| `oa_encrypted_vault_v2`              | Automations service                | Versioned ciphertext records for automation keys (see the end). Key is in IndexedDB.     | Remove the automation key, or clear site data.                         |
 | `oa_missed_runs_banner_dismissed_at` | Automations page                   | Timestamp for the last dismissed missed-run notice.                                      | Clear site data.                                                       |
 | `oa_scheduled_jobs`                  | Scheduler hook                     | Scheduled job definitions without their API keys.                                        | Delete scheduled jobs, or clear site data.                             |
 | `oa_scheduler_results`               | Scheduler hook                     | Recent scheduled-job results.                                                            | Clear site data.                                                       |
@@ -75,3 +75,13 @@ The production build registers a service worker. Cache Storage entries belong to
 - **Clear site data** in the browser removes local storage, session storage, IndexedDB, and Cache Storage for the origin. It cannot be undone.
 
 Before sharing a diagnostic export or a marketplace listing, remove pasted secrets. Marketplace storage sanitizes credential-shaped fields, but that is a safety net, not a licence to publish keys.
+
+## Automation vault record versions
+
+`oa_encrypted_vault_v2` is a JSON object mapping an automation id to one record. Each record has its own version so a single record can be migrated or rejected without touching the others.
+
+- Version 0 (older builds): the record is the bare ciphertext string. It is read as before and wrapped into a version 1 record, with the ciphertext carried over unchanged and without decrypting it.
+- Version 1: `{ "version": 1, "ciphertext": "v2:<base64>", "updatedAt": <ms> }`. `updatedAt` is absent on records that were wrapped from version 0.
+- A record that is unreadable (wrong shape, empty ciphertext, invalid version) is removed on its own and a `CredentialProtectionError` with code `VAULT_RECORD_CORRUPT` is logged once per page load. The log carries the code and the automation id, never key material. That automation then has no key and asks for re-entry.
+- A record with a version newer than this build understands is left untouched and reported with code `VAULT_RECORD_UNSUPPORTED_VERSION` when it is read, so rolling back or running two builds does not lose it.
+- If the whole entry is not a JSON object, it is treated as empty and `VAULT_CORRUPT` is logged; the next saved key replaces it.

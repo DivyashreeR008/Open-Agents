@@ -32,9 +32,10 @@ describe('clearAutomationKeys', () => {
   it('clears only matching scheduled-job credentials for one provider', async () => {
     await expect(clearAutomationKeys('openai')).resolves.toBe(1)
 
+    // Old string entries are wrapped into versioned records with the ciphertext carried over.
     expect(JSON.parse(localStorage.getItem(VAULT_KEY))).toEqual({
-      'gemini-job': 'encrypted-gemini',
-      orphaned: 'encrypted-orphan',
+      'gemini-job': { version: 1, ciphertext: 'encrypted-gemini' },
+      orphaned: { version: 1, ciphertext: 'encrypted-orphan' },
     })
     expect(loadAutomations()).toEqual([
       { id: 'openai-job', provider: 'openai', hasKey: false },

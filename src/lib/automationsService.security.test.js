@@ -84,7 +84,9 @@ describe('automation credential protection', () => {
     localStorage.setItem(VAULT_KEY, JSON.stringify({ legacy_job: legacy }))
 
     await expect(retrieveAutomationKey('legacy_job')).resolves.toBe(SECRET)
-    const migrated = JSON.parse(localStorage.getItem(VAULT_KEY)).legacy_job
+    const record = JSON.parse(localStorage.getItem(VAULT_KEY)).legacy_job
+    expect(record.version).toBe(1)
+    const migrated = record.ciphertext
     expect(migrated).toMatch(/^v2:/)
     await expect(decryptSecret(migrated)).resolves.toBe(SECRET)
   })
@@ -96,7 +98,10 @@ describe('automation credential protection', () => {
       name: 'CredentialProtectionError',
       code: 'LEGACY_KEY_REENTRY_REQUIRED',
     })
-    expect(JSON.parse(localStorage.getItem(VAULT_KEY)).legacy_job).toBe(btoa(SECRET))
+    expect(JSON.parse(localStorage.getItem(VAULT_KEY)).legacy_job).toEqual({
+      version: 1,
+      ciphertext: btoa(SECRET),
+    })
   })
 })
 
