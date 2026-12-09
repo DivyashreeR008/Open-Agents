@@ -9,14 +9,15 @@
  * Both are draggable so agents can be dropped onto a sidebar collection.
  */
 
-import { Link } from 'react-router-dom'
-import { ArrowRight, FolderPlus, Star, Copy, Check } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, Columns2, FolderPlus, Star, Copy, Check } from 'lucide-react'
 import { useFavorites } from '../lib/useFavorites'
 import { useId, useState } from 'react'
 import { useTimedState } from '../lib/useTimedState'
 import CollectionPicker from './CollectionPicker'
 import HighlightedText from './HighlightedText'
 import { resolveAgentIcon } from '../lib/agentIcons'
+import { compareUrl } from '../lib/agentCompare'
 
 const providerMeta = {
   openai: { label: 'OpenAI', dot: 'bg-zinc-500' },
@@ -44,6 +45,7 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
   const IconComponent = resolveAgentIcon(agent?.icon)
   const provider = providerMeta[agent?.provider] || providerMeta.any
   const { isFavorite, toggleFavorite } = useFavorites()
+  const navigate = useNavigate()
   const [showCollectionPicker, setShowCollectionPicker] = useState(false)
   const favorited = isFavorite(agent.id)
   const [copied, setCopied] = useTimedState(false)
@@ -99,6 +101,12 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
     setShowCollectionPicker(true)
   }
 
+  const handleCompare = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    navigate(compareUrl([agent.id]))
+  }
+
   const handleCopyPrompt = async (e) => {
     e.preventDefault()
     e.stopPropagation()
@@ -131,6 +139,14 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
         title={copied ? 'Copied' : 'Copy prompt'}
       >
         {copied ? <Check size={13} className="text-zinc-500" /> : <Copy size={13} />}
+      </button>
+      <button
+        onClick={handleCompare}
+        className="btn-icon h-6 w-6"
+        aria-label="Compare with other agents"
+        title="Compare"
+      >
+        <Columns2 size={13} />
       </button>
       <button
         onClick={handleCollectionPicker}
