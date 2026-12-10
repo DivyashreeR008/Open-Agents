@@ -102,13 +102,18 @@ describe('WorkflowBuilder agent selection', () => {
     expect(screen.queryByRole('button', { name: /Add (first|next) agent/ })).not.toBeInTheDocument()
   })
 
-  it('imports known suite agents and ignores unknown ids', async () => {
+  it('imports known suite agents and reports unknown ids', async () => {
     renderPage({ preselectedAgents: ['a1', 'missing', 'a2'] })
     expect(await screen.findByText('Suite imported!')).toBeInTheDocument()
     expect(screen.getByText('2/5 agents')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove Beta' })).toBeInTheDocument()
-    expect(screen.queryByText('missing')).not.toBeInTheDocument()
+    expect(
+      screen.getByText("We've pre-loaded 2 of 3 suite agents.", { exact: false })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '1 agent from the suite is no longer available and was skipped: missing.'
+    )
   })
 
   it('prefills a forked workflow and preserves chain order', async () => {

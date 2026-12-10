@@ -37,6 +37,7 @@ export default function WorkflowBuilder() {
   const [error, setError] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [hasResolvedPreselected, setHasResolvedPreselected] = useState(false)
+  const [importReport, setImportReport] = useState(null)
   const pickerRef = useRef(null)
   const pickerTriggerRef = useRef(null)
 
@@ -50,14 +51,22 @@ export default function WorkflowBuilder() {
   // Resolve pre-populated chain once agents load
   useEffect(() => {
     if (!hasResolvedPreselected && agents.length > 0 && location.state?.preselectedAgents) {
-      const preselected = location.state.preselectedAgents
-      const loaded = preselected
-        .map((id) => agents.find((a) => a.id === id))
-        .filter(Boolean)
-        .slice(0, MAX_AGENTS)
+      const preselected = Array.isArray(location.state.preselectedAgents)
+        ? location.state.preselectedAgents
+        : []
+      const resolved = []
+      const missing = []
+      preselected.forEach((id) => {
+        const agent = agents.find((a) => a.id === id)
+        if (agent) resolved.push(agent)
+        else missing.push(String(id))
+      })
+      const loaded = resolved.slice(0, MAX_AGENTS)
+      const overflow = resolved.slice(MAX_AGENTS).map((a) => a.name)
       if (loaded.length > 0) {
         setSelectedAgents(loaded)
       }
+      setImportReport({ requested: preselected.length, loaded: loaded.length, missing, overflow })
       setHasResolvedPreselected(true)
     }
   }, [agents, location.state?.preselectedAgents, hasResolvedPreselected])
@@ -168,13 +177,52 @@ export default function WorkflowBuilder() {
         </div>
       </div>
 
-      {/* Custom Suite Banner — shows when workflow was generated from suite */}
+      {/* Custom Suite Banner: reports exactly what was loaded from the suite */}
       {location.state?.preselectedAgents && (
-        <div className="mb-4 flex items-center gap-3 border px-4 py-3 animate-fade-in dark:bg-zinc-500/5 dark:border-zinc-500/20 bg-zinc-50 border-zinc-200">
-          <p className="text-sm dark:text-text-secondary text-gray-700 leading-snug">
-            <strong className="dark:text-text-primary text-gray-900">Suite imported!</strong> We've
-            pre-loaded your custom suite agents. Add, remove or reorder them before saving.
-          </p>
+        <div
+          role="status"
+          className="mb-4 border px-4 py-3 animate-fade-in dark:bg-zinc-500/5 dark:border-zinc-500/20 bg-zinc-50 border-zinc-200"
+        >
+          {!importReport ? (
+            <p className="text-sm dark:text-text-secondary text-gray-700 leading-snug">
+              Loading your suite agents...
+            </p>
+          ) : importReport.loaded === 0 ? (
+            <p className="text-sm dark:text-text-secondary text-gray-700 leading-snug">
+              <strong className="dark:text-text-primary text-gray-900">
+                No suite agents could be loaded.
+              </strong>{' '}
+              {importReport.requested === 0
+                ? 'The suite did not include any agents.'
+                : 'None of the agents in your suite are available right now.'}{' '}
+              Add agents below to build your workflow.
+            </p>
+          ) : (
+            <p className="text-sm dark:text-text-secondary text-gray-700 leading-snug">
+              <strong className="dark:text-text-primary text-gray-900">Suite imported!</strong>{' '}
+              {importReport.loaded === importReport.requested
+                ? "We've pre-loaded your custom suite agents."
+                : `We've pre-loaded ${importReport.loaded} of ${importReport.requested} suite agents.`}{' '}
+              Add, remove or reorder them before saving.
+            </p>
+          )}
+          {importReport && importReport.missing.length > 0 && (
+            <p className="mt-1.5 text-xs dark:text-text-muted text-gray-600 leading-snug">
+              {importReport.missing.length === 1
+                ? '1 agent from the suite is no longer available and was skipped: '
+                : `${importReport.missing.length} agents from the suite are no longer available and were skipped: `}
+              {importReport.missing.join(', ')}.
+            </p>
+          )}
+          {importReport && importReport.overflow.length > 0 && (
+            <p className="mt-1.5 text-xs dark:text-text-muted text-gray-600 leading-snug">
+              A workflow can chain up to {MAX_AGENTS} agents, so{' '}
+              {importReport.overflow.length === 1
+                ? '1 agent was'
+                : `${importReport.overflow.length} agents were`}{' '}
+              not added: {importReport.overflow.join(', ')}.
+            </p>
+          )}
         </div>
       )}
 
