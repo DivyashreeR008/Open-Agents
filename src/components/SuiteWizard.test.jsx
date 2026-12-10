@@ -939,7 +939,7 @@ describe('SuiteWizard', () => {
       expect(onBack).toHaveBeenCalledTimes(1)
     })
 
-    it('handles agents not found in registry gracefully', () => {
+    it('does not rank agents that are missing from the catalogue', () => {
       const suiteWithUnknownAgents = {
         ...suites[0],
         agents: ['unknown-agent-1', 'unknown-agent-2'],
@@ -952,12 +952,52 @@ describe('SuiteWizard', () => {
           </MockAgentsProvider>
         </MemoryRouter>
       )
-      // Answer a question to get to results
       fireEvent.click(screen.getByText('Writing or reviewing code'))
       fireEvent.click(screen.getByRole('button', { name: /Next/i }))
       fireEvent.click(screen.getByText('Beginner'))
       fireEvent.click(screen.getByRole('button', { name: /Next/i }))
-      expect(screen.getAllByText('Agent not found')).toHaveLength(2)
+      expect(screen.queryByText('Agent not found')).not.toBeInTheDocument()
+      expect(screen.queryByText('unknown-agent-1')).not.toBeInTheDocument()
+      expect(screen.queryByText('Best matches for you')).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '2 agents in this suite are currently unavailable and are not shown.'
+      )
+      expect(screen.getByText('No agents found in this suite.')).toBeInTheDocument()
+    })
+
+    it('keeps real matches and explains the one unresolved id', () => {
+      const suiteWithOneMissing = {
+        ...suites[0],
+        agents: ['code-reviewer', 'api-doc-generator', 'ghost-agent'],
+        quiz: suites[0].quiz,
+      }
+      render(
+        <MemoryRouter>
+          <MockAgentsProvider>
+            <SuiteWizard suite={suiteWithOneMissing} onBack={vi.fn()} />
+          </MockAgentsProvider>
+        </MemoryRouter>
+      )
+      fireEvent.click(screen.getByText('Writing or reviewing code'))
+      fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+      fireEvent.click(screen.getByText('Beginner'))
+      fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+      expect(screen.getByRole('status')).toHaveTextContent(
+        '1 agent in this suite is currently unavailable and is not shown.'
+      )
+      expect(screen.getByText('Code Reviewer').closest('button')).toBeEnabled()
+      expect(screen.getByText('API Doc Generator').closest('button')).toBeEnabled()
+      expect(screen.queryByText('ghost-agent')).not.toBeInTheDocument()
+      expect(screen.queryByText('Agent not found')).not.toBeInTheDocument()
+    })
+
+    it('shows no unavailable note when every suite agent resolves', () => {
+      renderSuiteWizard('developer')
+      fireEvent.click(screen.getByText('Writing or reviewing code'))
+      fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+      fireEvent.click(screen.getByText('Beginner'))
+      fireEvent.click(screen.getByRole('button', { name: /Next/i }))
+      expect(screen.queryByText(/currently unavailable/)).not.toBeInTheDocument()
     })
   })
 
