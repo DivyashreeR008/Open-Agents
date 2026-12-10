@@ -136,13 +136,14 @@ function InputField({ input, value, onChange }) {
     }
     return (
       <div>
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label={input.label} className="flex flex-wrap gap-2">
           {input.options.map((opt) => {
             const active = selected.includes(opt)
             return (
               <button
                 key={opt}
                 type="button"
+                aria-pressed={active}
                 onClick={() => toggle(opt)}
                 className={`px-3 py-1 text-xs font-medium border transition-colors duration-150
                   ${
@@ -348,7 +349,7 @@ export default function BattleModeSetup() {
           <h1 className="text-3xl font-extrabold tracking-wider mb-1 text-white">
             {step === 1 ? 'Pick Your Agent' : 'Configure Battle'}
           </h1>
-          <p className="text-sm dark:text-text-muted text-gray-500">
+          <p className="text-sm dark:text-text-muted text-gray-500 [overflow-wrap:anywhere]">
             {step === 1
               ? 'Choose an agent to battle across GPT-4o, Claude Sonnet, Gemini Flash and OpenRouter'
               : `Setting up ${selectedAgent?.name}`}
@@ -410,17 +411,17 @@ export default function BattleModeSetup() {
                     key={agent.id}
                     type="button"
                     onClick={() => handleSelectAgent(agent)}
-                    className="text-left p-4 border dark:border-border border-gray-200 bg-gray-900/40 hover:border-zinc-400/40 hover:bg-gray-900/70 transition-all duration-200 active:scale-[0.98] group"
+                    className="min-w-0 text-left p-4 border dark:border-border border-gray-200 bg-gray-900/40 hover:border-zinc-400/40 hover:bg-gray-900/70 transition-all duration-200 active:scale-[0.98] group"
                   >
                     <div className="flex items-start justify-between gap-2 mb-1.5">
-                      <span className="text-sm font-semibold dark:text-text-primary text-gray-900 group-hover:text-white transition-colors">
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm font-semibold dark:text-text-primary text-gray-900 group-hover:text-white transition-colors">
                         {agent.name}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 bg-gray-800 dark:text-text-muted text-gray-500 border border-gray-700 shrink-0">
                         {agent.category}
                       </span>
                     </div>
-                    <p className="text-xs dark:text-text-muted text-gray-500 line-clamp-2 leading-relaxed">
+                    <p className="text-xs dark:text-text-muted text-gray-500 line-clamp-2 [overflow-wrap:anywhere] leading-relaxed">
                       {agent.description}
                     </p>
                   </button>
@@ -435,7 +436,7 @@ export default function BattleModeSetup() {
                   </button>
                 )}
                 {matchingAgentCount === 0 && (
-                  <div className="col-span-2 text-center py-12 dark:text-text-muted text-gray-500 text-sm">
+                  <div className="sm:col-span-2 text-center py-12 dark:text-text-muted text-gray-500 text-sm [overflow-wrap:anywhere]">
                     No agents found for "{searchQuery}"
                   </div>
                 )}

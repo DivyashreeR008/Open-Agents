@@ -376,14 +376,14 @@ export default function WorkflowRunner() {
         >
           <ArrowLeft size={16} />
         </button>
-        <div>
-          <h1 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
             {workflow?.title ?? 'Run Workflow'}
           </h1>
           <div className="flex items-center gap-1 mt-0.5 flex-wrap">
             {steps.map((step, i) => (
-              <span key={step.agentId + i} className="flex items-center gap-1">
-                <span className="text-[11px] dark:text-text-muted text-gray-400">
+              <span key={step.agentId + i} className="flex min-w-0 items-center gap-1">
+                <span className="text-[11px] dark:text-text-muted text-gray-400 [overflow-wrap:anywhere]">
                   {step.agentName}
                 </span>
                 {i < steps.length - 1 && (
@@ -431,7 +431,7 @@ export default function WorkflowRunner() {
       </div>
 
       {/* Run Button */}
-      <div className="flex items-center gap-3 mb-8">
+      <div className="flex flex-wrap items-center gap-3 mb-8">
         {!hasRun || allDone || hasFailed ? (
           <button
             id="run-workflow-btn"
@@ -504,17 +504,17 @@ export default function WorkflowRunner() {
                   <div className="w-7 h-7 bg-zinc-500/10 flex items-center justify-center flex-shrink-0">
                     <IconComponent size={13} className="text-zinc-600 dark:text-zinc-300" />
                   </div>
-                  <div className="flex-1">
-                    <span className="text-sm font-medium dark:text-text-primary text-gray-900">
+                  <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="min-w-0 text-sm font-medium dark:text-text-primary text-gray-900 [overflow-wrap:anywhere]">
                       {step.agentName}
                     </span>
                     {step.branchLabel && step.kind !== 'conditional' && (
-                      <span className="ml-2 px-1.5 py-0.5 text-[10px] font-medium bg-zinc-500/10 text-zinc-900 dark:text-white">
+                      <span className="max-w-full [overflow-wrap:anywhere] px-1.5 py-0.5 text-[10px] font-medium bg-zinc-500/10 text-zinc-900 dark:text-white">
                         {step.branchLabel}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <StepStatusIcon status={step.status} />
                     <span
                       className={`text-[11px] font-medium capitalize ${STATUS_COLORS[step.status] || ''}`}
@@ -576,7 +576,7 @@ export default function WorkflowRunner() {
                           <div className="flex-shrink-0 mt-0.5">
                             <div className="w-2 h-2 bg-current" />
                           </div>
-                          <div className="flex-1">
+                          <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                             <div className="font-medium">
                               {label === 'default' ? 'Default' : label}
                             </div>

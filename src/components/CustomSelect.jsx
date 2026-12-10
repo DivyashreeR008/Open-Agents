@@ -159,9 +159,11 @@ export default function CustomSelect({
           focus:outline-none focus:ring-2 ${accentRing}
           disabled:opacity-50 disabled:cursor-not-allowed text-left ${triggerClassName || ''}`}
       >
-        <span className="flex items-center gap-2 truncate">
+        <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
           {selectedIcon}
-          <span className="truncate">{selectedLabel}</span>
+          <span title={typeof selectedLabel === 'string' ? selectedLabel : undefined} className="truncate">
+            {selectedLabel}
+          </span>
         </span>
         <ChevronDown
           size={16}

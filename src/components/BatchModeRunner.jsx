@@ -402,7 +402,7 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
       </div>
 
       {/* Run / Stop / Progress */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {running ? (
           <button
             onClick={handleStop}
@@ -470,7 +470,10 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
                 <span className="flex items-center justify-center w-5 h-5 bg-zinc-500/10 text-[10px] font-bold text-zinc-600 dark:text-zinc-300 flex-shrink-0">
                   {i + 1}
                 </span>
-                <span className="text-xs dark:text-text-primary text-gray-900 truncate flex-1">
+                <span
+                  title={r.input}
+                  className="min-w-0 flex-1 truncate text-xs dark:text-text-primary text-gray-900"
+                >
                   {r.input}
                 </span>
                 <StatusIcon status={r.status} />
@@ -485,13 +488,15 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
                   role="region"
                   tabIndex={0}
                   aria-label={`Batch result ${i + 1} output, scrollable`}
-                  className="px-3 py-2 text-xs dark:text-text-secondary text-gray-600 whitespace-pre-wrap max-h-32 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
+                  className="px-3 py-2 text-xs dark:text-text-secondary text-gray-600 whitespace-pre-wrap [overflow-wrap:anywhere] max-h-32 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
                 >
                   {r.output}
                 </div>
               )}
               {r.status === 'failed' && r.error && (
-                <div className="px-3 py-2 text-xs text-zinc-400">{r.error}</div>
+                <div className="px-3 py-2 text-xs text-zinc-400 [overflow-wrap:anywhere]">
+                  {r.error}
+                </div>
               )}
               {r.status === 'cancelled' && (
                 <div className="px-3 py-2 text-xs text-amber-700 dark:text-amber-200">

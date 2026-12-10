@@ -425,7 +425,7 @@ export default function AutomationsPage() {
             return (
               <div
                 key={auto.id}
-                className={` border p-5 transition-all duration-200 relative group flex flex-col justify-between
+                className={`min-w-0 border p-5 transition-all duration-200 relative group flex flex-col justify-between
                   dark:bg-surface-card dark:border-border/80 bg-white border-gray-200 
                   ${!auto.enabled ? 'opacity-75 bg-gray-50/50 dark:bg-surface/50' : ''}`}
               >
@@ -476,12 +476,12 @@ export default function AutomationsPage() {
                     </h3>
                   </Link>
 
-                  <div className="flex items-center gap-2 mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    <span className="font-medium text-gray-700 dark:text-gray-300">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <span className="min-w-0 [overflow-wrap:anywhere] font-medium text-gray-700 dark:text-gray-300">
                       {auto.agentName}
                     </span>
-                    <span>•</span>
-                    <span className="font-mono text-[11px]">
+                    <span aria-hidden="true">•</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-[11px]">
                       {auto.provider} ({auto.model})
                     </span>
                   </div>
@@ -506,7 +506,7 @@ export default function AutomationsPage() {
                 </div>
 
                 {/* Bottom Actions Toolbar */}
-                <div className="flex items-center justify-between gap-2 mt-5 pt-4 border-t dark:border-border/60 border-gray-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-5 pt-4 border-t dark:border-border/60 border-gray-100">
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => handleRunNow(auto.id)}

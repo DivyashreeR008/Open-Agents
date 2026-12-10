@@ -34,22 +34,22 @@ export default function AgentPreviewPanel({ agent }) {
         <div className="w-12 h-12 bg-zinc-500/10 flex items-center justify-center flex-shrink-0">
           <IconComponent size={24} className="text-zinc-900 dark:text-white" aria-hidden="true" />
         </div>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+            <h2 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
               {agent.name || 'Untitled agent'}
             </h2>
-            <span className="text-[10px] font-medium px-2 py-0.5 dark:bg-surface-input dark:text-text-muted dark:border-border bg-gray-100 text-gray-500 border border-gray-200">
+            <span className="max-w-full break-words text-[10px] font-medium px-2 py-0.5 dark:bg-surface-input dark:text-text-muted dark:border-border bg-gray-100 text-gray-500 border border-gray-200">
               {agent.category || 'Uncategorized'}
             </span>
-            <span className="text-[10px] font-medium px-2 py-0.5 bg-zinc-500/10 text-zinc-900 dark:text-white border border-zinc-500/20">
+            <span className="max-w-full [overflow-wrap:anywhere] text-[10px] font-medium px-2 py-0.5 bg-zinc-500/10 text-zinc-900 dark:text-white border border-zinc-500/20">
               {providerLabels[agent.provider] || agent.provider || 'Unknown provider'}
             </span>
-            <span className="text-[10px] font-medium px-2 py-0.5 dark:bg-surface-input dark:text-text-muted dark:border-border bg-gray-100 text-gray-500 border border-gray-200">
+            <span className="max-w-full break-words text-[10px] font-medium px-2 py-0.5 dark:bg-surface-input dark:text-text-muted dark:border-border bg-gray-100 text-gray-500 border border-gray-200">
               {agent.outputType || 'Unknown output'}
             </span>
           </div>
-          <p className="text-xs dark:text-text-secondary text-gray-500">
+          <p className="text-xs dark:text-text-secondary text-gray-500 [overflow-wrap:anywhere]">
             {agent.description || 'No description provided.'}
           </p>
         </div>
@@ -69,9 +69,9 @@ export default function AgentPreviewPanel({ agent }) {
               key={input.id}
               className="flex items-start justify-between gap-3 p-2.5 dark:bg-surface-input bg-gray-50 border dark:border-border border-gray-200"
             >
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-medium dark:text-text-primary text-gray-800">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-sm font-medium dark:text-text-primary text-gray-800 [overflow-wrap:anywhere]">
                     {input.label || 'Untitled field'}
                   </span>
                   {input.required && (
@@ -84,17 +84,17 @@ export default function AgentPreviewPanel({ agent }) {
                   )}
                 </div>
                 {input.placeholder && (
-                  <p className="text-[11px] dark:text-text-muted text-gray-400 mt-0.5">
+                  <p className="text-[11px] dark:text-text-muted text-gray-400 mt-0.5 [overflow-wrap:anywhere]">
                     Placeholder: "{input.placeholder}"
                   </p>
                 )}
                 {input.options && input.options.length > 0 && (
-                  <p className="text-[11px] dark:text-text-muted text-gray-400 mt-0.5">
+                  <p className="text-[11px] dark:text-text-muted text-gray-400 mt-0.5 [overflow-wrap:anywhere]">
                     Options: {input.options.join(', ')}
                   </p>
                 )}
               </div>
-              <span className="text-[10px] font-medium px-2 py-0.5 whitespace-nowrap dark:bg-surface-hover dark:text-text-secondary bg-gray-100 text-gray-500">
+              <span className="shrink-0 text-[10px] font-medium px-2 py-0.5 whitespace-nowrap dark:bg-surface-hover dark:text-text-secondary bg-gray-100 text-gray-500">
                 {typeLabels[input.type] || input.type || 'Unknown type'}
               </span>
             </div>
