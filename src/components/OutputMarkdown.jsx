@@ -36,6 +36,7 @@ function OutputImage({ src, alt, title }) {
               src={destination.href}
               alt={alt || ''}
               title={title}
+              loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setFailed(true)}
             />

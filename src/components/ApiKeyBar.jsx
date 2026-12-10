@@ -40,15 +40,17 @@ function ProviderIcon({ provider, label }) {
 
   if (logo) {
     return (
-      <img
-        src={logo}
-        alt={`${label} logo`}
-        className={
-          provider === 'openrouter'
-            ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
-            : 'w-4 h-4 flex-shrink-0'
-        }
-      />
+    <img
+  src={logo}
+  alt={`${label} logo`}
+  width="16"
+  height="16"
+  className={
+    provider === 'openrouter'
+      ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
+      : 'w-4 h-4 flex-shrink-0'
+  }
+/>
     )
   }
 
