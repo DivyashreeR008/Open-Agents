@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 vi.mock('../lib/llmAdapter', () => ({ runAgent: vi.fn() }))
@@ -93,6 +93,8 @@ describe('BattleModeArena navigation and prompt copying', () => {
     expect(signals.every((signal) => signal.aborted)).toBe(false)
 
     unmount()
+    // Teardown runs one tick after unmount so a StrictMode remount can cancel it.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
     expect(signals.every((signal) => signal.aborted)).toBe(true)
   })

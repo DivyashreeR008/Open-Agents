@@ -19,6 +19,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- In development (React StrictMode) a battle no longer contacts every provider twice: the arena launches a battle once per page and aborts its requests only on a real unmount, so each provider gets one request and one activity record (#70).
 - The create/edit automation dialog is now a labelled modal dialog: focus moves in when it opens, stays inside, Escape closes it and focus returns to the control that opened it; its email toggle now has a name. Tests cover both scheduling dialogs (#97).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
