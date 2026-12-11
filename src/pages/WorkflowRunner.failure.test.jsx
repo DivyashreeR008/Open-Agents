@@ -83,7 +83,8 @@ describe('WorkflowRunner failure recovery', () => {
     ).toBeInTheDocument()
     expect(mocks.runAgent).toHaveBeenCalledTimes(3)
     expect(mocks.runAgent).toHaveBeenLastCalledWith(
-      expect.objectContaining({ userMessage: 'Recovered output' })
+      expect.objectContaining({ userMessage: 'Recovered output' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 

@@ -95,11 +95,13 @@ describe('WorkflowRunner successful chain', () => {
     ).toBeInTheDocument()
     expect(mocks.runAgent).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ userMessage: 'Start here' })
+      expect.objectContaining({ userMessage: 'Start here' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(mocks.runAgent).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ userMessage: 'First output' })
+      expect.objectContaining({ userMessage: 'First output' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(screen.getByText('Researcher: First output')).toBeInTheDocument()
     expect(screen.getByText('Writer: Second output')).toBeInTheDocument()

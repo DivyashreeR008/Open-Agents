@@ -140,11 +140,13 @@ describe('WorkflowRunner conditional branches', () => {
     expect(mocks.runAgent).toHaveBeenCalledTimes(3)
     expect(mocks.runAgent).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ systemPrompt: 'Technical.', userMessage: 'technical' })
+      expect.objectContaining({ systemPrompt: 'Technical.', userMessage: 'technical' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(mocks.runAgent).toHaveBeenNthCalledWith(
       3,
-      expect.objectContaining({ systemPrompt: 'Publish.', userMessage: 'Draft ready' })
+      expect.objectContaining({ systemPrompt: 'Publish.', userMessage: 'Draft ready' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(screen.getByText('Technical Writer: Draft ready')).toBeInTheDocument()
     expect(screen.getByText('Publisher: Published')).toBeInTheDocument()
@@ -167,7 +169,8 @@ describe('WorkflowRunner conditional branches', () => {
     expect(mocks.runAgent).toHaveBeenCalledTimes(3)
     expect(mocks.runAgent).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ systemPrompt: 'Fallback.', userMessage: 'unknown-topic' })
+      expect.objectContaining({ systemPrompt: 'Fallback.', userMessage: 'unknown-topic' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(screen.getByText('Fallback Writer: Fallback draft')).toBeInTheDocument()
     expect(screen.queryByText('Technical Writer: Fallback draft')).toBeNull()
