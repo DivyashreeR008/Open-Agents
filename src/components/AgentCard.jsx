@@ -179,7 +179,7 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
           draggable
           onDragStart={handleDragStart}
           aria-describedby={showMatchDescription ? matchDescriptionId : undefined}
-          className="index-row group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black/60 dark:focus-visible:ring-white/60"
+          className="index-row group min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black/60 dark:focus-visible:ring-white/60"
         >
           <span className="idx" aria-hidden="true">
             {index == null ? '—' : String(index).padStart(3, '0')}
@@ -191,7 +191,10 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
             aria-hidden="true"
           />
 
-          <span className="w-44 shrink-0 truncate text-[13.5px] font-medium text-zinc-900 dark:text-text-primary sm:w-60">
+          <span
+            title={name}
+            className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-zinc-900 dark:text-text-primary sm:w-60 sm:flex-none"
+          >
             <HighlightedText text={name} query={agent?.name ? query : ''} />
           </span>
 
@@ -203,9 +206,14 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
             <HighlightedText text={agent?.category} query={query} />
           </span>
 
-          <span className="badge hidden shrink-0 items-center gap-1.5 sm:inline-flex">
-            <span className={`h-1.5 w-1.5 ${provider.dot}`} aria-hidden="true" />
-            <HighlightedText text={provider.label} query={query} />
+          <span
+            title={provider.label}
+            className="badge hidden max-w-[160px] shrink-0 items-center gap-1.5 sm:inline-flex"
+          >
+            <span className={`h-1.5 w-1.5 shrink-0 ${provider.dot}`} aria-hidden="true" />
+            <span className="truncate">
+              <HighlightedText text={provider.label} query={query} />
+            </span>
           </span>
 
           {actions}
@@ -233,7 +241,7 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
         draggable
         onDragStart={handleDragStart}
         aria-describedby={showMatchDescription ? matchDescriptionId : undefined}
-        className="group flex cursor-grab flex-col border border-zinc-200 bg-white p-4 transition-colors hover:border-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 dark:border-border dark:bg-surface-card dark:hover:border-white dark:focus-visible:ring-white/60"
+        className="group flex min-w-0 cursor-grab flex-col border border-zinc-200 bg-white p-4 transition-colors hover:border-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 dark:border-border dark:bg-surface-card dark:hover:border-white dark:focus-visible:ring-white/60"
       >
         <div className="flex items-start gap-3">
           <span className="mt-px flex h-7 w-7 shrink-0 items-center justify-center border border-zinc-200 text-zinc-500 dark:border-border dark:text-text-secondary">
@@ -241,31 +249,39 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
           </span>
 
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-[14px] font-semibold leading-5 tracking-[-0.01em] text-zinc-900 dark:text-text-primary">
+            <h3
+              title={name}
+              className="truncate text-[14px] font-semibold leading-5 tracking-[-0.01em] text-zinc-900 dark:text-text-primary"
+            >
               <HighlightedText text={name} query={agent?.name ? query : ''} />
             </h3>
             <div className="mt-1 flex items-center gap-1.5">
-              <span className="eyebrow truncate">
+              <span className="eyebrow min-w-0 truncate">
                 <HighlightedText text={agent?.category} query={query} />
               </span>
-              {isWithinLast7Days(agent?.createdAt) && <span className="badge">new</span>}
+              {isWithinLast7Days(agent?.createdAt) && <span className="badge shrink-0">new</span>}
             </div>
           </div>
 
           {actions}
         </div>
 
-        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-zinc-500 dark:text-text-secondary">
+        <p className="mt-3 line-clamp-2 break-words text-xs leading-relaxed text-zinc-500 dark:text-text-secondary">
           <HighlightedText text={description} query={agent?.description ? query : ''} />
         </p>
 
-        <div className="mt-3 flex items-center justify-between border-t border-zinc-200 pt-2.5 dark:border-border">
-          <span className="flex items-center gap-1.5 font-mono text-[10px] text-zinc-400 dark:text-text-muted">
-            <span className={`h-1.5 w-1.5 ${provider.dot}`} aria-hidden="true" />
-            <HighlightedText text={provider.label} query={query} />
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-200 pt-2.5 dark:border-border">
+          <span
+            title={provider.label}
+            className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-[10px] text-zinc-400 dark:text-text-muted"
+          >
+            <span className={`h-1.5 w-1.5 shrink-0 ${provider.dot}`} aria-hidden="true" />
+            <span className="truncate">
+              <HighlightedText text={provider.label} query={query} />
+            </span>
           </span>
 
-          <span className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 opacity-0 transition-opacity group-hover:opacity-100 dark:text-text-secondary">
+          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 opacity-0 transition-opacity group-hover:opacity-100 dark:text-text-secondary">
             Open
             <ArrowRight size={11} aria-hidden="true" />
           </span>

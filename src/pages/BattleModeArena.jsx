@@ -529,7 +529,7 @@ export default function BattleModeArena() {
           <h1 className="text-3xl font-extrabold tracking-wider mb-2 dark:text-text-primary text-gray-900">
             Battle Arena
           </h1>
-          <p className="text-base dark:text-text-primary text-gray-900">
+          <p className="text-base dark:text-text-primary text-gray-900 [overflow-wrap:anywhere]">
             Running{' '}
             <span className="dark:text-text-primary text-gray-900 font-semibold">{agent.name}</span>{' '}
             across your configured providers
@@ -811,11 +811,11 @@ export default function BattleModeArena() {
                   } ${revealTriggered && !r.loading ? 'battle-card-reveal' : ''}`}
                 >
                   {/* Column Header */}
-                  <div className={`flex items-center gap-2.5 px-5 py-4 ${prov.headerBg}`}>
-                    <Cpu size={16} className={prov.textColor} />
+                  <div className={`flex flex-wrap items-center gap-2 px-5 py-4 ${prov.headerBg}`}>
+                    <Cpu size={16} className={`shrink-0 ${prov.textColor}`} />
                     <h2
                       id={`arena-pane-title-${prov.id}`}
-                      className={`text-base font-bold ${prov.textColor} tracking-wide`}
+                      className={`min-w-0 [overflow-wrap:anywhere] text-base font-bold ${prov.textColor} tracking-wide`}
                     >
                       {prov.label}
                     </h2>
@@ -823,20 +823,20 @@ export default function BattleModeArena() {
                     <span
                       data-testid={`arena-status-${prov.id}`}
                       data-status={r.status}
-                      className={`text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 border ${STATUS_STYLES[r.status]}`}
+                      className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 border ${STATUS_STYLES[r.status]}`}
                     >
                       {STATUS_LABELS[r.status]}
                     </span>
 
                     {isFirstFinisher && (
-                      <span className="flex items-center gap-1 text-[10px] font-bold text-zinc-300 bg-zinc-400/10 border border-zinc-400/30 px-2 py-0.5 battle-badge-pop">
+                      <span className="shrink-0 flex items-center gap-1 text-[10px] font-bold text-zinc-300 bg-zinc-400/10 border border-zinc-400/30 px-2 py-0.5 battle-badge-pop">
                         <Zap size={10} />
                         First to finish!
                       </span>
                     )}
 
                     {!r.loading && r.status !== 'queued' && (
-                      <div className="ml-auto flex items-center gap-2">
+                      <div className="ml-auto flex shrink-0 items-center gap-2">
                         {r.duration && (
                           <span className="text-[11px] dark:text-text-muted text-gray-700 font-medium">
                             {(r.duration / 1000).toFixed(1)}s
@@ -898,7 +898,9 @@ export default function BattleModeArena() {
                         {agent.outputType === 'markdown' ? (
                           <OutputMarkdown>{r.content}</OutputMarkdown>
                         ) : (
-                          <pre className="whitespace-pre-wrap font-sans">{r.content}</pre>
+                          <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-sans">
+                            {r.content}
+                          </pre>
                         )}
                       </div>
                     )}

@@ -543,35 +543,39 @@ export default function AgentRunner({ agent }) {
         <div className="w-12 h-12 bg-zinc-500/10 flex items-center justify-center flex-shrink-0">
           <IconComponent size={24} className="text-zinc-900 dark:text-white" />
         </div>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h1 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+            <h1 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
               {agent.name}
             </h1>
-            <span className="text-[10px] font-medium px-2 py-0.5 dark:bg-surface-input dark:text-text-muted dark:border-border bg-gray-100 text-gray-500 border border-gray-200">
+            <span className="max-w-full break-words text-[10px] font-medium px-2 py-0.5 dark:bg-surface-input dark:text-text-muted dark:border-border bg-gray-100 text-gray-500 border border-gray-200">
               {agent.category}
             </span>
-            <span className="text-[10px] font-medium px-2 py-0.5 bg-zinc-500/10 text-zinc-900 dark:text-white border border-zinc-500/20">
+            <span className="max-w-full [overflow-wrap:anywhere] text-[10px] font-medium px-2 py-0.5 bg-zinc-500/10 text-zinc-900 dark:text-white border border-zinc-500/20">
               {providerLabels[agent.provider] || agent.provider}
             </span>
           </div>
-          <p className="text-xs dark:text-text-secondary text-gray-500">{agent.description}</p>
+          <p className="text-xs dark:text-text-secondary text-gray-500 [overflow-wrap:anywhere]">
+            {agent.description}
+          </p>
         </div>
-        <button
-          onClick={() => setHistoryPanelOpen(true)}
-          title="Prompt History & Favorites"
-          className="p-2 dark:text-text-muted text-gray-500 hover:text-black dark:hover:text-white hover:bg-zinc-500/10 transition-colors"
-        >
-          <History size={18} />
-        </button>
-        <button
-          onClick={handleClear}
-          disabled={!hasInputContent()}
-          title="Clear Chat"
-          className="p-2 dark:text-text-muted text-gray-500 hover:text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <Trash2 size={18} />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            onClick={() => setHistoryPanelOpen(true)}
+            title="Prompt History & Favorites"
+            className="p-2 dark:text-text-muted text-gray-500 hover:text-black dark:hover:text-white hover:bg-zinc-500/10 transition-colors"
+          >
+            <History size={18} />
+          </button>
+          <button
+            onClick={handleClear}
+            disabled={!hasInputContent()}
+            title="Clear Chat"
+            className="p-2 dark:text-text-muted text-gray-500 hover:text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Trash2 size={18} />
+          </button>
+        </div>
       </div>
 
       {/* Code / Preview Toggle */}
@@ -703,7 +707,7 @@ export default function AgentRunner({ agent }) {
                         />
 
                         {/* Dynamic Live Counter Metric Footer Grid */}
-                        <div className="flex justify-between items-center px-1 text-[11px] text-gray-400 dark:text-text-muted mt-1.5 w-full">
+                        <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 px-1 text-[11px] text-gray-400 dark:text-text-muted mt-1.5 w-full">
                           <div className="flex gap-2 font-medium">
                             <span>📝 Words: {getWordCount(inputs[input.id])}</span>
                             <span>🪙 Est. Tokens: {getTokenCount(inputs[input.id])}</span>
@@ -869,12 +873,12 @@ export default function AgentRunner({ agent }) {
 
                 {playgroundOpen && (
                   <div className="px-4 pb-4 animate-fade-in">
-                    <div className="mb-2 flex items-center justify-between">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <label className="text-[11px] font-medium dark:text-text-secondary text-gray-500">
                         System Prompt
                       </label>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <TokenCounter value={customPrompt} modelId={selectedModel} />
                         <CharCounter value={customPrompt} maxLength={MAX_CHAR_LIMIT} showLimit />
 
@@ -1020,7 +1024,7 @@ export default function AgentRunner({ agent }) {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2 mb-6">
+              <div className="flex flex-wrap items-center gap-2 mb-6">
                 {loading ? (
                   <button
                     onClick={handleStop}
@@ -1192,7 +1196,7 @@ export default function AgentRunner({ agent }) {
                   </div>
                   <div className=" border p-4 dark:bg-surface-card dark:border-border bg-white border-gray-200">
                     <div className="markdown-output text-sm dark:text-text-primary text-gray-900">
-                      <pre className="whitespace-pre-wrap font-sans leading-relaxed">
+                      <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-sans leading-relaxed">
                         {streamingOutput}
                         <span className="inline-block w-[2px] h-[1em] bg-zinc-900 dark:bg-white animate-blink ml-0.5 align-middle" />
                       </pre>
@@ -1211,7 +1215,7 @@ export default function AgentRunner({ agent }) {
                       systemPrompt={lastRunSystemPrompt}
                       userMessage={lastRunUserMessage}
                     />
-                    <div className="flex items-center gap-2 mt-3">
+                    <div className="flex flex-wrap items-center gap-2 mt-3">
                       <button
                         onClick={() => setShowModelSwitcher(!showModelSwitcher)}
                         className="flex items-center gap-2 h-8 px-3 text-sm bg-zinc-500/10 hover:bg-zinc-500/20 text-zinc-900 dark:text-white"
@@ -1220,7 +1224,9 @@ export default function AgentRunner({ agent }) {
                         Try Different Model
                       </button>
 
-                      <span className="text-xs text-gray-500">Current: {selectedModel}</span>
+                      <span className="text-xs text-gray-500 [overflow-wrap:anywhere]">
+                        Current: {selectedModel}
+                      </span>
                     </div>
                     {showModelSwitcher && (
                       <div className="mt-3 p-4 border flex flex-wrap gap-3 items-center">

@@ -440,6 +440,10 @@ html:not(.dark) .grid-bg {
 }
 
 /* ===== Markdown Output Styling ===== */
+.markdown-output {
+  overflow-wrap: anywhere;
+}
+
 .markdown-output h1 {
   @apply text-xl font-bold mb-3 mt-4;
 }
