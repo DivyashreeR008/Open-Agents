@@ -142,6 +142,9 @@ describe('runAgent responses', () => {
       content: 'out',
       tokens: 5,
       duration: 16,
+      // These payloads do not say why the response ended.
+      finishReason: null,
+      providerFinishReason: null,
       retries: [],
     })
   })

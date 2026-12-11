@@ -5,6 +5,8 @@
  * Supports both one-shot (`runAgent`) and streaming (`streamAgent`) modes.
  */
 
+import { normalizeFinishReason } from './finishReason'
+
 /**
  * Pull a readable message out of a provider error object that arrives as an
  * event inside an already open (200) stream.
@@ -43,10 +45,12 @@ const PROVIDER_CONFIGS = {
     parseResponse: (data) => ({
       content: data.choices?.[0]?.message?.content || '',
       tokens: (data.usage?.prompt_tokens || 0) + (data.usage?.completion_tokens || 0),
+      finishReason: data.choices?.[0]?.finish_reason ?? null,
     }),
     /**
      * Parse an SSE line from OpenAI streaming.
-     * Returns { content, done } or null if the line should be skipped.
+     * Returns { content, done, terminated, finishReason } or null if the line
+     * should be skipped. finishReason is the provider's own value.
      */
     parseStreamChunk: (line) => {
       if (line === 'data: [DONE]') return { content: '', done: true }
@@ -56,7 +60,12 @@ const PROVIDER_CONFIGS = {
         if (json.error) return { content: '', done: false, error: streamErrorMessage(json.error) }
         const delta = json.choices?.[0]?.delta?.content || ''
         const reason = json.choices?.[0]?.finish_reason
-        return { content: delta, done: reason === 'stop', terminated: Boolean(reason) }
+        return {
+          content: delta,
+          done: reason === 'stop',
+          terminated: Boolean(reason),
+          finishReason: reason || null,
+        }
       } catch {
         return null
       }
@@ -91,6 +100,7 @@ const PROVIDER_CONFIGS = {
     parseResponse: (data) => ({
       content: data.choices?.[0]?.message?.content || '',
       tokens: (data.usage?.prompt_tokens || 0) + (data.usage?.completion_tokens || 0),
+      finishReason: data.choices?.[0]?.finish_reason ?? null,
     }),
     parseStreamChunk: (line) => {
       if (line === 'data: [DONE]') return { content: '', done: true }
@@ -100,7 +110,12 @@ const PROVIDER_CONFIGS = {
         if (json.error) return { content: '', done: false, error: streamErrorMessage(json.error) }
         const delta = json.choices?.[0]?.delta?.content || ''
         const reason = json.choices?.[0]?.finish_reason
-        return { content: delta, done: reason === 'stop', terminated: Boolean(reason) }
+        return {
+          content: delta,
+          done: reason === 'stop',
+          terminated: Boolean(reason),
+          finishReason: reason || null,
+        }
       } catch {
         return null
       }
@@ -131,6 +146,7 @@ const PROVIDER_CONFIGS = {
     parseResponse: (data) => ({
       content: data.content?.[0]?.text || '',
       tokens: (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0),
+      finishReason: data.stop_reason ?? null,
     }),
     parseStreamChunk: (line) => {
       if (!line.startsWith('data: ')) return null
@@ -141,6 +157,11 @@ const PROVIDER_CONFIGS = {
         }
         if (json.type === 'content_block_delta') {
           return { content: json.delta?.text || '', done: false }
+        }
+        // message_delta carries why the message ended (end_turn, max_tokens,
+        // ...). message_stop, which follows it, is the end marker.
+        if (json.type === 'message_delta' && json.delta?.stop_reason) {
+          return { content: '', done: false, finishReason: json.delta.stop_reason }
         }
         if (json.type === 'message_stop') {
           return { content: '', done: true }
@@ -180,6 +201,7 @@ const PROVIDER_CONFIGS = {
       tokens:
         (data.usageMetadata?.promptTokenCount || 0) +
         (data.usageMetadata?.candidatesTokenCount || 0),
+      finishReason: data.candidates?.[0]?.finishReason ?? null,
     }),
     parseStreamChunk: (line) => {
       if (!line.startsWith('data: ')) return null
@@ -188,7 +210,12 @@ const PROVIDER_CONFIGS = {
         if (json.error) return { content: '', done: false, error: streamErrorMessage(json.error) }
         const text = json.candidates?.[0]?.content?.parts?.[0]?.text || ''
         const reason = json.candidates?.[0]?.finishReason
-        return { content: text, done: reason === 'STOP', terminated: Boolean(reason) }
+        return {
+          content: text,
+          done: reason === 'STOP',
+          terminated: Boolean(reason),
+          finishReason: reason || null,
+        }
       } catch {
         return null
       }
@@ -484,7 +511,9 @@ async function fetchWithRetry(url, init, provider) {
  * @param {string} params.apiKey
  * @param {string} params.systemPrompt
  * @param {string} params.userMessage
- * @returns {Promise<{content: string, tokens: number, duration: number, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ * @returns {Promise<{content: string, tokens: number, duration: number, finishReason: 'stop'|'length'|'content_filter'|'other'|null, providerFinishReason: string|null, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ *   finishReason says why the response ended ('length' means it was cut off
+ *   at the token limit); providerFinishReason is the provider's own value.
  */
 export async function runAgent(
   { provider, model, apiKey, systemPrompt, userMessage },
@@ -532,6 +561,8 @@ export async function runAgent(
       content: parsed.content,
       tokens: parsed.tokens,
       duration,
+      finishReason: normalizeFinishReason(parsed.finishReason),
+      providerFinishReason: parsed.finishReason || null,
       retries,
     }
   } catch (error) {
@@ -559,7 +590,9 @@ export async function runAgent(
  * @param {string} params.userMessage
  * @param {(text: string) => void} params.onChunk — called with each token/chunk
  * @param {AbortSignal} [params.signal] — optional AbortSignal to cancel streaming
- * @returns {Promise<{content: string, duration: number, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ * @returns {Promise<{content: string, duration: number, finishReason?: 'stop'|'length'|'content_filter'|'other'|null, providerFinishReason?: string|null, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ *   finishReason and providerFinishReason are as for runAgent. A stream
+ *   stopped through `signal` resolves with the text so far and no reason.
  */
 export async function streamAgent({
   provider,
@@ -618,6 +651,8 @@ export async function streamAgent({
     // Set once the provider sends its own end marker (message_stop, [DONE],
     // a finish reason). A stream that closes without one was cut off.
     let sawTerminator = false
+    // Why the provider says the response ended, in its own words.
+    let providerFinishReason = null
 
     // Apply one parsed stream event. A provider error event is thrown, with
     // whatever text had already arrived kept on the error.
@@ -631,6 +666,7 @@ export async function streamAgent({
         throw streamError
       }
       if (parsed.done || parsed.terminated) sawTerminator = true
+      if (parsed.finishReason) providerFinishReason = parsed.finishReason
       if (parsed.content) {
         fullContent += parsed.content
         onChunk(parsed.content)
@@ -681,6 +717,8 @@ export async function streamAgent({
     return {
       content: fullContent,
       duration,
+      finishReason: normalizeFinishReason(providerFinishReason),
+      providerFinishReason,
       retries,
     }
   } catch (error) {
