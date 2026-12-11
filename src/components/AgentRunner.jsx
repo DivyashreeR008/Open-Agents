@@ -46,6 +46,7 @@ import { analyseModels } from '../lib/modelAnalyser'
 import { useHistory } from '../lib/useHistory'
 import AgentActivity from './AgentActivity'
 import { resolveAgentModel, MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
+import { describeIncompleteOutput } from '../lib/finishReason'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useTimedState } from '../lib/useTimedState'
 
@@ -85,6 +86,9 @@ export default function AgentRunner({ agent }) {
   const [loading, setLoading] = useState(false)
   const [duration, setDuration] = useState(null)
   const [lastRunId, setLastRunId] = useState(null)
+  // Why the provider says the output on screen ended ({ finishReason,
+  // providerFinishReason }), so a cut-off response is not shown as finished.
+  const [lastFinish, setLastFinish] = useState(null)
   const [selectedModel, setSelectedModel] = useState(MODEL_MAP[provider] || MODEL_MAP.openai)
   const [versionHistory, setVersionHistory] = useState([])
   const [playgroundOpen, setPlaygroundOpen] = useState(false)
@@ -163,6 +167,7 @@ export default function AgentRunner({ agent }) {
     setIsStreaming(false)
     setError(null)
     setDuration(null)
+    setLastFinish(null)
     setCustomPrompt(agent.systemPrompt)
     setPlaygroundOpen(false)
     setBatchMode(false)
@@ -301,6 +306,7 @@ export default function AgentRunner({ agent }) {
     setStreamingOutput('')
     setIsStreaming(false)
     setDuration(null)
+    setLastFinish(null)
     setLastRunId(null)
     setMsgIndex(0)
     setHistoryNotice(null)
@@ -350,6 +356,10 @@ export default function AgentRunner({ agent }) {
       setStreamingOutput('')
       setIsStreaming(false)
       setDuration(result.duration)
+      const finish = result.finishReason
+        ? { finishReason: result.finishReason, providerFinishReason: result.providerFinishReason }
+        : null
+      setLastFinish(finish)
 
       const inputTokenEstimate = Math.max(
         1,
@@ -374,6 +384,7 @@ export default function AgentRunner({ agent }) {
         inputs: { ...inputs },
         output: result.content,
         provider: actualProvider,
+        ...finish,
       })
       if (historyResult.ok === false) {
         setHistoryNotice(
@@ -439,6 +450,7 @@ export default function AgentRunner({ agent }) {
     setIsStreaming(false)
     setError(null)
     setDuration(null)
+    setLastFinish(null)
 
     const defaults = {}
     agent.inputs.forEach((input) => {
@@ -489,6 +501,11 @@ export default function AgentRunner({ agent }) {
       },
     })
   }
+
+  const incompleteOutput = describeIncompleteOutput(
+    lastFinish?.finishReason,
+    lastFinish?.providerFinishReason
+  )
 
   const IconComponent = resolveAgentIcon(agent.icon)
   const supportsBatchMode = agent.inputs.some((i) => ['text', 'textarea', 'code'].includes(i.type))
@@ -582,19 +599,21 @@ export default function AgentRunner({ agent }) {
       <div className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200">
         <button
           onClick={() => setViewMode('code')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'code'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+            viewMode === 'code'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-            }`}
+          }`}
         >
           Code
         </button>
         <button
           onClick={() => setViewMode('preview')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'preview'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+            viewMode === 'preview'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-            }`}
+          }`}
         >
           Preview
         </button>
@@ -625,10 +644,11 @@ export default function AgentRunner({ agent }) {
                 title="Run this agent across multiple inputs at once"
                 className={`flex items-center gap-2 h-8 px-3 text-sm font-semibold
               transition-colors duration-200
-                ${batchMode
+                ${
+                  batchMode
                     ? 'bg-zinc-400 text-black hover:bg-zinc-300 shadow-panel border border-zinc-500/30'
                     : 'bg-white dark:bg-surface-card border border-gray-200 dark:border-border text-gray-700 dark:text-text-primary hover:border-zinc-400 dark:hover:border-zinc-500'
-                  }`}
+                }`}
               >
                 <Layers size={16} />
                 {batchMode ? 'Exit Batch Mode' : 'Batch Mode'}
@@ -789,10 +809,11 @@ export default function AgentRunner({ agent }) {
                               key={opt}
                               onClick={() => toggleMultiselect(input.id, opt)}
                               className={`px-3 py-1.5 text-xs font-medium transition-colors border
-                        ${selected
-                                  ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
-                                  : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
-                                }`}
+                        ${
+                          selected
+                            ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
+                            : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
+                        }`}
                             >
                               {selected && '✓ '}
                               {opt}
@@ -834,7 +855,6 @@ export default function AgentRunner({ agent }) {
                   </span>
                 )}
               </div>
-
 
               {/* Prompt Playground */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
@@ -952,7 +972,6 @@ export default function AgentRunner({ agent }) {
                   </div>
                 )}
               </div>
-
 
               {/* Model Analyser Panel */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
@@ -1207,6 +1226,31 @@ export default function AgentRunner({ agent }) {
 
               {output && !isStreaming && (
                 <div className="space-y-4">
+                  {incompleteOutput && (
+                    <div
+                      role="status"
+                      className="flex flex-wrap items-start gap-3 border border-zinc-300 bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-700 dark:border-border dark:bg-surface-card dark:text-text-secondary"
+                    >
+                      <AlertTriangle
+                        size={14}
+                        className="mt-0.5 flex-shrink-0 text-zinc-500"
+                        aria-hidden="true"
+                      />
+                      <p className="flex-1 min-w-[12rem]">
+                        <strong className="font-semibold">{incompleteOutput.label}.</strong>{' '}
+                        {incompleteOutput.message}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleRun}
+                        disabled={!canRun() || loading}
+                        className="inline-flex h-7 items-center gap-1.5 border border-zinc-900 bg-zinc-900 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+                      >
+                        <RotateCw size={11} aria-hidden="true" />
+                        Regenerate
+                      </button>
+                    </div>
+                  )}
                   <ErrorBoundary variant="output">
                     <OutputRenderer
                       content={output}

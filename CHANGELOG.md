@@ -23,6 +23,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
+- Output that ended because it hit the token limit or a content filter is no longer shown as finished. `streamAgent` and `runAgent` now return why each provider ended the response, the runner marks cut-off output with a Regenerate action, and Recent runs mark such runs as cut off or filtered (#34).
 
 ### Added
 

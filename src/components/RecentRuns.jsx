@@ -4,6 +4,7 @@ import ConfirmDialog from './ConfirmDialog'
 import { formatExactTime, formatRelativeTime, useNow } from '../lib/formatting'
 import { useTimedState } from '../lib/useTimedState'
 import { clearAnalyticsEvents } from '../lib/useAnalytics'
+import { describeIncompleteOutput } from '../lib/finishReason'
 
 const providerDot = (provider) => {
   const p = provider?.toLowerCase() || ''
@@ -11,6 +12,23 @@ const providerDot = (provider) => {
   if (p.includes('claude') || p.includes('anthropic')) return 'bg-zinc-400'
   if (p.includes('gemini') || p.includes('google')) return 'bg-zinc-500'
   return 'bg-zinc-500'
+}
+
+// Marks a saved run whose response was cut off or ended early (#34).
+function IncompleteTag({ run }) {
+  const incomplete = describeIncompleteOutput(run.finishReason, run.providerFinishReason)
+  if (!incomplete) return null
+  return (
+    <>
+      <span aria-hidden="true">·</span>
+      <span
+        className="shrink-0 font-semibold text-zinc-600 dark:text-text-secondary"
+        title={incomplete.message}
+      >
+        {incomplete.label}
+      </span>
+    </>
+  )
 }
 
 export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClearAll }) {
@@ -120,6 +138,7 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
                   <time className="shrink-0" title={formatExactTime(run.timestamp)}>
                     {formatRelativeTime(run.timestamp, now)}
                   </time>
+                  <IncompleteTag run={run} />
                 </div>
               </div>
 
