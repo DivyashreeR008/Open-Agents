@@ -138,7 +138,8 @@ describe('WorkflowRunner branch context', () => {
     expect(mocks.runAgent).toHaveBeenCalledTimes(3)
     expect(mocks.runAgent).toHaveBeenNthCalledWith(
       3,
-      expect.objectContaining({ systemPrompt: 'Publish.', userMessage: 'Draft ready' })
+      expect.objectContaining({ systemPrompt: 'Publish.', userMessage: 'Draft ready' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
     expect(screen.getByText('Published')).toBeInTheDocument()
     expect(screen.queryByText('Skip Writer: Published')).toBeNull()

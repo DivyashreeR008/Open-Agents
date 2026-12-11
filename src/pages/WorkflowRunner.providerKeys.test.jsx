@@ -102,7 +102,8 @@ describe('WorkflowRunner provider keys', () => {
       expect.objectContaining({
         provider: 'anthropic',
         apiKey: 'sk-anthropic-session',
-      })
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 
@@ -120,7 +121,8 @@ describe('WorkflowRunner provider keys', () => {
       expect.objectContaining({
         provider: 'gemini',
         apiKey: 'sk-gemini-global',
-      })
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 
