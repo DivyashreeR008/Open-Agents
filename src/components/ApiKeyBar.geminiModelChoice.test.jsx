@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ApiKeyBar from './ApiKeyBar'
 import { expectNoA11yViolations } from '../test/a11y'
+import { MODEL_MAP } from '../lib/resolveAgentModel'
 
 const mocks = vi.hoisted(() => ({ fetchGeminiModels: vi.fn() }))
 
@@ -20,12 +21,19 @@ const GEMINI_LIST = [
 
 const current = {}
 
-function Harness({ initialModel = '' }) {
-  const [provider, setProvider] = useState('gemini')
+// `resetModelOnProviderChange` mirrors AgentRunner, which sets the provider's
+// default model on every provider change. Without it the harness behaves like
+// SuitesPage, which keeps the previous provider's model.
+function Harness({ initialProvider = 'gemini', initialModel = '', resetModelOnProviderChange }) {
+  const [provider, setProvider] = useState(initialProvider)
   const [apiKey, setApiKey] = useState('AIza-first-key')
   const [saveForSession, setSaveForSession] = useState(false)
   const [model, setModel] = useState(initialModel)
   current.model = model
+
+  useEffect(() => {
+    if (resetModelOnProviderChange) setModel(MODEL_MAP[provider])
+  }, [provider, resetModelOnProviderChange])
 
   return (
     <MemoryRouter>
@@ -131,6 +139,46 @@ describe('ApiKeyBar keeps the chosen Gemini model', () => {
     expect(modelTrigger()).toBeEnabled()
     expect(modelTrigger()).toHaveTextContent('Gemini 2.5 Flash')
     expect(current.model).toBe('gemini-2.5-flash')
+    expect(unavailableNotice()).not.toBeInTheDocument()
+  })
+})
+
+describe('ApiKeyBar after switching to Gemini from another provider', () => {
+  const switchToGemini = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Provider' }))
+    fireEvent.click(screen.getByRole('option', { name: /Gemini/ }))
+  }
+
+  it('fills in the first Gemini model instead of keeping the previous provider model', async () => {
+    let resolveLookup
+    mocks.fetchGeminiModels.mockReturnValue(
+      new Promise((resolve) => {
+        resolveLookup = resolve
+      })
+    )
+    render(<Harness initialProvider="openai" initialModel="gpt-4o" />)
+
+    switchToGemini()
+    await waitForLookup()
+    // While the list loads, the other provider's model is not shown for Gemini.
+    expect(modelTrigger()).not.toHaveTextContent(/gpt-4o/i)
+
+    await act(async () => resolveLookup(GEMINI_LIST))
+
+    expect(current.model).toBe('gemini-2.0-flash')
+    expect(modelTrigger()).toHaveTextContent('Gemini 2.0 Flash')
+    expect(modelTrigger()).not.toHaveTextContent('(unavailable)')
+    expect(unavailableNotice()).not.toBeInTheDocument()
+  })
+
+  it('keeps the Gemini default that the runner sets on a provider change', async () => {
+    mocks.fetchGeminiModels.mockResolvedValue(GEMINI_LIST)
+    render(<Harness initialProvider="openai" initialModel="gpt-4o" resetModelOnProviderChange />)
+
+    switchToGemini()
+    await waitForLookup()
+
+    expect(current.model).toBe(MODEL_MAP.gemini)
     expect(unavailableNotice()).not.toBeInTheDocument()
   })
 })

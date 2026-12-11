@@ -21,6 +21,15 @@ const PROVIDERS = [
   { value: 'openrouter', label: 'OpenRouter' },
 ]
 
+// Models listed for another provider, such as one still selected from before
+// a provider switch, are not a Gemini choice and must not be kept for Gemini.
+const NON_GEMINI_MODELS = new Set(
+  Object.entries(MODELS)
+    .filter(([id]) => id !== 'gemini')
+    .flatMap(([, models]) => models.map((m) => m.value))
+)
+const isGeminiChoice = (model) => Boolean(model) && !NON_GEMINI_MODELS.has(model)
+
 const providerLogos = {
   openai: openaiLogo,
   anthropic: anthropicLogo,
@@ -133,9 +142,9 @@ export default function ApiKeyBar({
         const models = await fetchGeminiModels(apiKey)
         if (stale) return
         setGeminiModels(models)
-        // Only fill in a model when none is selected. A chosen model is kept
-        // even if the list lacks it; the notice below asks for another one.
-        if (models.length > 0 && !modelRef.current) setModel(models[0].value)
+        // Only fill in a model when no Gemini model is selected. A chosen one
+        // is kept even if the list lacks it; the notice below asks for another.
+        if (models.length > 0 && !isGeminiChoice(modelRef.current)) setModel(models[0].value)
       } catch {
         if (stale) return
         setGeminiError('Could not load Gemini models. Check your API key.')
@@ -174,7 +183,9 @@ export default function ApiKeyBar({
   // failed lookup, and when the loaded list does not include it.
   const geminiModelLabel = MODELS.gemini.find((m) => m.value === model)?.label ?? model
   const geminiModelUnlisted =
-    provider === 'gemini' && Boolean(model) && !availableModels.some((m) => m.value === model)
+    provider === 'gemini' &&
+    isGeminiChoice(model) &&
+    !availableModels.some((m) => m.value === model)
   const geminiModelUnavailable = geminiModelUnlisted && !geminiLoading && geminiModels.length > 0
   if (geminiModelUnlisted) {
     modelOptions.unshift({
