@@ -993,6 +993,19 @@ function RecentTimeline({ runs, timeRangeLabel, navigate }) {
                     </span>
                   </>
                 )}
+                {run.status === 'stopped' && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="text-[10px] dark:text-text-muted text-gray-300"
+                    >
+                      ·
+                    </span>
+                    <span className="text-[10px] font-semibold dark:text-text-secondary text-gray-500">
+                      Stopped
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1088,6 +1101,7 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
             const outputCount = run.outputTokens || 0
             const costStr = formatCost(run.totalCost)
             const modelName = run.model || 'Unknown model'
+            const stopped = run.status === 'stopped'
 
             return (
               <li
@@ -1100,6 +1114,7 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
                   </div>
                   <div className="text-[10px] dark:text-text-muted text-gray-400">
                     {inputCount.toLocaleString()} in · {outputCount.toLocaleString()} out
+                    {stopped && ' · stopped'}
                   </div>
                 </div>
                 <div
@@ -1109,7 +1124,7 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
                   {costStr}
                 </div>
                 <span className="sr-only">
-                  {`${modelName}: ${inputCount.toLocaleString()} input tokens, ${outputCount.toLocaleString()} output tokens, estimated cost ${costStr}`}
+                  {`${modelName}: ${inputCount.toLocaleString()} input tokens, ${outputCount.toLocaleString()} output tokens, estimated cost ${costStr}${stopped ? ', stopped before it finished' : ''}`}
                 </span>
               </li>
             )
