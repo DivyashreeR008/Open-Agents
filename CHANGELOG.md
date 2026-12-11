@@ -23,6 +23,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
+- Loading the Gemini model list no longer replaces the model you chose. The first listed model is only filled in when none is selected, the chosen model stays shown in the model picker while the list loads or fails, and a notice asks you to pick another one when the loaded list does not include it (#17).
 
 ### Added
 

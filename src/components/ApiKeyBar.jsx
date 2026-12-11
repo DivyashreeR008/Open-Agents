@@ -40,17 +40,17 @@ function ProviderIcon({ provider, label }) {
 
   if (logo) {
     return (
-    <img
-  src={logo}
-  alt={`${label} logo`}
-  width="16"
-  height="16"
-  className={
-    provider === 'openrouter'
-      ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
-      : 'w-4 h-4 flex-shrink-0'
-  }
-/>
+      <img
+        src={logo}
+        alt={`${label} logo`}
+        width="16"
+        height="16"
+        className={
+          provider === 'openrouter'
+            ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
+            : 'w-4 h-4 flex-shrink-0'
+        }
+      />
     )
   }
 
@@ -79,6 +79,11 @@ export default function ApiKeyBar({
   const [geminiError, setGeminiError] = useState(null)
   const [expiryInfo, setExpiryInfo] = useState(() => readSessionKeyExpiryInfo(provider))
   const keyFormatError = validateApiKeyFormat(provider, apiKey)
+  // The Gemini lookup resolves later; it must see the model selected by then.
+  const modelRef = useRef(model)
+  useEffect(() => {
+    modelRef.current = model
+  }, [model])
 
   useEffect(() => {
     const updateExpiry = () => setExpiryInfo(readSessionKeyExpiryInfo(provider))
@@ -128,7 +133,9 @@ export default function ApiKeyBar({
         const models = await fetchGeminiModels(apiKey)
         if (stale) return
         setGeminiModels(models)
-        if (models.length > 0) setModel(models[0].value)
+        // Only fill in a model when none is selected. A chosen model is kept
+        // even if the list lacks it; the notice below asks for another one.
+        if (models.length > 0 && !modelRef.current) setModel(models[0].value)
       } catch {
         if (stale) return
         setGeminiError('Could not load Gemini models. Check your API key.')
@@ -161,6 +168,20 @@ export default function ApiKeyBar({
   }))
 
   const availableModels = provider === 'gemini' ? geminiModels : MODELS[provider] || []
+  const modelOptions = availableModels.map((m) => ({ value: m.value, label: m.label }))
+
+  // Keep the active Gemini model visible while the list is loading, after a
+  // failed lookup, and when the loaded list does not include it.
+  const geminiModelLabel = MODELS.gemini.find((m) => m.value === model)?.label ?? model
+  const geminiModelUnlisted =
+    provider === 'gemini' && Boolean(model) && !availableModels.some((m) => m.value === model)
+  const geminiModelUnavailable = geminiModelUnlisted && !geminiLoading && geminiModels.length > 0
+  if (geminiModelUnlisted) {
+    modelOptions.unshift({
+      value: model,
+      label: geminiModelUnavailable ? `${geminiModelLabel} (unavailable)` : geminiModelLabel,
+    })
+  }
 
   useKeyboardShortcuts({
     'Alt+1': () => {
@@ -199,7 +220,7 @@ export default function ApiKeyBar({
           label="Model"
           value={model}
           onChange={setModel}
-          options={availableModels.map((m) => ({ value: m.value, label: m.label }))}
+          options={modelOptions}
           disabled={geminiLoading}
           placeholder={geminiLoading ? 'Loading models...' : 'Select Model'}
           className="w-auto min-w-[150px]"
@@ -319,6 +340,14 @@ export default function ApiKeyBar({
           <span className="text-[11px] text-zinc-600 dark:text-zinc-300 font-medium">
             {geminiError}
           </span>
+        </div>
+      )}
+
+      {geminiModelUnavailable && (
+        <div className="mt-2 px-2.5 py-1.5 bg-zinc-500/10 border border-zinc-500/20">
+          <p role="status" className="text-[11px] text-zinc-600 dark:text-zinc-300 font-medium">
+            {geminiModelLabel} is not available for this Gemini key. Choose another model.
+          </p>
         </div>
       )}
     </div>
