@@ -149,7 +149,12 @@ describe('ApiKeyBar Gemini model loading', () => {
       timeout: 2000,
     })
     const modelTrigger = screen.getByRole('button', { name: 'Model' })
-    await waitFor(() => expect(modelTrigger).toHaveTextContent('Gemini Custom'))
+    // The loaded list does not replace the chosen model; it is flagged instead.
+    await waitFor(() => expect(modelTrigger).toHaveTextContent('Gemini 2.5 Flash (unavailable)'))
+    const user = userEvent.setup()
+    await user.click(modelTrigger)
+    await user.click(screen.getByRole('option', { name: 'Gemini Custom' }))
+    expect(modelTrigger).toHaveTextContent('Gemini Custom')
 
     second.unmount()
     mocks.fetchGeminiModels.mockRejectedValue(new Error('bad key'))
