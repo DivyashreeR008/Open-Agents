@@ -178,6 +178,12 @@ export function useScheduler({ autoRun = true } = {}) {
     let errorMsg = null
 
     try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error(
+          'Skipped while offline — an internet connection is required to run scheduled jobs.'
+        )
+      }
+
       const agent = job.agentDefinition
       const actualProvider = agent.provider === 'any' ? job.provider : agent.provider
       const model = resolveAgentModel(agent, actualProvider, job.model)
@@ -265,6 +271,7 @@ export function useScheduler({ autoRun = true } = {}) {
     if (!autoRun) return
 
     const checkDue = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
       const currentJobs = loadJobs()
       const now = Date.now()
       currentJobs.forEach((job) => {

@@ -48,6 +48,7 @@ import AgentActivity from './AgentActivity'
 import { resolveAgentModel, MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useTimedState } from '../lib/useTimedState'
+import { useOnlineStatus } from '../lib/useOnlineStatus'
 
 const providerLabels = {
   openai: 'OpenAI',
@@ -70,6 +71,7 @@ const LOADING_MESSAGES = [
 
 const MAX_CHAR_LIMIT = 4000 // Character cap configuration
 export default function AgentRunner({ agent }) {
+  const { isOffline } = useOnlineStatus()
   const { provider, setProvider, apiKey, setApiKey, saveForSession, setSaveForSession } =
     useApiKey()
 
@@ -143,7 +145,7 @@ export default function AgentRunner({ agent }) {
   useKeyboardShortcuts({
     'Control+Enter': () => {
       if (batchMode) return
-      if (canRun() && !loading) handleRun()
+      if (canRun() && !loading && !isOffline) handleRun()
     },
     Escape: () => {
       handleClear()
@@ -1036,7 +1038,8 @@ export default function AgentRunner({ agent }) {
                 ) : (
                   <button
                     onClick={handleRun}
-                    disabled={!canRun()}
+                    disabled={!canRun() || isOffline}
+                    title={isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined}
                     className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
                   >
                     <Zap size={16} />
@@ -1056,6 +1059,14 @@ export default function AgentRunner({ agent }) {
                 {!hasInputContent() && (
                   <span id="clear-reason" className="sr-only">
                     Nothing to clear yet.
+                  </span>
+                )}
+                {isOffline && (
+                  <span
+                    role="status"
+                    className="text-xs font-medium text-amber-700 dark:text-amber-300"
+                  >
+                    Offline — live AI runs require an internet connection.
                   </span>
                 )}
 
