@@ -702,14 +702,127 @@ export function deleteRun(runId) {
 // ── Run Automation Engine ──
 const activeRunningIds = new Set()
 
+// ── Single-flight run locks ──
+// A run is guarded twice: `activeRunningIds` stops a second trigger in this tab, and a lock in
+// localStorage stops a second trigger in another tab (or in this tab after a reload, where the
+// in-memory set is empty again). The lock carries a heartbeat so a tab that died mid-run does
+// not block the automation forever: a lock whose heartbeat is older than
+// RUN_LOCK_HEARTBEAT_TIMEOUT_MS is stale and may be taken over.
+const RUN_LOCKS_KEY = 'oa_automation_run_locks_v2'
+export const RUN_LOCK_HEARTBEAT_INTERVAL_MS = 15_000
+export const RUN_LOCK_HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000
+
+function loadRunLocks() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RUN_LOCKS_KEY) || '{}')
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveRunLocks(locks) {
+  try {
+    localStorage.setItem(RUN_LOCKS_KEY, JSON.stringify(locks))
+  } catch {}
+}
+
+export function getRunLock(automationId) {
+  return loadRunLocks()[automationId] || null
+}
+
+export function isRunLockStale(lock, now = Date.now()) {
+  if (!lock) return true
+  const lastBeat = lock.heartbeatAt ?? lock.startedAt
+  return !Number.isFinite(lastBeat) || now - lastBeat > RUN_LOCK_HEARTBEAT_TIMEOUT_MS
+}
+
+// A run record left 'running' by a tab that died is marked failed, so the history never shows
+// a run as in progress forever.
+function failStaleRunRecord(lock, now) {
+  if (!lock?.runId) return
+  const runs = loadRuns()
+  const index = runs.findIndex((run) => run.id === lock.runId && run.status === 'running')
+  if (index === -1) return
+  runs[index] = {
+    ...runs[index],
+    status: 'failed',
+    completedAt: now,
+    duration: now - (runs[index].startedAt ?? now),
+    error: 'Run did not finish: the tab stopped responding (stale run lock).',
+  }
+  saveRuns(runs)
+}
+
+export function releaseRunLock(
+  automationId,
+  { runId = null, now = Date.now(), markStale = false } = {}
+) {
+  const locks = loadRunLocks()
+  const lock = locks[automationId]
+  if (!lock) return false
+  if (runId && lock.runId !== runId) return false
+  delete locks[automationId]
+  saveRunLocks(locks)
+  if (markStale) failStaleRunRecord(lock, now)
+  return true
+}
+
+export function acquireRunLock(automationId, runId, now = Date.now()) {
+  const locks = loadRunLocks()
+  const existing = locks[automationId]
+  if (existing && !isRunLockStale(existing, now)) return false
+  if (existing) failStaleRunRecord(existing, now)
+  locks[automationId] = { runId, startedAt: now, heartbeatAt: now }
+  saveRunLocks(locks)
+  return true
+}
+
+// Release every lock whose heartbeat has timed out. Called when the engine starts, so a reload
+// does not keep waiting on a tab that is gone.
+export function releaseStaleRunLocks(now = Date.now()) {
+  const locks = loadRunLocks()
+  let released = 0
+  for (const automationId of Object.keys(locks)) {
+    if (!isRunLockStale(locks[automationId], now)) continue
+    failStaleRunRecord(locks[automationId], now)
+    delete locks[automationId]
+    released += 1
+  }
+  if (released > 0) saveRunLocks(locks)
+  return released
+}
+
+function refreshRunLockHeartbeat(automationId, runId, now = Date.now()) {
+  const locks = loadRunLocks()
+  const lock = locks[automationId]
+  if (!lock || lock.runId !== runId) return
+  locks[automationId] = { ...lock, heartbeatAt: now }
+  saveRunLocks(locks)
+}
+
 export async function runAutomationNow(automationId, options = {}) {
   const automation = getAutomation(automationId)
   if (!automation) throw new Error('Automation not found')
   if (activeRunningIds.has(automationId)) throw new Error('This automation is currently executing')
 
-  activeRunningIds.add(automationId)
   const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
   const startedAt = Date.now()
+
+  // A live lock left by another tab (or this tab before a reload) means a run is already
+  // going, so this trigger does not start a second one. A stale lock is released and
+  // taken over instead of blocking the automation forever.
+  if (!acquireRunLock(automationId, runId, startedAt)) {
+    throw new Error('This automation is currently executing')
+  }
+
+  activeRunningIds.add(automationId)
+  // Keep the lock alive while the run is in flight; without this, a long run would look
+  // stale to another tab and could be taken over mid-run.
+  const heartbeatTimer = setInterval(
+    () => refreshRunLockHeartbeat(automationId, runId),
+    RUN_LOCK_HEARTBEAT_INTERVAL_MS
+  )
 
   // Create running record
   const initialRunRecord = {
@@ -785,7 +898,9 @@ export async function runAutomationNow(automationId, options = {}) {
   } catch (err) {
     errorMsg = err.message || (typeof err === 'string' ? err : 'Execution error')
   } finally {
+    clearInterval(heartbeatTimer)
     activeRunningIds.delete(automationId)
+    releaseRunLock(automationId, { runId })
   }
 
   const completedAt = Date.now()
@@ -910,6 +1025,11 @@ export async function checkDueAutomations(now = Date.now()) {
     if (!item.enabled) continue
     // A run is already going: leave the windows alone and look again on the next tick.
     if (activeRunningIds.has(item.id)) continue
+    // A live lock from another tab (or a reload) counts the same. A stale lock is released
+    // first, so the due windows are not skipped forever.
+    const lock = getRunLock(item.id)
+    if (lock && !isRunLockStale(lock, now)) continue
+    if (lock) releaseRunLock(item.id, { now, markStale: true })
 
     const preset = SCHEDULE_PRESETS.find((p) => p.value === item.schedule) || SCHEDULE_PRESETS[1]
     const due = dueWindows({ nextRunAt: item.nextRunAt, intervalMs: preset.ms, now })
@@ -963,6 +1083,10 @@ let heartbeatInterval = null
 
 export function initAutomationEngine() {
   if (heartbeatInterval) return
+
+  // Locks left by a tab that died mid-run stop blocking their automation once their
+  // heartbeat has timed out; live locks are left alone.
+  releaseStaleRunLocks()
 
   // Check on init
   checkDueAutomations()
