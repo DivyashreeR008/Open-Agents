@@ -65,7 +65,8 @@ describe('AgentRunner output actions', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /try different model/i }))
     expect(screen.getByRole('button', { name: /run again/i })).toBeInTheDocument()
-    expect(screen.getByText(/current:/i)).toBeInTheDocument()
+    // The label names the provider and model that produced the output (#3).
+    expect(screen.getByText('Generated with OpenAI · gpt-4o')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /run again/i }))
     await waitFor(() => {

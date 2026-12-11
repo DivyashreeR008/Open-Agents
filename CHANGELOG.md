@@ -23,6 +23,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
+- Try Different Model no longer offers providers an agent cannot run on, so a fixed-provider agent can no longer silently run on its own provider while the switcher shows another one. The output names the provider and model that produced it, the switcher shows what the next run will use, and the runner explains before a run when the selected model will be replaced (#3).
 
 ### Added
 
