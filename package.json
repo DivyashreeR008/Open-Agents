@@ -14,7 +14,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:smoke": "node scripts/smoke-test.mjs",
-    "verify": "npm test && npm run check:agents && npm run build && npm run check:bundle-size",
+    "verify": "npm run format:check && npm test && npm run check:agents && npm run build && npm run check:bundle-size",
     "check:security": "node scripts/check-security-rules.mjs",
     "check:agents": "node scripts/sync-agents.js --check",
     "sync:agents": "node scripts/sync-agents.js",

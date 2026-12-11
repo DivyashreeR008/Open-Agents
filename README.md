@@ -94,7 +94,7 @@ Supabase-backed workflow persistence requires tables and authentication compatib
 | `npm run build`             | Create a production build in `dist/`.                               |
 | `npm run preview`           | Serve the production build locally.                                 |
 | `npm run check:bundle-size` | Check route chunks against the bundle-size budgets.                 |
-| `npm run verify`            | Run the tests, production build, and bundle-size check.             |
+| `npm run verify`            | Run format check, tests, production build, and bundle-size check.   |
 
 The full `npm run verify` command can take several minutes. Run it before opening a pull request.
 
@@ -120,7 +120,7 @@ We welcome contributions.
 1. Fork the repository.
 2. Create a branch for your change.
 3. Make your changes.
-4. Run `npm run verify` to run the tests, production build, and bundle-size checks.
+4. Run `npm run verify` to run the format check, tests, production build, and bundle-size checks.
 5. Submit a pull request. See [Merge Requirements](MERGE_REQUIREMENTS.md) for the required checks and merge gates.
 
 For setup details, test commands, and the agent authoring guide, read [CONTRIBUTING.md](./CONTRIBUTING.md).

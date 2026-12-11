@@ -28,7 +28,7 @@ The tested default is the pinned Node 22 release. Node 24.15 or newer within the
 1. **Fork the repository** - Click the "Fork" button on the top right of the GitHub page
 2. **Create a branch** - `git checkout -b feature/your-feature-name`
 3. **Make changes** - Implement your feature or fix
-4. **Verify your changes** - Run `npm run verify` to run the full verification suite (tests, production build, and bundle-size budgets)
+4. **Verify your changes** - Run `npm run verify` to run the full verification suite (format check, tests, production build, and bundle-size budgets)
 5. **Commit your changes** - Use clear, descriptive commit messages
 6. **Push to your fork** - `git push origin feature/your-feature-name`
 7. **Submit a Pull Request** - Describe what you changed, complete the PR template checklist, and target `main`. Automated CI status checks will run immediately; once green, a maintainer/codeowner will review your changes for merge (see [Merge Requirements](MERGE_REQUIREMENTS.md)).
@@ -160,7 +160,7 @@ npm run format:check
 npm run verify
 ```
 
-`npm run verify` runs the full test suite, a production build, and the bundle-size
+`npm run verify` runs the Prettier format check, the full test suite, a production build, and the bundle-size
 budget check. It can take several minutes. A new agent should pass without
 changing test thresholds or bundle budgets.
 
