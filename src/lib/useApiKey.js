@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { getGlobalKeys } from './globalKeys'
 
 const STORAGE_PREFIX = 'oa_apikey_'
@@ -150,6 +150,15 @@ export function useApiKey() {
   const [saveForSession, setSaveForSessionState] = useState(false)
   const [sessionExpiresAt, setSessionExpiresAt] = useState(null)
   const [sessionExpired, setSessionExpired] = useState(false)
+  // Keys typed into the field but not saved for the session, per provider.
+  // They live only in this hook's memory (never in storage) so that browsing
+  // another provider and coming back does not wipe a key the user entered.
+  const unsavedKeysRef = useRef({})
+
+  const rememberUnsavedKey = useCallback((targetProvider, key) => {
+    if (key) unsavedKeysRef.current[targetProvider] = key
+    else delete unsavedKeysRef.current[targetProvider]
+  }, [])
 
   // Load saved key on mount and provider change.
   useEffect(() => {
@@ -157,10 +166,14 @@ export function useApiKey() {
     const expiryInfo = readSessionKeyExpiryInfo(provider)
     setSessionExpiresAt(expiryInfo?.expiresAt ?? null)
     setSessionExpired(Boolean(expiryInfo?.expired))
+    const unsavedKey = unsavedKeysRef.current[provider]
 
     if (sessionKey) {
       setApiKeyState(sessionKey)
       setSaveForSessionState(true)
+    } else if (unsavedKey) {
+      setApiKeyState(unsavedKey)
+      setSaveForSessionState(false)
     } else {
       const globalKeys = getGlobalKeys()
       const savedGlobalKey = globalKeys[provider]
@@ -184,33 +197,44 @@ export function useApiKey() {
         setSafeApiKey(provider, null)
         setSessionExpiresAt(null)
         setSaveForSessionState(false)
+        rememberUnsavedKey(provider, key)
         return
       }
 
       if (saveForSession && key) {
-        setSessionExpiresAt(setSafeApiKey(provider, key))
-      } else if (!key) {
-        setSafeApiKey(provider, null)
-        setSessionExpiresAt(null)
+        const expiresAt = setSafeApiKey(provider, key)
+        setSessionExpiresAt(expiresAt)
+        // Once saved, the session copy (and its expiry) is what gets restored.
+        rememberUnsavedKey(provider, expiresAt ? '' : key)
+      } else {
+        if (!key) {
+          setSafeApiKey(provider, null)
+          setSessionExpiresAt(null)
+        }
+        rememberUnsavedKey(provider, key)
       }
     },
-    [provider, saveForSession]
+    [provider, saveForSession, rememberUnsavedKey]
   )
 
   const updateSaveForSession = useCallback(
     (save) => {
       if (save && !validateApiKeyFormat(provider, apiKey)) {
         setSaveForSessionState(true)
-        setSessionExpiresAt(apiKey ? setSafeApiKey(provider, apiKey) : null)
+        const expiresAt = apiKey ? setSafeApiKey(provider, apiKey) : null
+        setSessionExpiresAt(expiresAt)
         setSessionExpired(false)
+        if (expiresAt) rememberUnsavedKey(provider, '')
       } else {
         setSaveForSessionState(false)
         setSafeApiKey(provider, null)
         setSessionExpiresAt(null)
         setSessionExpired(false)
+        // The key is still in the field, so keep it for this provider in memory.
+        rememberUnsavedKey(provider, apiKey)
       }
     },
-    [provider, apiKey]
+    [provider, apiKey, rememberUnsavedKey]
   )
 
   return {
