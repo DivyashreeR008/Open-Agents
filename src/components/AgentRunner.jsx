@@ -84,6 +84,8 @@ export default function AgentRunner({ agent }) {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
   const [duration, setDuration] = useState(null)
+  // 'success' or 'stopped' for the output on screen, null while nothing ran.
+  const [lastRunStatus, setLastRunStatus] = useState(null)
   const [lastRunId, setLastRunId] = useState(null)
   const [selectedModel, setSelectedModel] = useState(MODEL_MAP[provider] || MODEL_MAP.openai)
   const [versionHistory, setVersionHistory] = useState([])
@@ -163,6 +165,7 @@ export default function AgentRunner({ agent }) {
     setIsStreaming(false)
     setError(null)
     setDuration(null)
+    setLastRunStatus(null)
     setCustomPrompt(agent.systemPrompt)
     setPlaygroundOpen(false)
     setBatchMode(false)
@@ -301,6 +304,7 @@ export default function AgentRunner({ agent }) {
     setStreamingOutput('')
     setIsStreaming(false)
     setDuration(null)
+    setLastRunStatus(null)
     setLastRunId(null)
     setMsgIndex(0)
     setHistoryNotice(null)
@@ -343,13 +347,16 @@ export default function AgentRunner({ agent }) {
 
       // Cleared / superseded / unmounted while streaming: discard everything.
       // (Stop is different: it doesn't invalidate the run, so its partial
-      // output is committed below exactly as before.)
+      // output is committed below, but every record marks it as stopped.)
       if (!isCurrentRun()) return
+
+      const status = controller.signal.aborted ? 'stopped' : 'success'
 
       setOutput(result.content)
       setStreamingOutput('')
       setIsStreaming(false)
       setDuration(result.duration)
+      setLastRunStatus(status)
 
       const inputTokenEstimate = Math.max(
         1,
@@ -363,6 +370,7 @@ export default function AgentRunner({ agent }) {
         outputTokens: outputTokenEstimate,
         inputCost: null,
         outputCost: null,
+        status,
       })
 
       const outputRunId = `${agent.id}_${Date.now()}`
@@ -374,6 +382,7 @@ export default function AgentRunner({ agent }) {
         inputs: { ...inputs },
         output: result.content,
         provider: actualProvider,
+        status,
       })
       if (historyResult.ok === false) {
         setHistoryNotice(
@@ -395,6 +404,7 @@ export default function AgentRunner({ agent }) {
         provider: actualProvider,
         model,
         duration: result.duration,
+        status,
       })
     } catch (err) {
       if (!isCurrentRun()) return
@@ -427,6 +437,7 @@ export default function AgentRunner({ agent }) {
     setStreamingOutput('')
     setIsStreaming(false)
     setLoading(false)
+    setLastRunStatus('stopped')
   }
 
   const handleClear = () => {
@@ -439,6 +450,7 @@ export default function AgentRunner({ agent }) {
     setIsStreaming(false)
     setError(null)
     setDuration(null)
+    setLastRunStatus(null)
 
     const defaults = {}
     agent.inputs.forEach((input) => {
@@ -582,19 +594,21 @@ export default function AgentRunner({ agent }) {
       <div className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200">
         <button
           onClick={() => setViewMode('code')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'code'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+            viewMode === 'code'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-            }`}
+          }`}
         >
           Code
         </button>
         <button
           onClick={() => setViewMode('preview')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'preview'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+            viewMode === 'preview'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-            }`}
+          }`}
         >
           Preview
         </button>
@@ -625,10 +639,11 @@ export default function AgentRunner({ agent }) {
                 title="Run this agent across multiple inputs at once"
                 className={`flex items-center gap-2 h-8 px-3 text-sm font-semibold
               transition-colors duration-200
-                ${batchMode
+                ${
+                  batchMode
                     ? 'bg-zinc-400 text-black hover:bg-zinc-300 shadow-panel border border-zinc-500/30'
                     : 'bg-white dark:bg-surface-card border border-gray-200 dark:border-border text-gray-700 dark:text-text-primary hover:border-zinc-400 dark:hover:border-zinc-500'
-                  }`}
+                }`}
               >
                 <Layers size={16} />
                 {batchMode ? 'Exit Batch Mode' : 'Batch Mode'}
@@ -789,10 +804,11 @@ export default function AgentRunner({ agent }) {
                               key={opt}
                               onClick={() => toggleMultiselect(input.id, opt)}
                               className={`px-3 py-1.5 text-xs font-medium transition-colors border
-                        ${selected
-                                  ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
-                                  : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
-                                }`}
+                        ${
+                          selected
+                            ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
+                            : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
+                        }`}
                             >
                               {selected && '✓ '}
                               {opt}
@@ -834,7 +850,6 @@ export default function AgentRunner({ agent }) {
                   </span>
                 )}
               </div>
-
 
               {/* Prompt Playground */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
@@ -952,7 +967,6 @@ export default function AgentRunner({ agent }) {
                   </div>
                 )}
               </div>
-
 
               {/* Model Analyser Panel */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
@@ -1086,7 +1100,9 @@ export default function AgentRunner({ agent }) {
                 {duration && (
                   <div className="flex items-center gap-1 text-[11px] dark:text-text-muted text-gray-400 ml-auto">
                     <Clock size={11} />
-                    {(duration / 1000).toFixed(1)}s
+                    {lastRunStatus === 'stopped'
+                      ? `Stopped after ${(duration / 1000).toFixed(1)}s`
+                      : `${(duration / 1000).toFixed(1)}s`}
                   </div>
                 )}
               </div>
@@ -1207,6 +1223,15 @@ export default function AgentRunner({ agent }) {
 
               {output && !isStreaming && (
                 <div className="space-y-4">
+                  {lastRunStatus === 'stopped' && (
+                    <p
+                      role="status"
+                      className="flex items-center gap-2 border border-zinc-300 bg-zinc-50 px-3 py-2 text-xs text-zinc-700 dark:border-border dark:bg-surface-card dark:text-text-secondary"
+                    >
+                      <StopCircle size={13} aria-hidden="true" className="flex-shrink-0" />
+                      Partial output: this run was stopped before it finished.
+                    </p>
+                  )}
                   <ErrorBoundary variant="output">
                     <OutputRenderer
                       content={output}

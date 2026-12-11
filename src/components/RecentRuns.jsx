@@ -120,6 +120,17 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
                   <time className="shrink-0" title={formatExactTime(run.timestamp)}>
                     {formatRelativeTime(run.timestamp, now)}
                   </time>
+                  {run.status === 'stopped' && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className="shrink-0 font-semibold text-zinc-600 dark:text-text-secondary"
+                        title="Stopped before it finished. The saved output is partial."
+                      >
+                        Stopped
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 

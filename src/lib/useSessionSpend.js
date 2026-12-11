@@ -74,7 +74,10 @@ export function useSessionSpend() {
     return () => window.removeEventListener('storage', handleStorage)
   }, [])
 
-  const addRun = useCallback(({ model, inputTokens, outputTokens, inputCost, outputCost }) => {
+  const addRun = useCallback((entry) => {
+    // `status` is 'success' or 'stopped', so a run the user stopped part way
+    // through stays distinguishable from a finished one in the spend list.
+    const { model, inputTokens, outputTokens, inputCost, outputCost, status } = entry
     const safeInputTokens = toNonNegativeNumber(inputTokens)
     const safeOutputTokens = toNonNegativeNumber(outputTokens)
     const explicitInput = Number.isFinite(inputCost) && inputCost >= 0 ? inputCost : null
@@ -99,6 +102,7 @@ export function useSessionSpend() {
       outputCost: outputC || 0,
       totalCost: runCost,
       timestamp: Date.now(),
+      ...(status ? { status } : {}),
     }
 
     // Merge against the current on-disk value, not stale in-memory state,

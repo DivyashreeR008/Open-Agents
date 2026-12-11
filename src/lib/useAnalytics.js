@@ -113,6 +113,7 @@ export function recordAnalyticsRun({
   provider,
   model,
   duration,
+  status,
 }) {
   const event = {
     id: runId || `${agentId}_${Date.now()}`,
@@ -123,6 +124,8 @@ export function recordAnalyticsRun({
     model: model || '',
     duration: duration ?? null,
     timestamp: Date.now(),
+    // 'success' or 'stopped'. Older events have no status.
+    ...(status ? { status } : {}),
   }
 
   const prev = loadEvents()
@@ -337,6 +340,7 @@ export function computeStats(events, timeRange = 'all', now = new Date()) {
     category: e.category,
     model: e.model,
     duration: e.duration,
+    status: e.status,
     timestamp: e.timestamp,
   }))
 

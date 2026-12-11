@@ -1,5 +1,8 @@
 export const ACTIVITY_EVENT = 'oa_activity_update'
 
+// A manual run the user stopped part way through is recorded as 'stopped'.
+const RUN_STATUSES = ['running', 'success', 'failed', 'missed', 'skipped', 'stopped']
+
 const KEYS = {
   manual: 'OpenAgents_history',
   automation: 'oa_automation_runs_v2',
@@ -97,7 +100,7 @@ export function readAgentActivity(agentId) {
         trigger,
         timestamp:
           typeof at === 'number' && at > 0 && Number.isFinite(new Date(at).getTime()) ? at : null,
-        status: ['running', 'success', 'failed', 'missed', 'skipped'].includes(record.status)
+        status: RUN_STATUSES.includes(record.status)
           ? record.status
           : record.error
             ? 'failed'

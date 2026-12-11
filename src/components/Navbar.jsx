@@ -272,7 +272,10 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                           key={i}
                           className="flex justify-between font-mono text-[10px] text-zinc-400 dark:text-text-muted"
                         >
-                          <span className="max-w-[140px] truncate">{run.model || 'Unknown'}</span>
+                          <span className="max-w-[140px] truncate">
+                            {run.model || 'Unknown'}
+                            {run.status === 'stopped' && ' (stopped)'}
+                          </span>
                           <span className="tabular-nums">{formatCost(run.totalCost)}</span>
                         </div>
                       ))}

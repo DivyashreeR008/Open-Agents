@@ -78,7 +78,7 @@ window rather than preventing access.
 | `localStorage` | `oa_automation_email_logs_v2` | Email delivery metadata: recipient, subject, status, and a short output preview                         | Fifty most recent entries                                                                    |
 | `localStorage` | `oa_execution_traces`         | Workflow trace records with step inputs, step outputs, and final output                                 | Twenty most recent traces; each payload is truncated to 8,000 characters by the trace module |
 | `localStorage` | `oa_prompt_history`           | Prompts you explicitly save, plus an optional agent name                                                | One hundred most recent prompts; individual entries or the whole list can be deleted         |
-| `localStorage` | `oa_analytics`                | Run metadata: agent, provider, model, duration, and timestamp. No prompt or output text.                | Five hundred most recent events; can be cleared from Analytics                               |
+| `localStorage` | `oa_analytics`                | Run metadata: agent, provider, model, duration, status, and timestamp. No prompt or output text.        | Five hundred most recent events; can be cleared from Analytics                               |
 | `localStorage` | `oa_session_spend`            | Token counts and estimated cost for recent runs                                                         | Two hundred most recent runs; can be cleared from the spend panel                            |
 
 The app also stores non-secret preferences and workflow content, such as theme,
