@@ -1,11 +1,13 @@
 // Open Agents - Service Worker
 // Caches built static assets only. Never caches provider responses or anything containing keys or prompts.
 
-const CACHE_NAME = 'open-agents-static-v1'
+const CACHE_VERSION = 'v2' // __SW_VERSION_MARKER__
+const CACHE_NAME = `open-agents-static-${CACHE_VERSION}`
 
-const PRECACHE_ASSETS = [
+const BASE_PRECACHE_ASSETS = [
   '/',
   '/index.html',
+  '/theme-init.js',
   '/site.webmanifest',
   '/favicon.svg',
   '/favicon.ico',
@@ -15,6 +17,10 @@ const PRECACHE_ASSETS = [
   '/favicon-16x16.png',
   '/favicon-32x32.png',
 ]
+
+const GENERATED_PRECACHE_ASSETS = [] // __SW_PRECACHE_MARKER__
+
+const PRECACHE_ASSETS = Array.from(new Set([...BASE_PRECACHE_ASSETS, ...GENERATED_PRECACHE_ASSETS]))
 
 const DISALLOWED_HOSTNAMES = [
   'api.openai.com',
@@ -42,6 +48,11 @@ function shouldBypassCache(request, url) {
     return true
   }
 
+  // Guard against browser-only cached cross-origin mode mismatch
+  if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') {
+    return true
+  }
+
   // Never cache requests to AI providers or external APIs
   const hostname = url.hostname.toLowerCase()
   if (DISALLOWED_HOSTNAMES.some((blocked) => hostname.includes(blocked))) {
@@ -55,7 +66,21 @@ function shouldBypassCache(request, url) {
     pathname.includes('/v1/') ||
     pathname.includes('/chat/') ||
     pathname.includes('/completions') ||
-    pathname.includes('/models')
+    pathname.includes('/models') ||
+    pathname.includes('/auth/') ||
+    pathname.includes('/rest/v1/') ||
+    pathname.includes('/storage/v1/')
+  ) {
+    return true
+  }
+
+  // Never interfere with Vite dev server modules or HMR
+  if (
+    pathname.startsWith('/@vite/') ||
+    pathname.startsWith('/@fs/') ||
+    pathname.startsWith('/@id/') ||
+    pathname.startsWith('/node_modules/') ||
+    pathname.startsWith('/src/')
   ) {
     return true
   }
@@ -64,7 +89,8 @@ function shouldBypassCache(request, url) {
   if (
     request.headers.has('authorization') ||
     request.headers.has('x-api-key') ||
-    request.headers.has('api-key')
+    request.headers.has('api-key') ||
+    request.headers.has('apikey')
   ) {
     return true
   }
@@ -90,8 +116,31 @@ function isStaticAsset(pathname) {
   )
 }
 
+function offlineFallbackResponse(message, status = 503) {
+  return new Response(message, {
+    status,
+    statusText: status === 504 ? 'Gateway Timeout' : 'Service Unavailable',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  })
+}
+
+const PRECACHE_BATCH_SIZE = 25
+
+async function precacheAssetsInBatches(cache, assets) {
+  for (let i = 0; i < assets.length; i += PRECACHE_BATCH_SIZE) {
+    await cache.addAll(assets.slice(i, i + PRECACHE_BATCH_SIZE))
+  }
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS)))
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      precacheAssetsInBatches(cache, PRECACHE_ASSETS).catch(async (err) => {
+        await caches.delete(CACHE_NAME)
+        throw err
+      })
+    )
+  )
 })
 
 self.addEventListener('activate', (event) => {
@@ -118,19 +167,31 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Navigation requests: Network-First falling back to cached index.html
+  // Navigation requests: Network-First falling back to cached index.html for SPA routes
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          const contentType = response?.headers?.get('content-type') || ''
+          if (
+            response &&
+            response.status === 200 &&
+            response.type === 'basic' &&
+            (!contentType || contentType.includes('text/html'))
+          ) {
             const clone = response.clone()
             caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone))
           }
           return response
         })
         .catch(() => {
-          return caches.match('/index.html').then((cached) => cached || caches.match('/'))
+          return caches
+            .match('/index.html', { ignoreSearch: true })
+            .then((cached) => cached || caches.match('/', { ignoreSearch: true }))
+            .then(
+              (cached) =>
+                cached || offlineFallbackResponse('Offline: application shell is unavailable.', 503)
+            )
         })
     )
     return
@@ -139,24 +200,26 @@ self.addEventListener('fetch', (event) => {
   // Built static assets: Cache-First falling back to network
   if (isStaticAsset(url.pathname)) {
     event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
+      caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
         if (cachedResponse) {
           return cachedResponse
         }
-        return fetch(event.request).then((networkResponse) => {
-          if (
-            !networkResponse ||
-            networkResponse.status !== 200 ||
-            networkResponse.type !== 'basic'
-          ) {
+        return fetch(event.request)
+          .then((networkResponse) => {
+            if (
+              !networkResponse ||
+              networkResponse.status !== 200 ||
+              networkResponse.type !== 'basic'
+            ) {
+              return networkResponse
+            }
+            const responseToCache = networkResponse.clone()
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache)
+            })
             return networkResponse
-          }
-          const responseToCache = networkResponse.clone()
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache)
           })
-          return networkResponse
-        })
+          .catch(() => offlineFallbackResponse('Offline: static asset is unavailable.', 504))
       })
     )
   }

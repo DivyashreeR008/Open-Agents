@@ -34,6 +34,7 @@ import {
   initAutomationEngine,
 } from '../lib/automationsService'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useOnlineStatus } from '../lib/useOnlineStatus'
 import CreateAutomationModal from '../components/CreateAutomationModal'
 import { isUnexecutedRun, summarizeHistory } from '../lib/missedRuns'
 
@@ -51,6 +52,7 @@ function readDismissedAt() {
 export default function AutomationsPage() {
   useDocumentTitle('Scheduled Automations')
   const navigate = useNavigate()
+  const { isOffline } = useOnlineStatus()
 
   const [automations, setAutomations] = useState([])
   const [runs, setRuns] = useState([])
@@ -250,6 +252,16 @@ export default function AutomationsPage() {
           </div>
         </div>
       </div>
+
+      {isOffline && (
+        <div
+          role="status"
+          className="p-4 border border-amber-500/40 bg-amber-500/10 text-xs text-amber-950 dark:text-amber-100"
+        >
+          You are offline — scheduled automations pause while offline and only execute while this
+          app is open and connected to the internet.
+        </div>
+      )}
 
       {recentUnexecuted.length > 0 && (
         <div

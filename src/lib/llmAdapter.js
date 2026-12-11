@@ -501,6 +501,10 @@ export async function runAgent(
     throw new Error('Please provide an API key to run this agent.')
   }
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('You are offline. Connect to the internet to run AI agents.')
+  }
+
   const url = typeof config.url === 'function' ? config.url(model, apiKey) : config.url
 
   const headers = config.buildHeaders(apiKey)
@@ -578,6 +582,10 @@ export async function streamAgent({
 
   if (!apiKey || apiKey.trim() === '') {
     throw new Error('Please provide an API key to run this agent.')
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('You are offline. Connect to the internet to run AI agents.')
   }
 
   // Determine the streaming URL
@@ -708,17 +716,31 @@ export async function streamAgent({
  * @returns {Promise<Array<{value: string, label: string}>>}
  */
 export async function fetchGeminiModels(apiKey) {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`)
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const data = await res.json()
-  const models = Array.isArray(data.models) ? data.models : []
-  return models
-    .filter(
-      (m) =>
-        m && typeof m.name === 'string' && m.supportedGenerationMethods?.includes('generateContent')
-    )
-    .map((m) => ({
-      value: m.name.replace('models/', ''),
-      label: m.displayName || m.name.replace('models/', ''),
-    }))
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('You are offline. Connect to the internet to fetch Gemini models.')
+  }
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    const models = Array.isArray(data.models) ? data.models : []
+    return models
+      .filter(
+        (m) =>
+          m &&
+          typeof m.name === 'string' &&
+          m.supportedGenerationMethods?.includes('generateContent')
+      )
+      .map((m) => ({
+        value: m.name.replace('models/', ''),
+        label: m.displayName || m.name.replace('models/', ''),
+      }))
+  } catch (error) {
+    if (isNetworkError(error)) {
+      throw new Error("Couldn't reach the Gemini API. Check your internet connection and try again.", {
+        cause: error,
+      })
+    }
+    throw error
+  }
 }
