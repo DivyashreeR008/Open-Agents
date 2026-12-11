@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 /**
  * A hook to handle keyboard shortcuts globally or within a component.
@@ -6,8 +6,20 @@ import { useEffect } from 'react'
  *                             and values are callback functions.
  */
 export const useKeyboardShortcuts = (shortcuts) => {
+  // Callers usually pass a new object literal on every render. Reading the
+  // latest map through a ref keeps one window listener for the lifetime of
+  // the component instead of removing and adding it again on each render.
+  const shortcutsRef = useRef(shortcuts)
+  useLayoutEffect(() => {
+    shortcutsRef.current = shortcuts
+  })
+
   useEffect(() => {
+    // Whether the bound press that started the current key hold was cancelled.
+    let heldPressPrevented = false
+
     const handleKeyDown = (event) => {
+      const bindings = shortcutsRef.current || {}
       const keys = []
       if (event.ctrlKey || event.metaKey) keys.push('Control')
       if (event.altKey) keys.push('Alt')
@@ -35,15 +47,27 @@ export const useKeyboardShortcuts = (shortcuts) => {
       const isPlainKey = singleKey.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey
       const hasCommandModifier = event.ctrlKey || event.metaKey || event.altKey
 
-      if (shortcuts[shortcutStr] && !(isPlainKey && isTyping)) {
-        shortcuts[shortcutStr](event)
-      } else if (shortcuts[singleKey] && !isTyping && !hasCommandModifier) {
+      let action = null
+      if (bindings[shortcutStr] && !(isPlainKey && isTyping)) {
+        action = bindings[shortcutStr]
+      } else if (bindings[singleKey] && !isTyping && !hasCommandModifier) {
         // For single keys like '/' or '?', we usually don't want them to fire if we are typing in an input
-        shortcuts[singleKey](event)
+        action = bindings[singleKey]
       }
+      if (!action) return
+
+      // A held key sends repeated keydown events. Run the action once per
+      // press; a repeat is only cancelled when the first press was, so the
+      // browser does not act on a held Ctrl+K that the page already handled.
+      if (event.repeat) {
+        if (heldPressPrevented) event.preventDefault()
+        return
+      }
+      action(event)
+      heldPressPrevented = event.defaultPrevented
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [shortcuts])
+  }, [])
 }
