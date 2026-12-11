@@ -16,6 +16,49 @@ function streamErrorMessage(err) {
   )
 }
 
+/** A token count the provider reported, or undefined when it left it out. */
+function tokenCount(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+}
+
+/**
+ * Token usage as reported by a provider, in one shape for every provider:
+ * { inputTokens, outputTokens }. A count the provider left out is omitted so
+ * that partial reports from several stream events can be merged. Returns null
+ * when nothing was reported.
+ */
+function reportedUsage(inputTokens, outputTokens) {
+  const usage = {}
+  if (tokenCount(inputTokens) !== undefined) usage.inputTokens = inputTokens
+  if (tokenCount(outputTokens) !== undefined) usage.outputTokens = outputTokens
+  return Object.keys(usage).length > 0 ? usage : null
+}
+
+/** Usage with both counts reported, or null. Partial counts are not used. */
+function completeUsage(usage) {
+  return usage && usage.inputTokens !== undefined && usage.outputTokens !== undefined
+    ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens }
+    : null
+}
+
+// OpenAI and OpenRouter: { prompt_tokens, completion_tokens }.
+const openAiUsage = (usage) => reportedUsage(usage?.prompt_tokens, usage?.completion_tokens)
+
+// Anthropic: { input_tokens, output_tokens }. In a stream, message_start
+// carries the input count and message_delta the final output count.
+const anthropicUsage = (usage) => reportedUsage(usage?.input_tokens, usage?.output_tokens)
+
+// Gemini: usageMetadata. Thinking tokens are billed as output, so they are
+// counted with the candidates. A response without output omits that count.
+function geminiUsage(metadata) {
+  if (!metadata || tokenCount(metadata.promptTokenCount) === undefined) return null
+  return reportedUsage(
+    metadata.promptTokenCount,
+    (tokenCount(metadata.candidatesTokenCount) ?? 0) +
+      (tokenCount(metadata.thoughtsTokenCount) ?? 0)
+  )
+}
+
 const PROVIDER_CONFIGS = {
   openai: {
     url: 'https://api.openai.com/v1/chat/completions',
@@ -39,14 +82,18 @@ const PROVIDER_CONFIGS = {
       ],
       max_tokens: 4096,
       stream: true,
+      // OpenAI only sends token usage in a stream when asked to.
+      stream_options: { include_usage: true },
     }),
     parseResponse: (data) => ({
       content: data.choices?.[0]?.message?.content || '',
       tokens: (data.usage?.prompt_tokens || 0) + (data.usage?.completion_tokens || 0),
+      usage: openAiUsage(data.usage),
     }),
     /**
      * Parse an SSE line from OpenAI streaming.
-     * Returns { content, done } or null if the line should be skipped.
+     * Returns { content, done, usage } or null if the line should be skipped.
+     * usage comes in its own chunk (with no choices) before [DONE].
      */
     parseStreamChunk: (line) => {
       if (line === 'data: [DONE]') return { content: '', done: true }
@@ -56,7 +103,12 @@ const PROVIDER_CONFIGS = {
         if (json.error) return { content: '', done: false, error: streamErrorMessage(json.error) }
         const delta = json.choices?.[0]?.delta?.content || ''
         const reason = json.choices?.[0]?.finish_reason
-        return { content: delta, done: reason === 'stop', terminated: Boolean(reason) }
+        return {
+          content: delta,
+          done: reason === 'stop',
+          terminated: Boolean(reason),
+          usage: openAiUsage(json.usage),
+        }
       } catch {
         return null
       }
@@ -87,10 +139,12 @@ const PROVIDER_CONFIGS = {
       ],
       max_tokens: 4096,
       stream: true,
+      // OpenRouter includes usage in the stream without a request option.
     }),
     parseResponse: (data) => ({
       content: data.choices?.[0]?.message?.content || '',
       tokens: (data.usage?.prompt_tokens || 0) + (data.usage?.completion_tokens || 0),
+      usage: openAiUsage(data.usage),
     }),
     parseStreamChunk: (line) => {
       if (line === 'data: [DONE]') return { content: '', done: true }
@@ -100,7 +154,12 @@ const PROVIDER_CONFIGS = {
         if (json.error) return { content: '', done: false, error: streamErrorMessage(json.error) }
         const delta = json.choices?.[0]?.delta?.content || ''
         const reason = json.choices?.[0]?.finish_reason
-        return { content: delta, done: reason === 'stop', terminated: Boolean(reason) }
+        return {
+          content: delta,
+          done: reason === 'stop',
+          terminated: Boolean(reason),
+          usage: openAiUsage(json.usage),
+        }
       } catch {
         return null
       }
@@ -131,6 +190,7 @@ const PROVIDER_CONFIGS = {
     parseResponse: (data) => ({
       content: data.content?.[0]?.text || '',
       tokens: (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0),
+      usage: anthropicUsage(data.usage),
     }),
     parseStreamChunk: (line) => {
       if (!line.startsWith('data: ')) return null
@@ -145,7 +205,15 @@ const PROVIDER_CONFIGS = {
         if (json.type === 'message_stop') {
           return { content: '', done: true }
         }
-        // message_start, content_block_start, etc. — skip
+        // Usage: input tokens in message_start, final output tokens in
+        // message_delta. Later counts replace earlier ones.
+        if (json.type === 'message_start' || json.type === 'message_delta') {
+          const usage = anthropicUsage(
+            json.type === 'message_start' ? json.message?.usage : json.usage
+          )
+          return usage ? { content: '', done: false, usage } : null
+        }
+        // content_block_start, ping, etc. — skip
         return null
       } catch {
         return null
@@ -180,6 +248,7 @@ const PROVIDER_CONFIGS = {
       tokens:
         (data.usageMetadata?.promptTokenCount || 0) +
         (data.usageMetadata?.candidatesTokenCount || 0),
+      usage: geminiUsage(data.usageMetadata),
     }),
     parseStreamChunk: (line) => {
       if (!line.startsWith('data: ')) return null
@@ -188,7 +257,12 @@ const PROVIDER_CONFIGS = {
         if (json.error) return { content: '', done: false, error: streamErrorMessage(json.error) }
         const text = json.candidates?.[0]?.content?.parts?.[0]?.text || ''
         const reason = json.candidates?.[0]?.finishReason
-        return { content: text, done: reason === 'STOP', terminated: Boolean(reason) }
+        return {
+          content: text,
+          done: reason === 'STOP',
+          terminated: Boolean(reason),
+          usage: geminiUsage(json.usageMetadata),
+        }
       } catch {
         return null
       }
@@ -484,7 +558,9 @@ async function fetchWithRetry(url, init, provider) {
  * @param {string} params.apiKey
  * @param {string} params.systemPrompt
  * @param {string} params.userMessage
- * @returns {Promise<{content: string, tokens: number, duration: number, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ * @returns {Promise<{content: string, tokens: number, usage: {inputTokens: number, outputTokens: number}|null, duration: number, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ *   usage is the token usage the provider reported, or null when it reported
+ *   none; streamAgent returns it in the same shape.
  */
 export async function runAgent(
   { provider, model, apiKey, systemPrompt, userMessage },
@@ -531,6 +607,7 @@ export async function runAgent(
     return {
       content: parsed.content,
       tokens: parsed.tokens,
+      usage: completeUsage(parsed.usage),
       duration,
       retries,
     }
@@ -559,7 +636,9 @@ export async function runAgent(
  * @param {string} params.userMessage
  * @param {(text: string) => void} params.onChunk — called with each token/chunk
  * @param {AbortSignal} [params.signal] — optional AbortSignal to cancel streaming
- * @returns {Promise<{content: string, duration: number, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ * @returns {Promise<{content: string, usage?: {inputTokens: number, outputTokens: number}|null, duration: number, retries: Array<{attempt: number, status: number|'network', delayMs: number}>}>}
+ *   usage is as for runAgent. A stream stopped through `signal` resolves with
+ *   the text so far and no usage.
  */
 export async function streamAgent({
   provider,
@@ -618,6 +697,8 @@ export async function streamAgent({
     // Set once the provider sends its own end marker (message_stop, [DONE],
     // a finish reason). A stream that closes without one was cut off.
     let sawTerminator = false
+    // Token counts the provider reported so far; later events win.
+    let usage = null
 
     // Apply one parsed stream event. A provider error event is thrown, with
     // whatever text had already arrived kept on the error.
@@ -631,6 +712,7 @@ export async function streamAgent({
         throw streamError
       }
       if (parsed.done || parsed.terminated) sawTerminator = true
+      if (parsed.usage) usage = { ...usage, ...parsed.usage }
       if (parsed.content) {
         fullContent += parsed.content
         onChunk(parsed.content)
@@ -655,9 +737,9 @@ export async function streamAgent({
         const parsed = config.parseStreamChunk(trimmed)
         if (!parsed) continue
 
+        // Keep reading after the finish event: OpenAI and OpenRouter send
+        // token usage in a later chunk, often in the same network read.
         handleParsed(parsed)
-
-        if (parsed.done) break
       }
     }
 
@@ -680,6 +762,7 @@ export async function streamAgent({
 
     return {
       content: fullContent,
+      usage: completeUsage(usage),
       duration,
       retries,
     }

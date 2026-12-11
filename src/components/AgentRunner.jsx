@@ -351,18 +351,26 @@ export default function AgentRunner({ agent }) {
       setIsStreaming(false)
       setDuration(result.duration)
 
-      const inputTokenEstimate = Math.max(
-        1,
-        Math.round((customPrompt.length + buildUserMessage().length) / 4)
-      )
-      const outputTokenEstimate = Math.max(1, Math.round(result.content.length / 4))
+      // Use the token counts the provider reported. Only when it reported
+      // none, estimate them (about 4 characters per token) and say so.
+      const usage = result.usage
+        ? { ...result.usage, source: 'reported' }
+        : {
+            inputTokens: Math.max(
+              1,
+              Math.round((customPrompt.length + buildUserMessage().length) / 4)
+            ),
+            outputTokens: Math.max(1, Math.round(result.content.length / 4)),
+            source: 'estimated',
+          }
 
       addRun({
         model,
-        inputTokens: inputTokenEstimate,
-        outputTokens: outputTokenEstimate,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
         inputCost: null,
         outputCost: null,
+        usageSource: usage.source,
       })
 
       const outputRunId = `${agent.id}_${Date.now()}`
@@ -374,6 +382,7 @@ export default function AgentRunner({ agent }) {
         inputs: { ...inputs },
         output: result.content,
         provider: actualProvider,
+        usage,
       })
       if (historyResult.ok === false) {
         setHistoryNotice(
@@ -582,19 +591,21 @@ export default function AgentRunner({ agent }) {
       <div className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200">
         <button
           onClick={() => setViewMode('code')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'code'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+            viewMode === 'code'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-            }`}
+          }`}
         >
           Code
         </button>
         <button
           onClick={() => setViewMode('preview')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'preview'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+            viewMode === 'preview'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-            }`}
+          }`}
         >
           Preview
         </button>
@@ -625,10 +636,11 @@ export default function AgentRunner({ agent }) {
                 title="Run this agent across multiple inputs at once"
                 className={`flex items-center gap-2 h-8 px-3 text-sm font-semibold
               transition-colors duration-200
-                ${batchMode
+                ${
+                  batchMode
                     ? 'bg-zinc-400 text-black hover:bg-zinc-300 shadow-panel border border-zinc-500/30'
                     : 'bg-white dark:bg-surface-card border border-gray-200 dark:border-border text-gray-700 dark:text-text-primary hover:border-zinc-400 dark:hover:border-zinc-500'
-                  }`}
+                }`}
               >
                 <Layers size={16} />
                 {batchMode ? 'Exit Batch Mode' : 'Batch Mode'}
@@ -789,10 +801,11 @@ export default function AgentRunner({ agent }) {
                               key={opt}
                               onClick={() => toggleMultiselect(input.id, opt)}
                               className={`px-3 py-1.5 text-xs font-medium transition-colors border
-                        ${selected
-                                  ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
-                                  : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
-                                }`}
+                        ${
+                          selected
+                            ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
+                            : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
+                        }`}
                             >
                               {selected && '✓ '}
                               {opt}
@@ -834,7 +847,6 @@ export default function AgentRunner({ agent }) {
                   </span>
                 )}
               </div>
-
 
               {/* Prompt Playground */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
@@ -952,7 +964,6 @@ export default function AgentRunner({ agent }) {
                   </div>
                 )}
               </div>
-
 
               {/* Model Analyser Panel */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
