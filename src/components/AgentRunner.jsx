@@ -57,6 +57,8 @@ const providerLabels = {
   any: 'Any',
 }
 
+const RUNNABLE_PROVIDERS = ['openai', 'anthropic', 'gemini', 'openrouter']
+
 const LOADING_MESSAGES = [
   'Working on your request...',
   'Consulting the model...',
@@ -85,6 +87,8 @@ export default function AgentRunner({ agent }) {
   const [loading, setLoading] = useState(false)
   const [duration, setDuration] = useState(null)
   const [lastRunId, setLastRunId] = useState(null)
+  // The provider and model the output on screen was actually requested from.
+  const [lastRunTarget, setLastRunTarget] = useState(null)
   const [selectedModel, setSelectedModel] = useState(MODEL_MAP[provider] || MODEL_MAP.openai)
   const [versionHistory, setVersionHistory] = useState([])
   const [playgroundOpen, setPlaygroundOpen] = useState(false)
@@ -328,6 +332,7 @@ export default function AgentRunner({ agent }) {
     try {
       const actualProvider = agent.provider === 'any' ? provider : agent.provider
       const model = resolveAgentModel(agent, actualProvider, selectedModel)
+      setLastRunTarget({ provider: actualProvider, model })
 
       const result = await streamAgent({
         provider: actualProvider,
@@ -490,6 +495,17 @@ export default function AgentRunner({ agent }) {
     })
   }
 
+  // What the next run will really use. An agent with a fixed provider always
+  // runs there, and resolveAgentModel replaces a model that is not listed for
+  // that provider, so both can differ from the current selection.
+  const providerName = (value) => providerLabels[value] || value
+  const nextRunProvider = agent.provider === 'any' ? provider : agent.provider
+  const nextRunModel = resolveAgentModel(agent, nextRunProvider, selectedModel)
+  const selectedModelReplaced = Boolean(selectedModel) && nextRunModel !== selectedModel
+  const switcherProviders = RUNNABLE_PROVIDERS.filter(
+    (value) => agent.provider === 'any' || value === agent.provider
+  ).map((value) => ({ value, label: providerLabels[value] }))
+
   const IconComponent = resolveAgentIcon(agent.icon)
   const supportsBatchMode = agent.inputs.some((i) => ['text', 'textarea', 'code'].includes(i.type))
 
@@ -582,19 +598,21 @@ export default function AgentRunner({ agent }) {
       <div className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200">
         <button
           onClick={() => setViewMode('code')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'code'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+            viewMode === 'code'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-            }`}
+          }`}
         >
           Code
         </button>
         <button
           onClick={() => setViewMode('preview')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'preview'
+          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+            viewMode === 'preview'
               ? 'bg-black dark:bg-white text-white dark:text-black '
               : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
-            }`}
+          }`}
         >
           Preview
         </button>
@@ -625,10 +643,11 @@ export default function AgentRunner({ agent }) {
                 title="Run this agent across multiple inputs at once"
                 className={`flex items-center gap-2 h-8 px-3 text-sm font-semibold
               transition-colors duration-200
-                ${batchMode
+                ${
+                  batchMode
                     ? 'bg-zinc-400 text-black hover:bg-zinc-300 shadow-panel border border-zinc-500/30'
                     : 'bg-white dark:bg-surface-card border border-gray-200 dark:border-border text-gray-700 dark:text-text-primary hover:border-zinc-400 dark:hover:border-zinc-500'
-                  }`}
+                }`}
               >
                 <Layers size={16} />
                 {batchMode ? 'Exit Batch Mode' : 'Batch Mode'}
@@ -789,10 +808,11 @@ export default function AgentRunner({ agent }) {
                               key={opt}
                               onClick={() => toggleMultiselect(input.id, opt)}
                               className={`px-3 py-1.5 text-xs font-medium transition-colors border
-                        ${selected
-                                  ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
-                                  : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
-                                }`}
+                        ${
+                          selected
+                            ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
+                            : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
+                        }`}
                             >
                               {selected && '✓ '}
                               {opt}
@@ -834,7 +854,6 @@ export default function AgentRunner({ agent }) {
                   </span>
                 )}
               </div>
-
 
               {/* Prompt Playground */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
@@ -952,7 +971,6 @@ export default function AgentRunner({ agent }) {
                   </div>
                 )}
               </div>
-
 
               {/* Model Analyser Panel */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
@@ -1091,6 +1109,16 @@ export default function AgentRunner({ agent }) {
                 )}
               </div>
 
+              {selectedModelReplaced && (
+                <p
+                  role="note"
+                  className="mb-4 flex items-start gap-2 border border-zinc-300 bg-zinc-50 px-3 py-2 text-xs text-zinc-700 dark:border-border dark:bg-surface-card dark:text-text-secondary [overflow-wrap:anywhere]"
+                >
+                  <AlertTriangle size={13} aria-hidden="true" className="mt-0.5 flex-shrink-0" />
+                  {`${selectedModel} is not available for ${providerName(nextRunProvider)} runs of this agent, so this run will use ${nextRunModel}.`}
+                </p>
+              )}
+
               <div className="mb-4">
                 <CostEstimator
                   inputText={buildUserMessage()}
@@ -1224,9 +1252,11 @@ export default function AgentRunner({ agent }) {
                         Try Different Model
                       </button>
 
-                      <span className="text-xs text-gray-500 [overflow-wrap:anywhere]">
-                        Current: {selectedModel}
-                      </span>
+                      {lastRunTarget && (
+                        <span className="text-xs text-gray-500 [overflow-wrap:anywhere]">
+                          {`Generated with ${providerName(lastRunTarget.provider)} · ${lastRunTarget.model}`}
+                        </span>
+                      )}
                     </div>
                     {showModelSwitcher && (
                       <div className="mt-3 p-4 border flex flex-wrap gap-3 items-center">
@@ -1234,12 +1264,7 @@ export default function AgentRunner({ agent }) {
                           label="Provider"
                           value={provider}
                           onChange={setProvider}
-                          options={[
-                            { value: 'openai', label: 'OpenAI' },
-                            { value: 'anthropic', label: 'Anthropic' },
-                            { value: 'gemini', label: 'Gemini' },
-                            { value: 'openrouter', label: 'OpenRouter' },
-                          ]}
+                          options={switcherProviders}
                         />
 
                         <CustomSelect
@@ -1258,6 +1283,11 @@ export default function AgentRunner({ agent }) {
                         >
                           Run Again
                         </button>
+                        <p className="w-full text-xs text-gray-500 [overflow-wrap:anywhere]">
+                          {`Next run: ${providerName(nextRunProvider)} · ${nextRunModel}`}
+                          {agent.provider !== 'any' &&
+                            ` This agent only runs on ${providerName(agent.provider)}, so other providers are not listed.`}
+                        </p>
                       </div>
                     )}
                   </ErrorBoundary>
