@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useAnalytics } from '../lib/useAnalytics'
 import { useSessionSpend } from '../lib/useSessionSpend'
+import { describeEstimatedRuns } from '../lib/tokenUsageSource'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { formatCost } from '../lib/formatting'
@@ -1031,6 +1032,7 @@ function RecentTimeline({ runs, timeRangeLabel, navigate }) {
 
 function TokenUsageSection({ runs, totalTokens, totalSpend }) {
   const recentRuns = runs.slice(0, 10)
+  const estimateNote = describeEstimatedRuns(runs)
 
   return (
     <div>
@@ -1072,6 +1074,9 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
           <span className="sr-only">Estimated cost (this session): {formatCost(totalSpend)}</span>
         </li>
       </ul>
+      {estimateNote && (
+        <p className="-mt-2 mb-4 text-[10px] dark:text-text-muted text-gray-500">{estimateNote}</p>
+      )}
 
       <div className="text-[11px] font-medium dark:text-text-muted text-gray-400 mb-2">
         Recent runs
@@ -1088,6 +1093,7 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
             const outputCount = run.outputTokens || 0
             const costStr = formatCost(run.totalCost)
             const modelName = run.model || 'Unknown model'
+            const reported = run.usageSource === 'reported'
 
             return (
               <li
@@ -1100,6 +1106,7 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
                   </div>
                   <div className="text-[10px] dark:text-text-muted text-gray-400">
                     {inputCount.toLocaleString()} in · {outputCount.toLocaleString()} out
+                    <span>{reported ? ' · reported' : ' · estimated'}</span>
                   </div>
                 </div>
                 <div
@@ -1109,7 +1116,7 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
                   {costStr}
                 </div>
                 <span className="sr-only">
-                  {`${modelName}: ${inputCount.toLocaleString()} input tokens, ${outputCount.toLocaleString()} output tokens, estimated cost ${costStr}`}
+                  {`${modelName}: ${inputCount.toLocaleString()} input tokens, ${outputCount.toLocaleString()} output tokens (${reported ? 'reported by the provider' : 'estimated'}), estimated cost ${costStr}`}
                 </span>
               </li>
             )

@@ -19,6 +19,7 @@ import Logo from './Logo'
 import KeyboardShortcutsModal from './KeyboardShortcutsModal'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useSessionSpend } from '../lib/useSessionSpend'
+import { describeEstimatedRuns } from '../lib/tokenUsageSource'
 import { formatCost } from '../lib/formatting'
 import {
   applyResolvedTheme,
@@ -60,6 +61,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
   const spendMenuRef = useRef(null)
   const spendToggleRef = useRef(null)
   const { totalSpend, runs, startedAt, clearSession } = useSessionSpend()
+  const spendEstimateNote = describeEstimatedRuns(runs)
   const navigate = useNavigate()
 
   const resolvedTheme = resolveThemeMode(themeMode, systemDark)
@@ -280,6 +282,11 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                     {runs.length > 10 && (
                       <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
                         Showing newest 10 of {runs.length} runs
+                      </p>
+                    )}
+                    {spendEstimateNote && (
+                      <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
+                        {spendEstimateNote}
                       </p>
                     )}
                     <button

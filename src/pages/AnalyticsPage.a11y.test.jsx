@@ -281,7 +281,7 @@ describe('AnalyticsPage accessibility and text equivalents', () => {
     expect(sessionRegion).toHaveAttribute('tabindex', '0')
     expect(
       within(sessionRegion).getByText(
-        'gpt-4o: 1,000 input tokens, 500 output tokens, estimated cost $0.004'
+        'gpt-4o: 1,000 input tokens, 500 output tokens (estimated), estimated cost $0.004'
       )
     ).toBeInTheDocument()
 
