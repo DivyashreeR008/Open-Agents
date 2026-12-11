@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchGeminiModels, runAgent } from './llmAdapter'
 
 const ask = (overrides = {}, options) =>
@@ -138,7 +138,12 @@ describe('runAgent responses', () => {
   ])('parses content, tokens and a rounded duration for %s', async (provider, data) => {
     stub(reply(data))
     vi.spyOn(performance, 'now').mockReturnValueOnce(10).mockReturnValueOnce(25.6)
-    await expect(ask({ provider })).resolves.toEqual({ content: 'out', tokens: 5, duration: 16 })
+    await expect(ask({ provider })).resolves.toEqual({
+      content: 'out',
+      tokens: 5,
+      duration: 16,
+      retries: [],
+    })
   })
 
   it.each(['openai', 'openrouter', 'anthropic', 'gemini'])(
@@ -174,11 +179,29 @@ describe('runAgent responses', () => {
 })
 
 describe('runAgent failures', () => {
+  // Network errors and 500s are retried, so the waits need fake timers.
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it.each(['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
     'explains the network error "%s"',
     async (message) => {
-      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError(message)))
-      await expect(ask()).rejects.toThrow("Couldn't reach the API.")
+      const fetch = vi.fn().mockRejectedValue(new TypeError(message))
+      vi.stubGlobal('fetch', fetch)
+      const pending = ask()
+      const settled = pending.then(
+        (value) => ({ value }),
+        (error) => ({ error })
+      )
+      await vi.runAllTimersAsync()
+      const { error } = await settled
+      expect(error.message).toContain("Couldn't reach the API.")
+      expect(fetch).toHaveBeenCalledTimes(3)
     }
   )
 
@@ -201,7 +224,14 @@ describe('runAgent failures', () => {
     [418, 'API returned status 418'],
   ])('uses the message for status %i', async (status, message) => {
     stub(reply({ error: { message: 'why' } }, status))
-    await expect(ask()).rejects.toThrow(message)
+    const pending = ask()
+    const settled = pending.then(
+      (value) => ({ value }),
+      (error) => ({ error })
+    )
+    await vi.runAllTimersAsync()
+    const { error } = await settled
+    expect(error.message).toContain(message)
   })
 
   it('reports an exhausted quota without retrying', async () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runAgent } from './llmAdapter'
 
 const args = {
@@ -9,7 +9,13 @@ const args = {
   userMessage: 'hi',
 }
 
+// Server errors are retried, so the waits need fake timers.
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -33,9 +39,14 @@ describe('provider status messages', () => {
         })
       )
 
-      await expect(runAgent(args)).rejects.toThrow(
-        new RegExp(`${expected}[\\s\\S]*detail for ${status}`)
+      const pending = runAgent(args)
+      const settled = pending.then(
+        (value) => ({ value }),
+        (error) => ({ error })
       )
+      await vi.runAllTimersAsync()
+      const { error } = await settled
+      expect(error.message).toMatch(new RegExp(`${expected}[\\s\\S]*detail for ${status}`))
     }
   })
 
