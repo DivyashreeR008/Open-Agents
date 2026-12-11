@@ -243,6 +243,8 @@ describe('BattleMode rate-limit-aware execution modes (mocked fetch)', () => {
     expect(calls[0].signal.aborted).toBe(false)
 
     unmount()
+    // Teardown runs one tick after unmount so a StrictMode remount can cancel it.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(calls[0].signal.aborted).toBe(true)
 
     await act(async () => {

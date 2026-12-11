@@ -367,18 +367,39 @@ export default function BattleModeArena() {
     [apiKeys, runProvider]
   )
 
+  // Launch guard and deferred teardown for the mount effect. React's
+  // StrictMode (enabled in main.jsx) mounts, unmounts and remounts the page
+  // in development while keeping these refs. Aborting at the first cleanup
+  // and launching again at the second mount would contact every provider
+  // twice, and the aborted requests may already have reached the provider.
+  // So the battle is launched once per page instance, and the teardown waits
+  // one tick: a StrictMode remount cancels it, a real unmount does not.
+  const battleLaunchedRef = useRef(false)
+  const pendingTeardownRef = useRef(null)
+
   // Fire provider API calls according to the selected execution mode on mount
   useEffect(() => {
     if (!agent || !inputs || !apiKeys) return
 
-    startBattle(executionMode)
+    if (pendingTeardownRef.current !== null) {
+      clearTimeout(pendingTeardownRef.current)
+      pendingTeardownRef.current = null
+    }
+
+    if (!battleLaunchedRef.current) {
+      battleLaunchedRef.current = true
+      startBattle(executionMode)
+    }
 
     // Cleanup: cancel sequential queue and abort all pending requests on unmount
     return () => {
-      runGenerationRef.current += 1
-      Object.values(abortControllersRef.current).forEach((controller) => {
-        controller.abort()
-      })
+      pendingTeardownRef.current = setTimeout(() => {
+        pendingTeardownRef.current = null
+        runGenerationRef.current += 1
+        Object.values(abortControllersRef.current).forEach((controller) => {
+          controller.abort()
+        })
+      }, 0)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
