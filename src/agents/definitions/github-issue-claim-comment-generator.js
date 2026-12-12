@@ -2,7 +2,7 @@ const githubIssueClaimCommentGenerator = {
   id: 'github-issue-claim-comment-generator', // lowercase, kebab-case, URL safe
   name: 'Github Issue Claim Comment Generator',
   description:
-    'Paste the github issue description and your approach to solve it and any additional notes and get the issue claim comment generated in seconds! ',
+    'Paste the github issue description and your approach to solve it and any additional notes and get the issue claim comment generated in seconds!',
   category: 'Productivity', // Productivity | Research | Marketing | Engineering | HR | Business | Education | Design | Product | Legal
   icon: 'MessagesSquare', // Any icon from lucide.dev/icons
   provider: 'any', // 'openai' | 'anthropic' | 'gemini' | 'any'
