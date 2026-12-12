@@ -161,6 +161,7 @@ export default function SuiteWizard({ suite, onBack }) {
     const totalQ = answeredCount || 0
 
     return suiteAgentIds
+      .filter((id) => allKnownAgents.some((a) => a.id === id))
       .map((id) => {
         const agent = allKnownAgents.find((a) => a.id === id)
         const mentions = tagCounts[id] || 0
@@ -169,6 +170,11 @@ export default function SuiteWizard({ suite, onBack }) {
       })
       .sort((a, b) => b.pct - a.pct || (a.agent?.name ?? a.id).localeCompare(b.agent?.name ?? b.id))
   }, [tagCounts, answeredCount, suiteAgentIds, allKnownAgents])
+
+  // Suite entries with no catalogue agent behind them cannot be opened, so they are never ranked
+  const unavailableCount = suiteAgentIds.filter(
+    (id) => !allKnownAgents.some((a) => a.id === id)
+  ).length
 
   // ── Badge colour based on match %
   const badgeClass = (pct, answeredCount) => {
@@ -212,6 +218,17 @@ export default function SuiteWizard({ suite, onBack }) {
             </div>
           </div>
         </div>
+
+        {unavailableCount > 0 && (
+          <p
+            role="status"
+            className="mb-4 text-xs dark:text-text-muted text-gray-500 leading-relaxed"
+          >
+            {unavailableCount === 1
+              ? '1 agent in this suite is currently unavailable and is not shown.'
+              : `${unavailableCount} agents in this suite are currently unavailable and are not shown.`}
+          </p>
+        )}
 
         {/* Matched agents */}
         {matched.length > 0 && (
