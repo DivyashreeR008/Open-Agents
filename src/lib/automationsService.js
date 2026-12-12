@@ -1018,11 +1018,124 @@ function addUnexecutedRecord(automation, { status, count, first, last, now, poli
  * missedRuns.js); the rest are written to the history as missed, so a schedule that quietly
  * produced fewer runs than it promised is visible. Returns what it did, for tests and callers.
  */
+// ── One scheduler at a time across tabs ──
+// Every open tab runs this engine. The run lock above is only taken once a tab has already
+// decided, from its own reading of storage, that a window is due. Two tabs could both decide
+// from the same old schedule, and a tab that had just awaited a long run would decide from a
+// list it read before the wait. So the whole due check runs under one lock shared by all tabs
+// of the origin. A tab that finds it taken skips the tick; the tab holding it handles every due
+// automation. The lock is the Web Locks API where the browser has it: the browser releases it
+// when the tab closes or crashes. Otherwise it is a lease in localStorage that expires unless
+// its tab keeps renewing it. localStorage has no atomic compare-and-set, so the lease narrows
+// the race between two tabs to the moment both take it but cannot close it fully. The run lock
+// still stops a second run of the same automation in that case.
+export const SCHEDULER_LOCK_NAME = 'open-agents-automation-scheduler'
+const SCHEDULER_LEASE_KEY = 'oa_automation_scheduler_lease_v1'
+export const SCHEDULER_LEASE_TTL_MS = RUN_LOCK_HEARTBEAT_TIMEOUT_MS
+export const SCHEDULER_LEASE_RENEW_INTERVAL_MS = RUN_LOCK_HEARTBEAT_INTERVAL_MS
+const TAB_ID = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
+
+// Set while this tab is inside a check, so a tick that fires during a long run is skipped
+// instead of starting a second check in the same tab.
+let schedulerBusy = false
+
+function readSchedulerLease() {
+  try {
+    const lease = JSON.parse(localStorage.getItem(SCHEDULER_LEASE_KEY) || 'null')
+    return lease && typeof lease === 'object' ? lease : null
+  } catch {
+    return null
+  }
+}
+
+function writeSchedulerLease(now) {
+  try {
+    localStorage.setItem(
+      SCHEDULER_LEASE_KEY,
+      JSON.stringify({ owner: TAB_ID, expiresAt: now + SCHEDULER_LEASE_TTL_MS })
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+function acquireSchedulerLease(now = Date.now()) {
+  const lease = readSchedulerLease()
+  const heldElsewhere =
+    lease && lease.owner !== TAB_ID && Number.isFinite(lease.expiresAt) && lease.expiresAt > now
+  if (heldElsewhere) return false
+  // Storage that cannot be written cannot hold automations either; keep checking as before.
+  if (!writeSchedulerLease(now)) return true
+  // Read it back: if another tab wrote its lease in between, the later write wins and the
+  // other tab backs off.
+  return readSchedulerLease()?.owner === TAB_ID
+}
+
+function renewSchedulerLease(now = Date.now()) {
+  if (readSchedulerLease()?.owner === TAB_ID) writeSchedulerLease(now)
+}
+
+function releaseSchedulerLease() {
+  if (readSchedulerLease()?.owner !== TAB_ID) return
+  try {
+    localStorage.removeItem(SCHEDULER_LEASE_KEY)
+  } catch {}
+}
+
+async function withSchedulerLease(task) {
+  if (!acquireSchedulerLease()) return null
+  const renewTimer = setInterval(renewSchedulerLease, SCHEDULER_LEASE_RENEW_INTERVAL_MS)
+  try {
+    return await task()
+  } finally {
+    clearInterval(renewTimer)
+    releaseSchedulerLease()
+  }
+}
+
+// Runs task() while this tab holds the scheduler lock. Resolves to null, without calling
+// task, when another tab (or an earlier check in this tab) holds it.
+async function withSchedulerLock(task) {
+  if (schedulerBusy) return null
+  schedulerBusy = true
+  try {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+    if (locks && typeof locks.request === 'function') {
+      let entered = false
+      try {
+        return await locks.request(SCHEDULER_LOCK_NAME, { ifAvailable: true }, (lock) => {
+          if (!lock) return null
+          entered = true
+          return task()
+        })
+      } catch (error) {
+        // The browser refused the request itself (for example a SecurityError in a sandboxed
+        // frame): use the lease. An error from the check is passed on.
+        if (entered) throw error
+      }
+    }
+    return await withSchedulerLease(task)
+  } finally {
+    schedulerBusy = false
+  }
+}
+
+// Checks every enabled automation and runs the windows that are due. Only one tab does this at
+// a time (see withSchedulerLock); in the other tabs the tick returns [] and changes nothing.
 export async function checkDueAutomations(now = Date.now()) {
+  return (await withSchedulerLock(() => runDueAutomations(now))) ?? []
+}
+
+async function runDueAutomations(now) {
   const handled = []
 
-  for (const item of loadAutomations()) {
-    if (!item.enabled) continue
+  // Only the ids come from this first read. The runs below are awaited, and meanwhile another
+  // tab or the user may run, edit, disable or delete the automations further down the list, so
+  // each one is read again just before it is checked.
+  for (const { id } of loadAutomations()) {
+    const item = getAutomation(id)
+    if (!item || !item.enabled) continue
     // A run is already going: leave the windows alone and look again on the next tick.
     if (activeRunningIds.has(item.id)) continue
     // A live lock from another tab (or a reload) counts the same. A stale lock is released
