@@ -357,18 +357,26 @@ export default function AgentRunner({ agent }) {
       setIsStreaming(false)
       setDuration(result.duration)
 
-      const inputTokenEstimate = Math.max(
-        1,
-        Math.round((customPrompt.length + buildUserMessage().length) / 4)
-      )
-      const outputTokenEstimate = Math.max(1, Math.round(result.content.length / 4))
+      // Use the token counts the provider reported. Only when it reported
+      // none, estimate them (about 4 characters per token) and say so.
+      const usage = result.usage
+        ? { ...result.usage, source: 'reported' }
+        : {
+            inputTokens: Math.max(
+              1,
+              Math.round((customPrompt.length + buildUserMessage().length) / 4)
+            ),
+            outputTokens: Math.max(1, Math.round(result.content.length / 4)),
+            source: 'estimated',
+          }
 
       addRun({
         model,
-        inputTokens: inputTokenEstimate,
-        outputTokens: outputTokenEstimate,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
         inputCost: null,
         outputCost: null,
+        usageSource: usage.source,
       })
 
       const outputRunId = `${agent.id}_${Date.now()}`
@@ -380,6 +388,7 @@ export default function AgentRunner({ agent }) {
         inputs: { ...inputs },
         output: result.content,
         provider: actualProvider,
+        usage,
       })
       if (historyResult.ok === false) {
         setHistoryNotice(

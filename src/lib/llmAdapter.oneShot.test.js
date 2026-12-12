@@ -141,6 +141,7 @@ describe('runAgent responses', () => {
     await expect(ask({ provider })).resolves.toEqual({
       content: 'out',
       tokens: 5,
+      usage: { inputTokens: 2, outputTokens: 3 },
       duration: 16,
       retries: [],
     })
