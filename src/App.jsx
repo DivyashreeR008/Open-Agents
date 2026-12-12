@@ -9,6 +9,7 @@ import SkipToMainContentLink, { MAIN_CONTENT_ID } from './components/SkipToMainC
 import ScrollToTopButton from './components/ScrollToTopButton'
 import ScrollToBottom from './components/ScrollToBottom'
 import ErrorBoundary from './components/ErrorBoundary'
+import OfflineBanner from './components/OfflineBanner'
 import PageTransition from './components/PageTransition'
 import RouteAnnouncer from './components/RouteAnnouncer'
 import ScrollRestoration from './components/ScrollRestoration'
@@ -87,6 +88,7 @@ export function MainLayout({ sidebarOpen, setSidebarOpen, onOpenCommandPalette, 
       </Link>
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="pt-12 lg:pl-60 focus:outline-none">
         <div className="p-4 sm:p-6 lg:p-8">
+          <OfflineBanner className="mb-4" />
           <ErrorBoundary resetKeys={[resetKey]}>
             <Outlet />
           </ErrorBoundary>
