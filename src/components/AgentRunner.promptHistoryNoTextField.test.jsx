@@ -28,7 +28,7 @@ vi.mock('./PromptHistoryPanel', () => ({
 }))
 vi.mock('./ScheduleAgentModal', () => ({ default: () => null }))
 
-import AgentRunner from './AgentRunner'
+import AgentRunner, { AGENT_RUNNER_PROMPT_HISTORY_LABEL } from './AgentRunner'
 
 const agent = {
   id: 'select-history-agent',
@@ -55,9 +55,8 @@ describe('AgentRunner prompt history without a text field', () => {
       </MemoryRouter>
     )
 
-    fireEvent.click(screen.getByTitle('Prompt History & Favorites'))
+    fireEvent.click(screen.getByRole('button', { name: AGENT_RUNNER_PROMPT_HISTORY_LABEL }))
     fireEvent.click(screen.getByRole('button', { name: 'Use saved prompt' }))
-
     expect(screen.queryByRole('button', { name: 'Use saved prompt' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Choice' })).toBeInTheDocument()
   })

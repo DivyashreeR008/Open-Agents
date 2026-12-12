@@ -23,8 +23,7 @@ const {
 } = vi.hoisted(() => {
   const LONG_UNBROKEN = 'SuperLongUnbrokenIdentifier_' + 'x'.repeat(160)
   const LONG_PROVIDER = 'CustomEnterpriseMultiRegionLLMProvider_' + 'p'.repeat(80)
-  const LONG_PROMPT =
-    'https://example.com/' + 'very-long-unbroken-path-segment-'.repeat(12) + 'end'
+  const LONG_PROMPT = 'https://example.com/' + 'very-long-unbroken-path-segment-'.repeat(12) + 'end'
 
   const longAgent = {
     id: 'long-agent-id',
@@ -191,7 +190,7 @@ vi.mock('../lib/usePromptHistory', () => ({
 }))
 
 import AgentCard from './AgentCard'
-import AgentRunner from './AgentRunner'
+import AgentRunner, { AGENT_RUNNER_PROMPT_HISTORY_LABEL } from './AgentRunner'
 import AgentPreviewPanel from './AgentPreviewPanel'
 import OutputRenderer from './OutputRenderer'
 import PromptHistoryPanel from './PromptHistoryPanel'
@@ -273,7 +272,7 @@ describe('Text overflow and wrapping regression tests (#348)', () => {
     const providerBadge = screen.getByText(LONG_PROVIDER)
     expect(providerBadge).toHaveClass('max-w-full', '[overflow-wrap:anywhere]')
 
-    const historyBtn = screen.getByTitle('Prompt History & Favorites')
+    const historyBtn = screen.getByRole('button', { name: AGENT_RUNNER_PROMPT_HISTORY_LABEL })
     expect(historyBtn.parentElement).toHaveClass('shrink-0')
 
     const runBtn = screen.getByRole('button', { name: /Run Agent/i })
