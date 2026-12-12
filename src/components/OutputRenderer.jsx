@@ -242,9 +242,9 @@ ${stringContent}
   return (
     <div className="animate-fade-in">
       {/* Toolbar */}
-      <div className="flex items-center justify-between mb-3">
-        <span className="eyebrow">Output</span>
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span className="eyebrow shrink-0">Output</span>
+        <div className="flex flex-wrap items-center gap-2">
           {/* VoiceOutput — reads the response aloud */}
           <VoiceOutput text={stringContent} />
 
@@ -340,7 +340,7 @@ ${stringContent}
           </div>
         ) : (
           /* text output */
-          <pre className="text-sm whitespace-pre-wrap font-sans dark:text-text-primary text-gray-900 leading-relaxed">
+          <pre className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere] font-sans dark:text-text-primary text-gray-900 leading-relaxed">
             {stringContent}
           </pre>
         )}

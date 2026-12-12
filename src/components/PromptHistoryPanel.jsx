@@ -13,21 +13,24 @@ function truncate(text, max = 140) {
 function PromptItem({ entry, now, onUse, onToggleFavorite, onDelete, onCopy, copied }) {
   return (
     <div className="group border p-3 dark:bg-surface-input dark:border-border bg-gray-50 border-gray-200 transition-colors hover:border-zinc-400">
-      <p className="text-xs dark:text-text-primary text-gray-800 leading-relaxed mb-2 whitespace-pre-wrap">
+      <p className="text-xs dark:text-text-primary text-gray-800 leading-relaxed mb-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
         {truncate(entry.text)}
       </p>
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-[10px] dark:text-text-muted text-gray-400">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-[10px] dark:text-text-muted text-gray-400">
           {entry.agentName && (
-            <span className="px-1.5 py-0.5 dark:bg-surface-hover bg-gray-100">
+            <span
+              title={entry.agentName}
+              className="min-w-0 truncate px-1.5 py-0.5 dark:bg-surface-hover bg-gray-100"
+            >
               {entry.agentName}
             </span>
           )}
-          <time title={formatExactTime(entry.createdAt)}>
+          <time className="shrink-0" title={formatExactTime(entry.createdAt)}>
             {formatRelativeTime(entry.createdAt, now)}
           </time>
         </div>
-        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           <button
             type="button"
             onClick={() => onUse(entry)}

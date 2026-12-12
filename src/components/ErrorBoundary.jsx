@@ -30,6 +30,22 @@ const STORAGE_COPY = {
     'A browser storage error stopped this screen from loading. Reload the page to try again, or clear the data saved by this site if the problem continues.',
 }
 
+const OFFLINE_CHUNK_COPY = {
+  title: 'Page resource unavailable offline',
+  description:
+    'This view could not be loaded because a required script or stylesheet is not cached locally. Reconnect to the internet and try again.',
+}
+
+export function isChunkLoadFailure(error) {
+  if (!error) return false
+  const name = typeof error.name === 'string' ? error.name : ''
+  if (name === 'ChunkLoadError') return true
+  const message = typeof error.message === 'string' ? error.message : String(error)
+  return /(?:failed to fetch dynamically imported module|importing a module script failed|loading chunk \d+ failed|unable to preload css)/i.test(
+    message
+  )
+}
+
 const REPORT_URL =
   'https://github.com/DivyashreeR008/Open-Agents/issues/new?template=bug_report.yml'
 
@@ -122,9 +138,12 @@ class ErrorBoundary extends React.Component {
     if (!this.state.hasError) return this.props.children
 
     const storageFailure = isStorageFailure(this.state.error)
+    const chunkFailure = !storageFailure && isChunkLoadFailure(this.state.error)
     const copy = storageFailure
       ? STORAGE_COPY
-      : FALLBACK_COPY[this.props.variant] || FALLBACK_COPY.app
+      : chunkFailure
+        ? OFFLINE_CHUNK_COPY
+        : FALLBACK_COPY[this.props.variant] || FALLBACK_COPY.app
     const diagnostic = this.state.error?.toString() || 'Unknown error'
 
     return (

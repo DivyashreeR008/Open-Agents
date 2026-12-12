@@ -112,3 +112,43 @@ Unknown scenarios throw at creation time instead of silently succeeding. `MOCK_S
 5. Prefer a factory per test over a shared global mock so calls and scenarios cannot leak between tests.
 
 For coverage of the mock itself, run `npx vitest run src/lib/mockProvider.b9.test.js`.
+
+## Bundle size budgets
+
+`npm run check:bundle-size` runs after `npm run build` (locally through `npm run verify`, and in the CI `build` job). It prints the size of every JavaScript chunk in `dist/assets`, then compares them with the budgets in `scripts/bundle-budgets.json`:
+
+- **Total**: all JavaScript chunks together, raw and gzip.
+- **Tracked chunks**: the entry chunk and the 10 largest chunks, by gzip size. Chunks are matched by name without the content hash, so `AnalyticsPage-B3xK9_aQ.js` is tracked as `AnalyticsPage`.
+- **Untracked chunks**: every other chunk (for example each agent definition) must stay under `untrackedMaxGzipKb`, which is twice the smallest tracked chunk. This catches a new heavy chunk, such as a syntax highlighter added to one page, or a small chunk that suddenly grows a lot.
+
+A budget may be exceeded by 5% or 1 kB, whichever is larger (`tolerance` and `minGrowthKb` in the budget file), so a few new lines in a small page do not fail the check. Anything above that fails and prints a table with the budget, the actual size and the change for each chunk. In CI the same table is added to the job summary.
+
+If a size increase is intended, update the budgets and commit the result together with your change:
+
+```bash
+npm run build
+npm run check:bundle-size -- --update
+```
+
+Explain the increase in the pull request, and update the table below.
+
+Current budgets (December 2026):
+
+| Chunk                       | Budget (kB) |
+| --------------------------- | ----------: |
+| Total, raw                  |     4365.31 |
+| Total, gzip                 |     1665.06 |
+| `entry` (main entry chunk)  |      329.79 |
+| `OutputRenderer`            |      221.69 |
+| `OutputMarkdown`            |       45.43 |
+| `AgentRunner`               |       21.87 |
+| `HomePage`                  |       16.23 |
+| `automationsService`        |        7.51 |
+| `cloud-cost-estimator`      |        6.79 |
+| `AnalyticsPage`             |        6.79 |
+| `SuitesPage`                |        6.25 |
+| `AutomationDetailPage`      |        6.20 |
+| `MarketplacePage`           |        5.85 |
+| Any other chunk (untracked) |       11.70 |
+
+Chunk budgets are gzip sizes.

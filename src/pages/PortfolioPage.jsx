@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Mail } from 'lucide-react'
 
 import GitHubIcon from '../components/GitHubIcon'
+import OfflineBanner from '../components/OfflineBanner'
 import { useAgents } from '../lib/useAgents'
 import { CATEGORIES } from '../agents/categories'
 
@@ -68,6 +69,9 @@ export default function PortfolioPage() {
       </header>
 
       <div>
+        <div className="dark max-w-5xl mx-auto px-4 sm:px-6 pt-4">
+          <OfflineBanner />
+        </div>
         <section className="border-b border-white/10">
           <div className="max-w-5xl mx-auto px-6 pt-20 pb-16 md:pt-28 md:pb-24">
             <p className="font-mono text-xs text-neutral-500 mb-6">

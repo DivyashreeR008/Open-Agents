@@ -69,8 +69,10 @@ export default function BattleModeWinner() {
           >
             Winner
           </h1>
-          <p className={`text-lg font-bold mb-1 ${colors.text}`}>{provider.label}</p>
-          <p className="text-xs dark:text-text-muted text-gray-500 font-medium">
+          <p className={`text-lg font-bold mb-1 [overflow-wrap:anywhere] ${colors.text}`}>
+            {provider.label}
+          </p>
+          <p className="text-xs dark:text-text-muted text-gray-500 font-medium [overflow-wrap:anywhere]">
             {agentName && `Agent: ${agentName}`}
             {duration && ` \u00B7 ${(duration / 1000).toFixed(1)}s`}
           </p>

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchGeminiModels, runAgent, streamAgent } from './llmAdapter'
 import {
   MOCK_API_KEY,
@@ -15,6 +15,8 @@ const testingGuide = readFileSync('docs/TESTING.md', 'utf8')
 
 afterEach(() => {
   globalThis.fetch = originalFetch
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 describe('deterministic mock provider', () => {
@@ -104,17 +106,27 @@ describe('mock provider failure scenarios', () => {
   })
 
   it('surfaces a server failure with the provider detail', async () => {
-    globalThis.fetch = createMockFetch({ scenario: 'server' })
+    // Server failures are retried, so the waits need fake timers.
+    vi.useFakeTimers()
+    const mockFetch = createMockFetch({ scenario: 'server' })
+    globalThis.fetch = mockFetch
 
-    await expect(
-      runAgent({
-        provider: 'openai',
-        model: MOCK_CHAT_MODEL,
-        apiKey: MOCK_API_KEY,
-        systemPrompt: '',
-        userMessage: 'fail',
-      })
-    ).rejects.toThrow(/temporarily unavailable.*Mock server failure/s)
+    const pending = runAgent({
+      provider: 'openai',
+      model: MOCK_CHAT_MODEL,
+      apiKey: MOCK_API_KEY,
+      systemPrompt: '',
+      userMessage: 'fail',
+    })
+    const settled = pending.then(
+      (value) => ({ value }),
+      (error) => ({ error })
+    )
+    await vi.runAllTimersAsync()
+    const { error } = await settled
+
+    expect(error.message).toMatch(/temporarily unavailable.*Mock server failure/s)
+    expect(mockFetch.calls).toHaveLength(3)
   })
 
   it('keeps the real retry policy for rate limits', async () => {
@@ -135,17 +147,27 @@ describe('mock provider failure scenarios', () => {
   })
 
   it('reports an unreachable mock network like a real connection failure', async () => {
-    globalThis.fetch = createMockFetch({ scenario: 'network' })
+    // Network errors are retried, so the waits need fake timers.
+    vi.useFakeTimers()
+    const mockFetch = createMockFetch({ scenario: 'network' })
+    globalThis.fetch = mockFetch
 
-    await expect(
-      runAgent({
-        provider: 'anthropic',
-        model: MOCK_CHAT_MODEL,
-        apiKey: MOCK_API_KEY,
-        systemPrompt: '',
-        userMessage: 'offline',
-      })
-    ).rejects.toThrow("Couldn't reach the API")
+    const pending = runAgent({
+      provider: 'anthropic',
+      model: MOCK_CHAT_MODEL,
+      apiKey: MOCK_API_KEY,
+      systemPrompt: '',
+      userMessage: 'offline',
+    })
+    const settled = pending.then(
+      (value) => ({ value }),
+      (error) => ({ error })
+    )
+    await vi.runAllTimersAsync()
+    const { error } = await settled
+
+    expect(error.message).toContain("Couldn't reach the API")
+    expect(mockFetch.calls).toHaveLength(3)
   })
 
   it('marks a cut-off stream as incomplete and keeps partial content', async () => {
@@ -193,7 +215,7 @@ describe('mock provider failure scenarios', () => {
       signal: controller.signal,
     })
 
-    expect(result).toEqual({ content: '', duration: expect.any(Number) })
+    expect(result).toEqual({ content: '', duration: expect.any(Number), retries: [] })
   })
 
   it('rejects unknown scenarios instead of silently succeeding', () => {

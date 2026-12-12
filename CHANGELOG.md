@@ -19,13 +19,18 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- With the app open in more than one tab, a scheduled automation runs once: only one tab checks the schedule at a time (Web Locks API, with a renewed localStorage lease where it is missing), and each automation is read again from storage just before it is checked, so a run or an edit made in another tab is respected (#107).
+- The create/edit automation dialog is now a labelled modal dialog: focus moves in when it opens, stays inside, Escape closes it and focus returns to the control that opened it; its email toggle now has a name. Tests cover both scheduling dialogs (#97).
 - Standardize missing API key messages and show where to add or re-enter the key (#2687).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
+- Streaming runs now use the token usage providers report instead of a characters / 4 estimate. OpenAI streams request usage with `stream_options`, the Anthropic, Gemini and OpenRouter usage events are read, and `streamAgent` returns `usage` in the same shape as `runAgent`. Session spend and run history record whether counts were reported or estimated, and the spend views say which runs use estimates (#35).
 
 ### Added
 
+- A running workflow can be stopped: **Stop workflow** aborts the step in progress, nothing after it runs, finished steps keep their output (copy and export still work), and the run is shown as stopped rather than failed. Leaving the page also stops it (#80).
+- A Compare page (`/compare`) shows two or three agents side by side on the same attributes, in the order they were added, reachable from the compare button on catalogue cards and from each agent page (#257).
 - Per-agent activity joins retained manual and scheduled outputs with visible trigger types and original run IDs, including conservative matching of older scheduler records (#299).
 
 - Accessibility statement, known limitations, and barrier reporting guidance linked from the About resources and support documentation (#358).
@@ -42,7 +47,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Changed
 
-- None.
+- Automation key vault records are now versioned per key: older bare-ciphertext entries are read and wrapped without being decrypted, an unreadable record drops only its own key with a typed log (no key material), and a record from a newer version is kept untouched (#2706).
 
 ### Deprecated
 

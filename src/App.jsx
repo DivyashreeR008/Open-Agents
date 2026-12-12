@@ -9,12 +9,14 @@ import SkipToMainContentLink, { MAIN_CONTENT_ID } from './components/SkipToMainC
 import ScrollToTopButton from './components/ScrollToTopButton'
 import ScrollToBottom from './components/ScrollToBottom'
 import ErrorBoundary from './components/ErrorBoundary'
+import OfflineBanner from './components/OfflineBanner'
 import PageTransition from './components/PageTransition'
 import RouteAnnouncer from './components/RouteAnnouncer'
 import ScrollRestoration from './components/ScrollRestoration'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const AgentPage = lazy(() => import('./pages/AgentPage'))
+const ComparePage = lazy(() => import('./pages/ComparePage'))
 const BattleModeLanding = lazy(() => import('./pages/BattleModeLanding'))
 const BattleModeSetup = lazy(() => import('./pages/BattleModeSetup'))
 const BattleModeArena = lazy(() => import('./pages/BattleModeArena'))
@@ -86,6 +88,7 @@ export function MainLayout({ sidebarOpen, setSidebarOpen, onOpenCommandPalette, 
       </Link>
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="pt-12 lg:pl-60 focus:outline-none">
         <div className="p-4 sm:p-6 lg:p-8">
+          <OfflineBanner className="mb-4" />
           <ErrorBoundary resetKeys={[resetKey]}>
             <Outlet />
           </ErrorBoundary>
@@ -140,6 +143,7 @@ export default function App() {
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/agent/:id" element={<AgentPage />} />
+                <Route path="/compare" element={<ComparePage />} />
                 <Route path="/suites" element={<SuitesPage />} />
                 <Route path="/collections" element={<CollectionsPage />} />
                 <Route path="/collections/:id" element={<CollectionDetailPage />} />

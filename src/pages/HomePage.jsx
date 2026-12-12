@@ -406,7 +406,7 @@ export default function HomePage() {
 
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.25rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-zinc-900 dark:text-text-primary">
+            <h1 className="font-display text-[clamp(2.25rem,5vw,3.25rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
               {activeCollectionId === DEFAULT_COLLECTION_ID
                 ? 'Agents'
                 : selectedCollection?.name || 'Collection'}
@@ -695,7 +695,7 @@ export default function HomePage() {
                 className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3"
               >
                 {visibleAgents.map((agent) => (
-                  <div role="listitem" key={agent.id}>
+                  <div role="listitem" key={agent.id} className="min-w-0">
                     <AgentCard agent={agent} variant="grid" searchQuery={searchQuery} />
                   </div>
                 ))}
@@ -727,7 +727,7 @@ export default function HomePage() {
                     ? 'No entries'
                     : 'Empty collection'}
               </span>
-              <h3 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+              <h3 className="max-w-full font-display text-[20px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
                 {trimmedSearchQuery
                   ? `No agents match "${trimmedSearchQuery}"`
                   : activeCollectionId === DEFAULT_COLLECTION_ID
@@ -737,7 +737,7 @@ export default function HomePage() {
 
               {trimmedSearchQuery ? (
                 <>
-                  <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
+                  <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary [overflow-wrap:anywhere]">
                     Nothing in{' '}
                     {activeCollectionId === DEFAULT_COLLECTION_ID
                       ? 'the catalogue'

@@ -74,7 +74,10 @@ export function useSessionSpend() {
     return () => window.removeEventListener('storage', handleStorage)
   }, [])
 
-  const addRun = useCallback(({ model, inputTokens, outputTokens, inputCost, outputCost }) => {
+  const addRun = useCallback((entry) => {
+    // `usageSource` is 'reported' when the token counts came from the provider
+    // and 'estimated' when they were derived from text length.
+    const { model, inputTokens, outputTokens, inputCost, outputCost, usageSource } = entry
     const safeInputTokens = toNonNegativeNumber(inputTokens)
     const safeOutputTokens = toNonNegativeNumber(outputTokens)
     const explicitInput = Number.isFinite(inputCost) && inputCost >= 0 ? inputCost : null
@@ -99,6 +102,7 @@ export function useSessionSpend() {
       outputCost: outputC || 0,
       totalCost: runCost,
       timestamp: Date.now(),
+      ...(usageSource ? { usageSource } : {}),
     }
 
     // Merge against the current on-disk value, not stale in-memory state,

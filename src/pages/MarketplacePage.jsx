@@ -562,23 +562,34 @@ function PublishModal({ agents, onClose, onPublished }) {
 
 function ListingCard({ listing, onImport, onRate, imported, userVote }) {
   return (
-    <div className=" border p-4 flex flex-col gap-2.5 transition-colors dark:bg-surface-card dark:border-border dark:hover:border-zinc-400 bg-white border-gray-200 hover:border-zinc-400">
+    <div className="min-w-0 border p-4 flex flex-col gap-2.5 transition-colors dark:bg-surface-card dark:border-border dark:hover:border-zinc-400 bg-white border-gray-200 hover:border-zinc-400">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold dark:text-text-primary text-gray-900 truncate">
+        <div className="min-w-0 flex-1">
+          <h3
+            title={listing.name}
+            className="text-sm font-semibold dark:text-text-primary text-gray-900 truncate"
+          >
             {listing.name}
           </h3>
-          <p className="text-[11px] dark:text-text-muted text-gray-400">by {listing.author}</p>
+          <p
+            title={listing.author}
+            className="truncate text-[11px] dark:text-text-muted text-gray-400"
+          >
+            by {listing.author}
+          </p>
           <p className="text-[10px] dark:text-text-muted text-gray-400">
             Published {formatPublishedDate(listing.publishedAt) || 'date unknown'}
           </p>
         </div>
-        <span className="flex-shrink-0 px-2 py-0.5 text-[10px] font-medium bg-zinc-500/10 text-zinc-900 dark:text-white">
+        <span
+          title={listing.category}
+          className="max-w-full truncate flex-shrink-0 px-2 py-0.5 text-[10px] font-medium bg-zinc-500/10 text-zinc-900 dark:text-white"
+        >
           {listing.category}
         </span>
       </div>
 
-      <p className="text-xs dark:text-text-secondary text-gray-600 line-clamp-2">
+      <p className="text-xs dark:text-text-secondary text-gray-600 line-clamp-2 [overflow-wrap:anywhere]">
         {listing.description}
       </p>
 
@@ -596,7 +607,7 @@ function ListingCard({ listing, onImport, onRate, imported, userVote }) {
         </div>
       )}
 
-      <div className="flex items-center justify-between mt-auto pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-1">
         <StarRating listing={listing} userVote={userVote} onRate={onRate} />
         <div className="flex items-center gap-2">
           <span className="text-[11px] dark:text-text-muted text-gray-400">

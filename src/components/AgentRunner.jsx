@@ -49,6 +49,7 @@ import AgentActivity from './AgentActivity'
 import { resolveAgentModel, MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useTimedState } from '../lib/useTimedState'
+import { useOnlineStatus } from '../lib/useOnlineStatus'
 
 const providerLabels = {
   openai: 'OpenAI',
@@ -70,7 +71,12 @@ const LOADING_MESSAGES = [
 ]
 
 const MAX_CHAR_LIMIT = 4000 // Character cap configuration
+
+export const AGENT_RUNNER_PROMPT_HISTORY_LABEL = 'Prompt history and favorites'
+export const AGENT_RUNNER_CLEAR_LABEL = 'Clear chat'
+
 export default function AgentRunner({ agent }) {
+  const { isOffline } = useOnlineStatus()
   const { provider, setProvider, apiKey, setApiKey, saveForSession, setSaveForSession } =
     useApiKey()
 
@@ -144,7 +150,7 @@ export default function AgentRunner({ agent }) {
   useKeyboardShortcuts({
     'Control+Enter': () => {
       if (batchMode) return
-      if (canRun() && !loading) handleRun()
+      if (canRun() && !loading && !isOffline) handleRun()
     },
     Escape: () => {
       handleClear()
@@ -352,18 +358,26 @@ export default function AgentRunner({ agent }) {
       setIsStreaming(false)
       setDuration(result.duration)
 
-      const inputTokenEstimate = Math.max(
-        1,
-        Math.round((customPrompt.length + buildUserMessage().length) / 4)
-      )
-      const outputTokenEstimate = Math.max(1, Math.round(result.content.length / 4))
+      // Use the token counts the provider reported. Only when it reported
+      // none, estimate them (about 4 characters per token) and say so.
+      const usage = result.usage
+        ? { ...result.usage, source: 'reported' }
+        : {
+            inputTokens: Math.max(
+              1,
+              Math.round((customPrompt.length + buildUserMessage().length) / 4)
+            ),
+            outputTokens: Math.max(1, Math.round(result.content.length / 4)),
+            source: 'estimated',
+          }
 
       addRun({
         model,
-        inputTokens: inputTokenEstimate,
-        outputTokens: outputTokenEstimate,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
         inputCost: null,
         outputCost: null,
+        usageSource: usage.source,
       })
 
       const outputRunId = `${agent.id}_${Date.now()}`
@@ -375,6 +389,7 @@ export default function AgentRunner({ agent }) {
         inputs: { ...inputs },
         output: result.content,
         provider: actualProvider,
+        usage,
       })
       if (historyResult.ok === false) {
         setHistoryNotice(
@@ -544,35 +559,43 @@ export default function AgentRunner({ agent }) {
         <div className="w-12 h-12 bg-zinc-500/10 flex items-center justify-center flex-shrink-0">
           <IconComponent size={24} className="text-zinc-900 dark:text-white" />
         </div>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h1 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+            <h1 className="font-display text-[17px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
               {agent.name}
             </h1>
-            <span className="text-[10px] font-medium px-2 py-0.5 dark:bg-surface-input dark:text-text-muted dark:border-border bg-gray-100 text-gray-500 border border-gray-200">
+            <span className="max-w-full break-words text-[10px] font-medium px-2 py-0.5 dark:bg-surface-input dark:text-text-muted dark:border-border bg-gray-100 text-gray-500 border border-gray-200">
               {agent.category}
             </span>
-            <span className="text-[10px] font-medium px-2 py-0.5 bg-zinc-500/10 text-zinc-900 dark:text-white border border-zinc-500/20">
+            <span className="max-w-full [overflow-wrap:anywhere] text-[10px] font-medium px-2 py-0.5 bg-zinc-500/10 text-zinc-900 dark:text-white border border-zinc-500/20">
               {providerLabels[agent.provider] || agent.provider}
             </span>
           </div>
-          <p className="text-xs dark:text-text-secondary text-gray-500">{agent.description}</p>
+          <p className="text-xs dark:text-text-secondary text-gray-500 [overflow-wrap:anywhere]">
+            {agent.description}
+          </p>
         </div>
-        <button
-          onClick={() => setHistoryPanelOpen(true)}
-          title="Prompt History & Favorites"
-          className="p-2 dark:text-text-muted text-gray-500 hover:text-black dark:hover:text-white hover:bg-zinc-500/10 transition-colors"
-        >
-          <History size={18} />
-        </button>
-        <button
-          onClick={handleClear}
-          disabled={!hasInputContent()}
-          title="Clear Chat"
-          className="p-2 dark:text-text-muted text-gray-500 hover:text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <Trash2 size={18} />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setHistoryPanelOpen(true)}
+            title={AGENT_RUNNER_PROMPT_HISTORY_LABEL}
+            aria-label={AGENT_RUNNER_PROMPT_HISTORY_LABEL}
+            className="p-2 dark:text-text-muted text-gray-500 hover:text-black dark:hover:text-white hover:bg-zinc-500/10 transition-colors"
+          >
+            <History size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={handleClear}
+            disabled={!hasInputContent()}
+            title={AGENT_RUNNER_CLEAR_LABEL}
+            aria-label={AGENT_RUNNER_CLEAR_LABEL}
+            className="p-2 dark:text-text-muted text-gray-500 hover:text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Trash2 size={18} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       {/* Code / Preview Toggle */}
@@ -707,7 +730,7 @@ export default function AgentRunner({ agent }) {
                         />
 
                         {/* Dynamic Live Counter Metric Footer Grid */}
-                        <div className="flex justify-between items-center px-1 text-[11px] text-gray-400 dark:text-text-muted mt-1.5 w-full">
+                        <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 px-1 text-[11px] text-gray-400 dark:text-text-muted mt-1.5 w-full">
                           <div className="flex gap-2 font-medium">
                             <span>📝 Words: {getWordCount(inputs[input.id])}</span>
                             <span>🪙 Est. Tokens: {getTokenCount(inputs[input.id])}</span>
@@ -873,12 +896,12 @@ export default function AgentRunner({ agent }) {
 
                 {playgroundOpen && (
                   <div className="px-4 pb-4 animate-fade-in">
-                    <div className="mb-2 flex items-center justify-between">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <label className="text-[11px] font-medium dark:text-text-secondary text-gray-500">
                         System Prompt
                       </label>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <TokenCounter value={customPrompt} modelId={selectedModel} />
                         <CharCounter value={customPrompt} maxLength={MAX_CHAR_LIMIT} showLimit />
 
@@ -1023,7 +1046,7 @@ export default function AgentRunner({ agent }) {
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2 mb-6">
+              <div className="flex flex-wrap items-center gap-2 mb-6">
                 {loading ? (
                   <button
                     onClick={handleStop}
@@ -1035,7 +1058,8 @@ export default function AgentRunner({ agent }) {
                 ) : (
                   <button
                     onClick={handleRun}
-                    disabled={!canRun()}
+                    disabled={!canRun() || isOffline}
+                    title={isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined}
                     className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
                   >
                     <Zap size={16} />
@@ -1055,6 +1079,14 @@ export default function AgentRunner({ agent }) {
                 {!hasInputContent() && (
                   <span id="clear-reason" className="sr-only">
                     Nothing to clear yet.
+                  </span>
+                )}
+                {isOffline && (
+                  <span
+                    role="status"
+                    className="text-xs font-medium text-amber-700 dark:text-amber-300"
+                  >
+                    Offline — live AI runs require an internet connection.
                   </span>
                 )}
 
@@ -1195,7 +1227,7 @@ export default function AgentRunner({ agent }) {
                   </div>
                   <div className=" border p-4 dark:bg-surface-card dark:border-border bg-white border-gray-200">
                     <div className="markdown-output text-sm dark:text-text-primary text-gray-900">
-                      <pre className="whitespace-pre-wrap font-sans leading-relaxed">
+                      <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-sans leading-relaxed">
                         {streamingOutput}
                         <span className="inline-block w-[2px] h-[1em] bg-zinc-900 dark:bg-white animate-blink ml-0.5 align-middle" />
                       </pre>
@@ -1214,7 +1246,7 @@ export default function AgentRunner({ agent }) {
                       systemPrompt={lastRunSystemPrompt}
                       userMessage={lastRunUserMessage}
                     />
-                    <div className="flex items-center gap-2 mt-3">
+                    <div className="flex flex-wrap items-center gap-2 mt-3">
                       <button
                         onClick={() => setShowModelSwitcher(!showModelSwitcher)}
                         className="flex items-center gap-2 h-8 px-3 text-sm bg-zinc-500/10 hover:bg-zinc-500/20 text-zinc-900 dark:text-white"
@@ -1223,7 +1255,9 @@ export default function AgentRunner({ agent }) {
                         Try Different Model
                       </button>
 
-                      <span className="text-xs text-gray-500">Current: {selectedModel}</span>
+                      <span className="text-xs text-gray-500 [overflow-wrap:anywhere]">
+                        Current: {selectedModel}
+                      </span>
                     </div>
                     {showModelSwitcher && (
                       <div className="mt-3 p-4 border flex flex-wrap gap-3 items-center">

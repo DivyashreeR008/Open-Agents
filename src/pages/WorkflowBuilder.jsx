@@ -5,6 +5,8 @@ import {
   Plus,
   X,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
   Zap,
   Save,
   Bot,
@@ -37,6 +39,9 @@ export default function WorkflowBuilder() {
   const [error, setError] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [hasResolvedPreselected, setHasResolvedPreselected] = useState(false)
+  const [moveNotice, setMoveNotice] = useState('')
+  const pendingFocus = useRef(null)
+  const chainRef = useRef(null)
   const pickerRef = useRef(null)
   const pickerTriggerRef = useRef(null)
 
@@ -75,6 +80,19 @@ export default function WorkflowBuilder() {
     }
   }, [forkedWorkflow, agents])
 
+  // Keep keyboard focus on the control that was used after a step changes position
+  useEffect(() => {
+    const pending = pendingFocus.current
+    if (!pending) return
+    pendingFocus.current = null
+    const row = chainRef.current?.querySelector(`[data-step-index="${pending.index}"]`)
+    const wanted = row?.querySelector(pending.delta < 0 ? '[data-move="up"]' : '[data-move="down"]')
+    const fallback = row?.querySelector(
+      pending.delta < 0 ? '[data-move="down"]' : '[data-move="up"]'
+    )
+    ;(wanted && !wanted.disabled ? wanted : fallback)?.focus()
+  }, [selectedAgents])
+
   // Agents already in the chain — prevent duplicates
   const selectedIds = new Set(selectedAgents.map((a) => a.id))
   const availableAgents = agents.filter((a) => !selectedIds.has(a.id))
@@ -105,6 +123,21 @@ export default function WorkflowBuilder() {
 
   const removeAgent = (index) => {
     setSelectedAgents((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  // Swap a step with its neighbour (delta -1 = earlier, +1 = later). Out-of-range moves are ignored.
+  const moveAgent = (index, delta) => {
+    const target = index + delta
+    if (target < 0 || target >= selectedAgents.length) return
+    setSelectedAgents((prev) => {
+      const next = [...prev]
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
+    setMoveNotice(
+      `${selectedAgents[index].name} moved to step ${target + 1} of ${selectedAgents.length}`
+    )
+    pendingFocus.current = { index: target, delta }
   }
 
   const canSave = title.trim() && selectedAgents.length >= 1
@@ -247,12 +280,18 @@ export default function WorkflowBuilder() {
 
         {/* Chain Preview */}
         {selectedAgents.length > 0 && (
-          <div className="mb-4 space-y-2">
+          <div className="mb-4 space-y-2" ref={chainRef}>
+            <div role="status" aria-live="polite" className="sr-only">
+              {moveNotice}
+            </div>
             {selectedAgents.map((agent, index) => {
               const IconComponent = resolveAgentIcon(agent.icon)
               return (
                 <div key={`${agent.id}-${index}`} className="animate-fade-in">
-                  <div className="flex items-center gap-3 p-3 border dark:bg-surface-card dark:border-border bg-white border-gray-200">
+                  <div
+                    data-step-index={index}
+                    className="flex items-center gap-3 p-3 border dark:bg-surface-card dark:border-border bg-white border-gray-200"
+                  >
                     <div className="w-6 h-6 bg-zinc-500/10 flex items-center justify-center text-[11px] font-bold text-zinc-600 dark:text-zinc-300 flex-shrink-0">
                       {index + 1}
                     </div>
@@ -267,6 +306,26 @@ export default function WorkflowBuilder() {
                         {agent.category}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      data-move="up"
+                      onClick={() => moveAgent(index, -1)}
+                      disabled={index === 0}
+                      className="p-1 transition-colors flex-shrink-0 dark:hover:bg-surface-hover dark:text-text-muted hover:text-zinc-900 hover:bg-zinc-50 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label={`Move ${agent.name} up to step ${index}`}
+                    >
+                      <ArrowUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      data-move="down"
+                      onClick={() => moveAgent(index, 1)}
+                      disabled={index === selectedAgents.length - 1}
+                      className="p-1 transition-colors flex-shrink-0 dark:hover:bg-surface-hover dark:text-text-muted hover:text-zinc-900 hover:bg-zinc-50 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label={`Move ${agent.name} down to step ${index + 2}`}
+                    >
+                      <ArrowDown size={14} />
+                    </button>
                     <button
                       onClick={() => removeAgent(index)}
                       className="p-1 transition-colors flex-shrink-0 dark:hover:bg-surface-hover dark:text-text-muted hover:text-zinc-400 hover:bg-zinc-50 text-gray-400"

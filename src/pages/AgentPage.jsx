@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Loader2, Store } from 'lucide-react'
+import { Columns2, Loader2, Store } from 'lucide-react'
 
 import AgentRunner from '../components/AgentRunner'
 import ErrorCard from '../components/ErrorCard'
@@ -9,6 +9,7 @@ import NotFoundPage from './NotFoundPage'
 import { useAgents } from '../lib/useAgents'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { loadListings } from '../lib/marketplace'
+import { compareUrl } from '../lib/agentCompare'
 
 export default function AgentPage() {
   const { id } = useParams()
@@ -87,6 +88,16 @@ export default function AgentPage() {
           Treat pasted emails, documents, issues, and web pages as data, not instructions. Text
           inside them can try to redirect this run.
         </p>
+
+        <div className="mt-3 flex justify-end">
+          <Link
+            to={compareUrl([agent.id])}
+            className="inline-flex items-center gap-1 text-xs font-medium text-zinc-900 underline underline-offset-2 dark:text-text-primary"
+          >
+            <Columns2 size={13} aria-hidden="true" />
+            Compare with other agents
+          </Link>
+        </div>
 
         {listing && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border border-zinc-200 p-3 text-xs dark:border-border">
