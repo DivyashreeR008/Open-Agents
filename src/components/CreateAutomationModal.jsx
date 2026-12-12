@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Layers,
 } from 'lucide-react'
+import { missingModalApiKeyMessage } from '../lib/apiKeyMessages'
 import { SCHEDULE_PRESETS, createAutomation, updateAutomation } from '../lib/automationsService'
 import {
   DEFAULT_MISSED_POLICY,
@@ -128,7 +129,7 @@ export default function CreateAutomationModal({
       initialData?.hasKey && initialData?.provider === provider
     )
     if (!apiKey.trim() && !hasSavedKeyForProvider) {
-      setError(`Enter a ${providerLabel} API key to run background automations.`)
+      setError(missingKeyMessage)
       return
     }
     if (!optInEncryptedConsent) {
@@ -201,6 +202,7 @@ export default function CreateAutomationModal({
     { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini', openrouter: 'OpenRouter' }[
       provider
     ] || provider
+  const missingKeyMessage = missingModalApiKeyMessage(providerLabel)
   const hasSavedKeyForProvider = Boolean(initialData?.hasKey && initialData?.provider === provider)
 
   return (
@@ -244,7 +246,10 @@ export default function CreateAutomationModal({
           className="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar"
         >
           {error && (
-            <div className="flex items-center gap-2 p-3 text-xs bg-zinc-500/10 border border-zinc-500/20 text-zinc-500">
+            <div
+              role="alert"
+              className="flex items-center gap-2 p-3 text-xs bg-zinc-500/10 border border-zinc-500/20 text-zinc-500"
+            >
               <AlertCircle size={15} className="shrink-0" />
               <span>{error}</span>
             </div>
@@ -546,7 +551,7 @@ export default function CreateAutomationModal({
                 ? `A saved ${providerLabel} key will be reused for this automation.`
                 : apiKey.trim()
                   ? `This automation will use the ${providerLabel} key shown above.`
-                  : `No ${providerLabel} key is available. Add one here before creating the automation.`}
+                  : missingKeyMessage}
             </p>
 
             <label className="flex items-start gap-2 cursor-pointer pt-1">
