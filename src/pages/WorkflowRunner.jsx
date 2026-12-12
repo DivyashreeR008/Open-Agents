@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTimedState } from '../lib/useTimedState'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -14,6 +14,8 @@ import {
   AlertCircle,
   ArrowRight,
   GitBranch,
+  Square,
+  CircleSlash,
 } from 'lucide-react'
 import { resolveAgentIcon } from '../lib/agentIcons'
 import { useAgents } from '../lib/useAgents'
@@ -39,6 +41,7 @@ const STATUS_COLORS = {
   running: 'text-amber-700 dark:text-amber-300',
   done: 'text-emerald-700 dark:text-emerald-300',
   failed: 'text-red-700 dark:text-red-300',
+  stopped: 'dark:text-text-secondary text-gray-600',
 }
 
 // Read a key saved by useApiKey for a provider other than the one currently
@@ -72,6 +75,8 @@ function StepStatusIcon({ status }) {
     return <Loader2 size={15} className="text-zinc-900 dark:text-white animate-spin" />
   if (status === 'done') return <CheckCircle2 size={15} className={STATUS_COLORS.done} />
   if (status === 'failed') return <XCircle size={15} className={STATUS_COLORS.failed} />
+  if (status === 'stopped')
+    return <CircleSlash size={15} className={STATUS_COLORS.stopped} aria-hidden="true" />
   return null
 }
 
@@ -125,6 +130,14 @@ export default function WorkflowRunner() {
   const [steps, setSteps] = useState([])
   const [allDone, setAllDone] = useState(false)
   const [hasRun, setHasRun] = useState(false)
+  // Set when the user stopped the chain. A stopped run is neither done nor
+  // failed: finished steps keep their output and nothing after them runs.
+  const [stopped, setStopped] = useState(false)
+  const runControllerRef = useRef(null)
+
+  // Leaving the page stops the chain instead of letting it keep spending in
+  // the background.
+  useEffect(() => () => runControllerRef.current?.abort(), [])
   useDocumentTitle(workflow?.title ? `Run ${workflow.title}` : 'Run Workflow')
 
   // Fetch workflow if not passed via state
@@ -186,8 +199,11 @@ export default function WorkflowRunner() {
 
   const handleRun = async () => {
     if (!userInput.trim() || !apiKey || running) return
+    const controller = new AbortController()
+    runControllerRef.current = controller
     setRunning(true)
     setAllDone(false)
+    setStopped(false)
     setHasRun(true)
 
     // Rebuild from the workflow definition so branch steps injected by a
@@ -200,11 +216,16 @@ export default function WorkflowRunner() {
     const context = { input: userInput.trim(), steps: {} }
     let currentInput = userInput.trim()
     let failed = false
+    let wasStopped = false
     let i = 0
 
     const syncSteps = () => setSteps([...execSteps])
 
     while (i < execSteps.length) {
+      if (controller.signal.aborted) {
+        wasStopped = true
+        break
+      }
       const step = execSteps[i]
 
       if (step.kind === 'conditional') {
@@ -282,13 +303,16 @@ export default function WorkflowRunner() {
       const model = resolveAgentModel(step.agent, actualProvider)
 
       try {
-        const result = await runAgent({
-          provider: actualProvider,
-          model,
-          apiKey: keyToUse,
-          systemPrompt: step.agent.systemPrompt,
-          userMessage: currentInput,
-        })
+        const result = await runAgent(
+          {
+            provider: actualProvider,
+            model,
+            apiKey: keyToUse,
+            systemPrompt: step.agent.systemPrompt,
+            userMessage: currentInput,
+          },
+          { signal: controller.signal }
+        )
         execSteps[i] = {
           ...execSteps[i],
           status: 'done',
@@ -316,6 +340,13 @@ export default function WorkflowRunner() {
           }
         }
       } catch (err) {
+        if (controller.signal.aborted) {
+          // The user stopped the chain while this step was in flight.
+          execSteps[i] = { ...execSteps[i], status: 'stopped', retries: err.retries ?? [] }
+          syncSteps()
+          wasStopped = true
+          break
+        }
         execSteps[i] = {
           ...execSteps[i],
           status: 'failed',
@@ -330,7 +361,11 @@ export default function WorkflowRunner() {
       i += 1
     }
 
-    if (!failed) {
+    if (runControllerRef.current === controller) runControllerRef.current = null
+
+    if (wasStopped) {
+      setStopped(true)
+    } else if (!failed) {
       setAllDone(true)
       // Increment usage count if workflow is persisted
       if (workflow?.id) {
@@ -341,8 +376,13 @@ export default function WorkflowRunner() {
     setRunning(false)
   }
 
+  const handleStop = () => {
+    runControllerRef.current?.abort()
+  }
+
   const handleRunAgain = () => {
     setAllDone(false)
+    setStopped(false)
     setHasRun(false)
     // Rebuild from the definition so previously injected branch steps are removed
     setSteps(buildInitialSteps(workflow, agents))
@@ -374,6 +414,8 @@ export default function WorkflowRunner() {
   }
 
   const hasFailed = steps.some((s) => s.status === 'failed')
+  const completedCount = steps.filter((s) => s.kind !== 'conditional' && s.status === 'done').length
+  const agentStepCount = steps.filter((s) => s.kind !== 'conditional').length
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
@@ -442,10 +484,10 @@ export default function WorkflowRunner() {
 
       {/* Run Button */}
       <div className="flex flex-wrap items-center gap-3 mb-8">
-        {!hasRun || allDone || hasFailed ? (
+        {!hasRun || allDone || hasFailed || stopped ? (
           <button
             id="run-workflow-btn"
-            onClick={hasRun && (allDone || hasFailed) ? handleRunAgain : handleRun}
+            onClick={hasRun && (allDone || hasFailed || stopped) ? handleRunAgain : handleRun}
             disabled={!userInput.trim() || !apiKey || running}
             className="flex items-center gap-2 h-8 px-3 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
           >
@@ -459,7 +501,7 @@ export default function WorkflowRunner() {
                 <RotateCcw size={15} />
                 Retry
               </>
-            ) : hasRun && allDone ? (
+            ) : hasRun && (allDone || stopped) ? (
               <>
                 <RotateCcw size={15} />
                 Run Again
@@ -472,16 +514,28 @@ export default function WorkflowRunner() {
             )}
           </button>
         ) : (
-          <button
-            disabled
-            className="flex items-center gap-2 h-8 px-3 text-sm font-semibold bg-black text-white dark:bg-white dark:text-black opacity-40 cursor-not-allowed"
-          >
-            <Loader2 size={15} className="animate-spin" />
-            Running...
-          </button>
+          <>
+            <button
+              disabled
+              className="flex items-center gap-2 h-8 px-3 text-sm font-semibold bg-black text-white dark:bg-white dark:text-black opacity-40 cursor-not-allowed"
+            >
+              <Loader2 size={15} className="animate-spin" />
+              Running...
+            </button>
+            {running && (
+              <button
+                type="button"
+                onClick={handleStop}
+                className="flex items-center gap-1.5 h-8 px-3 text-sm font-medium transition-colors dark:bg-surface-card dark:border-border dark:text-text-secondary dark:hover:text-text-primary bg-white border border-gray-200 text-gray-700 hover:text-gray-900"
+              >
+                <Square size={13} aria-hidden="true" />
+                Stop workflow
+              </button>
+            )}
+          </>
         )}
 
-        {allDone && (
+        {(allDone || (stopped && completedCount > 0)) && (
           <>
             <CopyAllButton steps={steps} />
             <button
@@ -491,6 +545,26 @@ export default function WorkflowRunner() {
               Export as Markdown
             </button>
           </>
+        )}
+      </div>
+
+      {/* Stopped summary: announced, and kept apart from the failure styling */}
+      <div role="status" aria-live="polite">
+        {stopped && (
+          <div className="flex items-start gap-2 p-3 mb-4 border dark:bg-surface-card dark:border-border bg-gray-50 border-gray-200">
+            <CircleSlash
+              size={14}
+              className="flex-shrink-0 mt-0.5 dark:text-text-secondary text-gray-600"
+              aria-hidden="true"
+            />
+            <p className="text-xs dark:text-text-secondary text-gray-700">
+              Workflow stopped after {completedCount} of {agentStepCount}{' '}
+              {agentStepCount === 1 ? 'step' : 'steps'}.{' '}
+              {completedCount > 0
+                ? 'Output from the completed steps is kept below.'
+                : 'No step had finished, so there is no output to keep.'}
+            </p>
+          </div>
         )}
       </div>
 
@@ -641,10 +715,20 @@ export default function WorkflowRunner() {
                   </div>
                 )}
 
+                {step.status === 'stopped' && (
+                  <div className="px-4 py-3">
+                    <p className="text-[11px] dark:text-text-secondary text-gray-600">
+                      Stopped before this step finished. Its partial response was discarded.
+                    </p>
+                  </div>
+                )}
+
                 {step.status === 'waiting' && (
                   <div className="px-4 py-3">
                     <p className="text-[11px] dark:text-text-muted text-gray-400">
-                      Waiting for previous step...
+                      {stopped
+                        ? 'Not run: the workflow was stopped.'
+                        : 'Waiting for previous step...'}
                     </p>
                   </div>
                 )}
