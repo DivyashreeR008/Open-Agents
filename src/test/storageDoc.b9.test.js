@@ -7,22 +7,23 @@ const guide = readFileSync('docs/STORAGE.md', 'utf8')
 function sourceFiles(directory) {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name)
+    const normalized = path.replace(/\\/g, '/')
     if (statSync(path).isDirectory()) {
-      if (path === 'src/agents' || path === 'src/test') return []
+      if (normalized === 'src/agents' || normalized === 'src/test') return []
       return sourceFiles(path)
     }
     return /\.(js|jsx)$/.test(name) && !/\.test\./.test(name) ? [path] : []
   })
 }
 
-const ignoredLiterals = new Set(['oa_analytics_update'])
+const ignoredLiterals = new Set(['oa_analytics_update', 'oa_activity_update'])
 
 function storedKeys() {
   const keys = new Set()
   for (const file of sourceFiles('src')) {
     const source = readFileSync(file, 'utf8')
     for (const match of source.matchAll(
-      /['"](oa_[a-z0-9_]+|OpenAgents_[a-z0-9_]+|recentAgents|sidebar-category-collapsed-state)['"]/g
+      /['"](oa_[a-z0-9_]+|OpenAgents_[a-z0-9_]+|open-agents-[a-z0-9-]+|recentAgents|sidebar-category-collapsed-state)['"]/g
     )) {
       if (!ignoredLiterals.has(match[1])) keys.add(match[1])
     }
@@ -53,6 +54,7 @@ describe('browser storage documentation', () => {
     expect(guide).toContain('eight-hour expiry')
     expect(guide).toContain('migrate a legacy value')
     expect(guide).toContain('oa_apikey_<provider>')
+    expect(guide).toContain('oa_apikey_expiry_notice_<provider>')
     expect(guide).toContain('oa_scheduler_key_<jobId>')
   })
 
