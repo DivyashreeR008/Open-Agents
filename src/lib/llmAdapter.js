@@ -384,6 +384,25 @@ function isNetworkError(error) {
   return error.name === 'TypeError' && NETWORK_ERRORS.includes(error.message)
 }
 
+const OFFLINE_RUN_MESSAGE = 'You are offline. Connect to the internet to run AI agents.'
+
+function isBrowserOffline() {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+// A network failure while the browser reports offline gets the offline message,
+// any other network failure gets the generic connection message.
+function toConnectionError(error) {
+  const connectionError = new Error(
+    isBrowserOffline()
+      ? OFFLINE_RUN_MESSAGE
+      : "Couldn't reach the API. Check your internet connection and try again.",
+    { cause: error }
+  )
+  connectionError.retries = error.retries ?? []
+  return connectionError
+}
+
 /**
  * Handle non-OK HTTP responses consistently.
  *
@@ -507,7 +526,8 @@ async function fetchWithRetry(url, init, provider) {
       // The request never reached the provider (offline, DNS, dropped
       // connection). Anything that is not a network error — an abort, a bad
       // header — is the caller's problem, not a retryable one.
-      if (!isNetworkError(error) || attempt >= MAX_ATTEMPTS) {
+      // Retrying while the browser is offline only delays the same failure.
+      if (!isNetworkError(error) || attempt >= MAX_ATTEMPTS || isBrowserOffline()) {
         error.retries = retries
         throw error
       }
@@ -577,8 +597,8 @@ export async function runAgent(
     throw new Error('Please provide an API key to run this agent.')
   }
 
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    throw new Error('You are offline. Connect to the internet to run AI agents.')
+  if (isBrowserOffline()) {
+    throw new Error(OFFLINE_RUN_MESSAGE)
   }
 
   const url = typeof config.url === 'function' ? config.url(model, apiKey) : config.url
@@ -617,12 +637,7 @@ export async function runAgent(
     }
   } catch (error) {
     if (isNetworkError(error)) {
-      const connectionError = new Error(
-        "Couldn't reach the API. Check your internet connection and try again.",
-        { cause: error }
-      )
-      connectionError.retries = error.retries ?? []
-      throw connectionError
+      throw toConnectionError(error)
     }
     throw error
   }
@@ -663,8 +678,8 @@ export async function streamAgent({
     throw new Error('Please provide an API key to run this agent.')
   }
 
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    throw new Error('You are offline. Connect to the internet to run AI agents.')
+  if (isBrowserOffline()) {
+    throw new Error(OFFLINE_RUN_MESSAGE)
   }
 
   // Determine the streaming URL
@@ -780,12 +795,7 @@ export async function streamAgent({
       return { content: fullContent, duration, retries: error.retries ?? [] }
     }
     if (isNetworkError(error)) {
-      const connectionError = new Error(
-        "Couldn't reach the API. Check your internet connection and try again.",
-        { cause: error }
-      )
-      connectionError.retries = error.retries ?? []
-      throw connectionError
+      throw toConnectionError(error)
     }
     throw error
   }
@@ -820,9 +830,12 @@ export async function fetchGeminiModels(apiKey) {
       }))
   } catch (error) {
     if (isNetworkError(error)) {
-      throw new Error("Couldn't reach the Gemini API. Check your internet connection and try again.", {
-        cause: error,
-      })
+      throw new Error(
+        "Couldn't reach the Gemini API. Check your internet connection and try again.",
+        {
+          cause: error,
+        }
+      )
     }
     throw error
   }
