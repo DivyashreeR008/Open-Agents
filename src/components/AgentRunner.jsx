@@ -69,6 +69,10 @@ const LOADING_MESSAGES = [
 ]
 
 const MAX_CHAR_LIMIT = 4000 // Character cap configuration
+
+export const AGENT_RUNNER_PROMPT_HISTORY_LABEL = 'Prompt history and favorites'
+export const AGENT_RUNNER_CLEAR_LABEL = 'Clear chat'
+
 export default function AgentRunner({ agent }) {
   const { provider, setProvider, apiKey, setApiKey, saveForSession, setSaveForSession } =
     useApiKey()
@@ -561,19 +565,23 @@ export default function AgentRunner({ agent }) {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
+            type="button"
             onClick={() => setHistoryPanelOpen(true)}
-            title="Prompt History & Favorites"
+            title={AGENT_RUNNER_PROMPT_HISTORY_LABEL}
+            aria-label={AGENT_RUNNER_PROMPT_HISTORY_LABEL}
             className="p-2 dark:text-text-muted text-gray-500 hover:text-black dark:hover:text-white hover:bg-zinc-500/10 transition-colors"
           >
-            <History size={18} />
+            <History size={18} aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={handleClear}
             disabled={!hasInputContent()}
-            title="Clear Chat"
+            title={AGENT_RUNNER_CLEAR_LABEL}
+            aria-label={AGENT_RUNNER_CLEAR_LABEL}
             className="p-2 dark:text-text-muted text-gray-500 hover:text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <Trash2 size={18} />
+            <Trash2 size={18} aria-hidden="true" />
           </button>
         </div>
       </div>

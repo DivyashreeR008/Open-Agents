@@ -3,7 +3,11 @@ import { fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('./OutputRenderer', () => ({ default: () => null }))
 
-import AutomationRunDrawer from './AutomationRunDrawer'
+import AutomationRunDrawer, {
+  AUTOMATION_RUN_CLOSE_LABEL,
+  AUTOMATION_RUN_COPY_LABEL,
+  AUTOMATION_RUN_DOWNLOAD_LABEL,
+} from './AutomationRunDrawer'
 
 const base = {
   id: 'r1',
@@ -31,14 +35,28 @@ describe('AutomationRunDrawer actions', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
     const first = renderRun()
-    fireEvent.click(screen.getByRole('button', { name: 'Copy output' }))
+    fireEvent.click(screen.getByRole('button', { name: AUTOMATION_RUN_COPY_LABEL }))
     expect(writeText).toHaveBeenLastCalledWith('Hello output')
 
     first.unmount()
     writeText.mockClear()
     renderRun({ ...base, output: '', error: 'Boom' })
-    fireEvent.click(screen.getByRole('button', { name: 'Copy output' }))
+    fireEvent.click(screen.getByRole('button', { name: AUTOMATION_RUN_COPY_LABEL }))
     expect(writeText).toHaveBeenLastCalledWith('Boom')
+  })
+
+  it('labels icon actions consistently', () => {
+    renderRun()
+
+    for (const label of [
+      AUTOMATION_RUN_COPY_LABEL,
+      AUTOMATION_RUN_DOWNLOAD_LABEL,
+      AUTOMATION_RUN_CLOSE_LABEL,
+    ]) {
+      const button = screen.getByRole('button', { name: label })
+      expect(button).toHaveAttribute('title', label)
+      expect(button).toHaveAttribute('aria-label', label)
+    }
   })
 
   it('downloads a markdown file with a normalized name and revokes the URL', () => {
@@ -47,7 +65,7 @@ describe('AutomationRunDrawer actions', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     renderRun()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download markdown' }))
+    fireEvent.click(screen.getByRole('button', { name: AUTOMATION_RUN_DOWNLOAD_LABEL }))
 
     expect(createObjectURL).toHaveBeenCalledOnce()
     const blob = createObjectURL.mock.calls[0][0]
@@ -62,7 +80,7 @@ describe('AutomationRunDrawer actions', () => {
     Object.assign(navigator, { clipboard: { writeText } })
     vi.useFakeTimers()
     const { container } = renderRun()
-    const button = screen.getByRole('button', { name: 'Copy output' })
+    const button = screen.getByRole('button', { name: AUTOMATION_RUN_COPY_LABEL })
     expect(container.querySelector('.lucide-check')).toBeNull()
     fireEvent.click(button)
     expect(writeText).toHaveBeenCalledOnce()
