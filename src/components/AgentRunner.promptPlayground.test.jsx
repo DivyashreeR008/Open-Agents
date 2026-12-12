@@ -103,5 +103,4 @@ describe('AgentRunner prompt playground', () => {
     expect(copyButton).toBeDisabled()
     expect(writeText).not.toHaveBeenCalled()
   })
-
 })
