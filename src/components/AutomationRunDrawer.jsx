@@ -21,6 +21,10 @@ import {
 import OutputRenderer from './OutputRenderer'
 import { describeUnexecutedRun, isUnexecutedRun } from '../lib/missedRuns'
 
+export const AUTOMATION_RUN_COPY_LABEL = 'Copy output'
+export const AUTOMATION_RUN_DOWNLOAD_LABEL = 'Download markdown'
+export const AUTOMATION_RUN_CLOSE_LABEL = 'Close run details'
+
 export default function AutomationRunDrawer({ run, isOpen, onClose }) {
   const [copied, setCopied] = useTimedState(false, isOpen && Boolean(run))
   const [copyError, setCopyError] = useState('')
@@ -158,29 +162,34 @@ export default function AutomationRunDrawer({ run, isOpen, onClose }) {
             <button
               type="button"
               onClick={handleCopy}
-              aria-label="Copy output"
+              aria-label={AUTOMATION_RUN_COPY_LABEL}
               className="p-2 text-gray-500 hover:text-black hover:bg-gray-100 dark:hover:bg-surface-hover dark:hover:text-white transition-colors"
-              title="Copy Output"
+              title={AUTOMATION_RUN_COPY_LABEL}
             >
-              {copied ? <Check size={16} className="text-zinc-500" /> : <Copy size={16} />}
+              {copied ? (
+                <Check size={16} className="text-zinc-500" aria-hidden="true" />
+              ) : (
+                <Copy size={16} aria-hidden="true" />
+              )}
             </button>
             <button
               type="button"
               onClick={handleDownload}
-              aria-label="Download markdown"
+              aria-label={AUTOMATION_RUN_DOWNLOAD_LABEL}
               className="p-2 text-gray-500 hover:text-black hover:bg-gray-100 dark:hover:bg-surface-hover dark:hover:text-white transition-colors"
-              title="Download Markdown"
+              title={AUTOMATION_RUN_DOWNLOAD_LABEL}
             >
-              <Download size={16} />
+              <Download size={16} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={onClose}
               data-autofocus
-              aria-label="Close run details"
+              aria-label={AUTOMATION_RUN_CLOSE_LABEL}
+              title={AUTOMATION_RUN_CLOSE_LABEL}
               className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-surface-hover transition-colors"
             >
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
         </div>

@@ -21,7 +21,10 @@ vi.mock('./AgentPreviewPanel', () => ({ default: () => null }))
 vi.mock('./PromptHistoryPanel', () => ({ default: () => null }))
 vi.mock('./ScheduleAgentModal', () => ({ default: () => null }))
 
-import AgentRunner from './AgentRunner'
+import AgentRunner, {
+  AGENT_RUNNER_CLEAR_LABEL,
+  AGENT_RUNNER_PROMPT_HISTORY_LABEL,
+} from './AgentRunner'
 
 const agent = {
   id: 'clear-agent',
@@ -75,5 +78,19 @@ describe('AgentRunner clear', () => {
     expect(screen.getByLabelText('Body')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'alpha' })).not.toHaveTextContent('✓')
     expect(screen.getByRole('button', { name: /run agent/i })).toBeDisabled()
+  })
+
+  it('labels icon-only header buttons with matching title and aria-label', () => {
+    render(
+      <MemoryRouter>
+        <AgentRunner agent={agent} />
+      </MemoryRouter>
+    )
+
+    for (const label of [AGENT_RUNNER_PROMPT_HISTORY_LABEL, AGENT_RUNNER_CLEAR_LABEL]) {
+      const button = screen.getByRole('button', { name: label })
+      expect(button).toHaveAttribute('title', label)
+      expect(button).toHaveAttribute('aria-label', label)
+    }
   })
 })
