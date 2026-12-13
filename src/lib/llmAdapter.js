@@ -1,3 +1,4 @@
+import { recordKeyUsage } from './globalKeys'
 /**
  * LLM Adapter — unified interface for calling OpenAI, Anthropic, and Gemini APIs
  * directly from the browser. No backend required.
@@ -577,6 +578,8 @@ export async function runAgent(
     throw new Error('Please provide an API key to run this agent.')
   }
 
+  recordKeyUsage(provider, apiKey)
+
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new Error('You are offline. Connect to the internet to run AI agents.')
   }
@@ -662,6 +665,8 @@ export async function streamAgent({
   if (!apiKey || apiKey.trim() === '') {
     throw new Error('Please provide an API key to run this agent.')
   }
+
+  recordKeyUsage(provider, apiKey)
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new Error('You are offline. Connect to the internet to run AI agents.')
@@ -820,9 +825,12 @@ export async function fetchGeminiModels(apiKey) {
       }))
   } catch (error) {
     if (isNetworkError(error)) {
-      throw new Error("Couldn't reach the Gemini API. Check your internet connection and try again.", {
-        cause: error,
-      })
+      throw new Error(
+        "Couldn't reach the Gemini API. Check your internet connection and try again.",
+        {
+          cause: error,
+        }
+      )
     }
     throw error
   }

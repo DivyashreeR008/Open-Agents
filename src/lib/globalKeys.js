@@ -5,7 +5,7 @@
  * closes) wrapped with an 8-hour expiry — matching the policy already used in
  * useApiKey.js. They are NOT written to localStorage, which would persist them
  * indefinitely in plaintext and defeat that policy. The non-sensitive
- * default-provider preference stays in localStorage.
+ * default-provider preference and non-secret usage timestamps stay in localStorage.
  *
  * Note: sessionStorage is still readable by injected scripts, so it does not by
  * itself protect keys from XSS — the 8-hour expiry only bounds the exposure
@@ -19,6 +19,8 @@
  *   OpenAgents_openrouter_key
  * Preference name (localStorage):
  *   OpenAgents_default_provider
+ * Non-secret usage metadata (localStorage):
+ *   OpenAgents_key_meta
  */
 
 const KEYS = {
@@ -28,7 +30,10 @@ const KEYS = {
   openrouter: 'OpenAgents_openrouter_key',
 }
 const DEFAULT_PROVIDER_KEY = 'OpenAgents_default_provider'
+const KEY_META_STORAGE_KEY = 'OpenAgents_key_meta'
 const EXPIRY_MS = 8 * 60 * 60 * 1000 // 8 hours, matching useApiKey.js
+const DAY_MS = 24 * 60 * 60 * 1000
+export const STALE_KEY_THRESHOLD_DAYS = 60
 
 function safeStorage(action, fallback = null) {
   try {
@@ -74,14 +79,49 @@ export function getKeyStorageStatus() {
   }
 }
 
+function readAllKeyMeta() {
+  const raw = safeStorage(() => localStorage.getItem(KEY_META_STORAGE_KEY))
+  if (!raw) return {}
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeAllKeyMeta(meta) {
+  const entries = Object.entries(meta || {}).filter(([, v]) => v && typeof v === 'object')
+  if (entries.length === 0) {
+    safeStorage(() => localStorage.removeItem(KEY_META_STORAGE_KEY))
+    return
+  }
+  safeStorage(() =>
+    localStorage.setItem(KEY_META_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)))
+  )
+}
+
+function setProviderMeta(provider, patch) {
+  if (!KEYS[provider]) return
+  const all = readAllKeyMeta()
+  const existing = all[provider] && typeof all[provider] === 'object' ? all[provider] : {}
+  all[provider] = { ...existing, ...patch }
+  writeAllKeyMeta(all)
+}
+
+function removeProviderMeta(provider) {
+  const all = readAllKeyMeta()
+  if (Object.prototype.hasOwnProperty.call(all, provider)) {
+    delete all[provider]
+    writeAllKeyMeta(all)
+  }
+}
+
 /**
  * Read a secret from sessionStorage, honoring its expiry. Also removes any
  * legacy plaintext key an older version may have left in localStorage.
  */
 function readSecret(storageKey) {
-  // Migrate a legacy plaintext key an older version left in localStorage:
-  // move its value into sessionStorage (with a fresh expiry) so the user does
-  // not lose it, then remove the insecure localStorage copy.
   const legacy = safeStorage(() => localStorage.getItem(storageKey))
   if (legacy !== null) {
     safeStorage(() => localStorage.removeItem(storageKey))
@@ -105,8 +145,6 @@ function readSecret(storageKey) {
     }
     return parsed.key
   } catch {
-    // Migrate a plaintext session value left by an older build so it inherits
-    // the same expiry as every other key instead of staying for the whole tab.
     if (raw.trim()) writeSecret(storageKey, raw)
     return raw
   }
@@ -141,9 +179,6 @@ export function getGlobalKeys() {
   }
 
   let defaultProvider = safeStorage(() => localStorage.getItem(DEFAULT_PROVIDER_KEY)) || ''
-  // A default is only meaningful while its provider still has a live key.
-  // Expired or manually removed keys must not leave a preference that points
-  // at a credential no run can use.
   if (defaultProvider && !keys[defaultProvider]?.trim()) {
     safeStorage(() => localStorage.removeItem(DEFAULT_PROVIDER_KEY))
     defaultProvider = ''
@@ -155,14 +190,6 @@ export function getGlobalKeys() {
 /**
  * Save keys. Only saves non-empty values — passing an empty string does NOT
  * overwrite an existing saved key. To explicitly clear a key use clearGlobalKey(provider).
- *
- * An empty `defaultProvider` clears the preference instead of being ignored,
- * which is what the empty option in Settings asks for. The return value lets
- * the caller report what actually happened instead of assuming every field
- * was stored.
- *
- * @param {{ openai?: string, anthropic?: string, gemini?: string, openrouter?: string, defaultProvider?: string }} keys
- * @returns {{ stored: string[], skipped: string[], failed: string[], defaultProvider: string | undefined, defaultProviderFailed: boolean }}
  */
 export function saveGlobalKeys({ openai, anthropic, gemini, openrouter, defaultProvider } = {}) {
   const edits = { openai, anthropic, gemini, openrouter }
@@ -177,8 +204,14 @@ export function saveGlobalKeys({ openai, anthropic, gemini, openrouter, defaultP
       skipped.push(provider)
       return
     }
+    const existingKey = readSecret(KEYS[provider])
     if (writeSecret(KEYS[provider], trimmed)) {
       stored.push(provider)
+      const now = Date.now()
+      const currentMeta = readAllKeyMeta()[provider]
+      if (!currentMeta || existingKey !== trimmed) {
+        setProviderMeta(provider, { savedAt: now, lastUsedAt: null })
+      }
     } else {
       failed.push(provider)
     }
@@ -199,13 +232,117 @@ export function saveGlobalKeys({ openai, anthropic, gemini, openrouter, defaultP
 }
 
 /**
- * Remove a single provider's saved key.
- *
- * Clearing the provider that is currently the default also removes the
- * preference. Callers should not have to remember the second step, and a
- * default that survives its key is guaranteed to break the next run.
- *
- * @param {'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'defaultProvider'} provider
+ * Record when a saved key was last actually used.
+ * Only updates metadata if the provider currently has a saved key (and, when
+ * `apiKey` is supplied, matches that saved key so one-off keys don't mask a
+ * stale saved credential).
+ */
+export function recordKeyUsage(provider, apiKey = null, timestamp = Date.now()) {
+  if (!KEYS[provider]) return false
+  const saved = readSecret(KEYS[provider])
+  if (!saved) return false
+  if (typeof apiKey === 'string' && apiKey.trim() !== '' && apiKey.trim() !== saved.trim()) {
+    return false
+  }
+  const existing = readAllKeyMeta()[provider] || {}
+  setProviderMeta(provider, {
+    savedAt: Number.isFinite(Number(existing.savedAt)) ? Number(existing.savedAt) : timestamp,
+    lastUsedAt: timestamp,
+  })
+  return true
+}
+
+/**
+ * Read non-secret usage timestamps for each provider.
+ * @returns {Record<string, { savedAt: number | null, lastUsedAt: number | null }>}
+ */
+export function getKeyUsageMetadata() {
+  const all = readAllKeyMeta()
+  const result = {}
+  Object.keys(KEYS).forEach((provider) => {
+    const entry = all[provider]
+    if (entry && typeof entry === 'object') {
+      const savedAt = Number(entry.savedAt)
+      const lastUsedAt = Number(entry.lastUsedAt)
+      result[provider] = {
+        savedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : null,
+        lastUsedAt: Number.isFinite(lastUsedAt) && lastUsedAt > 0 ? lastUsedAt : null,
+      }
+    } else {
+      result[provider] = { savedAt: null, lastUsedAt: null }
+    }
+  })
+  return result
+}
+
+function formatAgeDuration(ageMs) {
+  const days = Math.max(0, Math.floor(ageMs / DAY_MS))
+  if (days >= 60) {
+    const months = Math.floor(days / 30)
+    return `${months} ${months === 1 ? 'month' : 'months'}`
+  }
+  if (days >= 14) {
+    const weeks = Math.floor(days / 7)
+    return `${weeks} ${weeks === 1 ? 'week' : 'weeks'}`
+  }
+  if (days >= 1) {
+    return `${days}d`
+  }
+  return 'today'
+}
+
+/**
+ * Format an honest human-readable status label for a saved key's usage history.
+ */
+export function formatLastUsedLabel(meta, now = Date.now()) {
+  if (!meta) return 'Never used'
+  const lastUsedAt = Number(meta.lastUsedAt)
+  if (Number.isFinite(lastUsedAt) && lastUsedAt > 0) {
+    const age = formatAgeDuration(now - lastUsedAt)
+    return age === 'today' ? 'Used today' : `Used ${age} ago`
+  }
+  const savedAt = Number(meta.savedAt)
+  if (Number.isFinite(savedAt) && savedAt > 0) {
+    const idleDays = Math.floor((now - savedAt) / DAY_MS)
+    if (idleDays >= STALE_KEY_THRESHOLD_DAYS) {
+      return `Never used (saved ${formatAgeDuration(now - savedAt)} ago)`
+    }
+  }
+  return 'Never used'
+}
+
+/**
+ * Return saved provider keys that have gone unused for at least `thresholdDays`
+ * (default 60 days / ~2 months).
+ */
+export function getStaleGlobalKeys(thresholdDays = STALE_KEY_THRESHOLD_DAYS, now = Date.now()) {
+  const keys = getGlobalKeys()
+  const metaMap = getKeyUsageMetadata()
+  const thresholdMs = thresholdDays * DAY_MS
+
+  return Object.keys(KEYS)
+    .filter((provider) => Boolean(keys[provider]?.trim()))
+    .map((provider) => {
+      const meta = metaMap[provider] || { savedAt: null, lastUsedAt: null }
+      const referenceTs = meta.lastUsedAt ?? meta.savedAt
+      if (!referenceTs) return null
+      const idleMs = now - referenceTs
+      if (idleMs < thresholdMs) return null
+      return {
+        provider,
+        idleDays: Math.floor(idleMs / DAY_MS),
+        lastUsedAt: meta.lastUsedAt,
+        savedAt: meta.savedAt,
+        statusLabel: meta.lastUsedAt
+          ? `Unused for ${formatAgeDuration(idleMs)}`
+          : `Never used (saved ${formatAgeDuration(idleMs)} ago)`,
+      }
+    })
+    .filter(Boolean)
+}
+
+/**
+ * Remove a single provider's saved key and its usage metadata.
  */
 export function clearGlobalKey(provider) {
   if (provider === 'defaultProvider') {
@@ -216,7 +353,8 @@ export function clearGlobalKey(provider) {
   const storageKey = KEYS[provider]
   if (storageKey) {
     safeStorage(() => sessionStorage.removeItem(storageKey))
-    safeStorage(() => localStorage.removeItem(storageKey)) // clear any legacy leak too
+    safeStorage(() => localStorage.removeItem(storageKey))
+    removeProviderMeta(provider)
   }
 
   if (safeStorage(() => localStorage.getItem(DEFAULT_PROVIDER_KEY)) === provider) {
@@ -225,12 +363,14 @@ export function clearGlobalKey(provider) {
 }
 
 /**
- * Remove all key entries managed by this module (both current and legacy).
+ * Remove all key entries and metadata managed by this module.
  */
 export function clearAllGlobalKeys() {
-  Object.values(KEYS).forEach((k) => {
+  Object.keys(KEYS).forEach((provider) => {
+    const k = KEYS[provider]
     safeStorage(() => sessionStorage.removeItem(k))
     safeStorage(() => localStorage.removeItem(k))
+    removeProviderMeta(provider)
   })
   safeStorage(() => localStorage.removeItem(DEFAULT_PROVIDER_KEY))
 }
