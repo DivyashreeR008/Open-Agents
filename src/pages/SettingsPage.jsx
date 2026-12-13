@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
 import {
   Settings,
   Eye,
@@ -11,6 +10,7 @@ import {
   ShieldCheck,
   KeyRound,
   AlertTriangle,
+  Clock,
 } from 'lucide-react'
 import {
   getGlobalKeys,
@@ -19,6 +19,9 @@ import {
   clearAllGlobalKeys,
   getAvailableProviders,
   getKeyStorageStatus,
+  getKeyUsageMetadata,
+  getStaleGlobalKeys,
+  formatLastUsedLabel,
 } from '../lib/globalKeys'
 import { clearAutomationKeys } from '../lib/automationsService'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
@@ -78,7 +81,6 @@ function formatProviderList(providerIds) {
 export default function SettingsPage() {
   useDocumentTitle('Settings')
 
-  // ── Form state
   const [keys, setKeys] = useState({ openai: '', anthropic: '', gemini: '', openrouter: '' })
   const [defaultProvider, setDefaultProvider] = useState('')
   const [showKey, setShowKey] = useState({
@@ -93,6 +95,8 @@ export default function SettingsPage() {
     gemini: false,
     openrouter: false,
   })
+  const [usageMeta, setUsageMeta] = useState(() => getKeyUsageMetadata())
+  const [staleKeys, setStaleKeys] = useState(() => getStaleGlobalKeys())
   const [saveMessage, setSaveMessage] = useState('')
   const [messageTone, setMessageTone] = useState('success')
   const [announcement, setAnnouncement] = useState('')
@@ -103,6 +107,11 @@ export default function SettingsPage() {
   const clearAllTriggerRef = useRef(null)
   const clearAllConfirmRef = useRef(null)
   const restoreClearAllFocus = useRef(false)
+
+  const refreshUsageState = () => {
+    setUsageMeta(getKeyUsageMetadata())
+    setStaleKeys(getStaleGlobalKeys())
+  }
 
   const showMessage = (message, tone = 'success') => {
     if (messageTimer.current) clearTimeout(messageTimer.current)
@@ -136,7 +145,6 @@ export default function SettingsPage() {
     setConfirmClearAll(false)
   }
 
-  // ── Load from localStorage on mount
   useEffect(() => {
     const stored = getGlobalKeys()
     setKeys({
@@ -152,9 +160,11 @@ export default function SettingsPage() {
       gemini: !!stored.gemini,
       openrouter: !!stored.openrouter,
     })
+    refreshUsageState()
   }, [])
 
   const availableForDefault = getAvailableProviders()
+  const staleProviderSet = new Set(staleKeys.map((entry) => entry.provider))
   const storageWarning = !storageStatus.sessionAvailable
     ? 'API keys cannot be saved because browser storage is unavailable or full. Allow site data for this page or free up space, then reload. You can still enter a key for a single run on an agent page.'
     : !storageStatus.localAvailable
@@ -172,8 +182,6 @@ export default function SettingsPage() {
         ...keys,
         defaultProvider,
       }) || {}
-      // Refresh saved status from the storage layer so the badges reflect what
-      // was actually written, not what the form happened to contain.
       const current = getGlobalKeys()
       setSavedStatus({
         openai: !!current.openai,
@@ -181,6 +189,7 @@ export default function SettingsPage() {
         gemini: !!current.gemini,
         openrouter: !!current.openrouter,
       })
+      refreshUsageState()
       setStorageStatus(getKeyStorageStatus())
 
       const parts = []
@@ -221,8 +230,7 @@ export default function SettingsPage() {
     setKeys((prev) => ({ ...prev, [provider]: '' }))
     setSavedStatus((prev) => ({ ...prev, [provider]: false }))
     setConfirmClearProvider(null)
-    // clearGlobalKey already removes a preference that pointed at this
-    // provider; mirror that in the form state.
+    refreshUsageState()
     if (defaultProvider === provider) {
       setDefaultProvider('')
     }
@@ -239,12 +247,51 @@ export default function SettingsPage() {
     }
   }
 
+  const handleClearStaleKeys = async () => {
+    const targets = staleKeys.map((entry) => entry.provider)
+    if (targets.length === 0) return
+
+    targets.forEach((provider) => clearGlobalKey(provider))
+    setKeys((prev) => {
+      const next = { ...prev }
+      targets.forEach((provider) => {
+        next[provider] = ''
+      })
+      return next
+    })
+    setSavedStatus((prev) => {
+      const next = { ...prev }
+      targets.forEach((provider) => {
+        next[provider] = false
+      })
+      return next
+    })
+    if (targets.includes(defaultProvider)) {
+      setDefaultProvider('')
+    }
+    refreshUsageState()
+
+    try {
+      const counts = await Promise.all(targets.map((provider) => clearAutomationKeys(provider)))
+      const totalJobs = counts.reduce((sum, n) => sum + (Number(n) || 0), 0)
+      const label = formatProviderList(targets)
+      showMessage(
+        totalJobs > 0
+          ? `Removed unused keys (${label}) and ${totalJobs} scheduled job ${totalJobs === 1 ? 'copy' : 'copies'}.`
+          : `Removed unused keys (${label}).`
+      )
+    } catch {
+      showMessage('Removed unused keys, but scheduled job credentials could not be removed.')
+    }
+  }
+
   const handleClearAll = async () => {
     clearAllGlobalKeys()
     setKeys({ openai: '', anthropic: '', gemini: '', openrouter: '' })
     setDefaultProvider('')
     setSavedStatus({ openai: false, anthropic: false, gemini: false, openrouter: false })
     setConfirmClearProvider(null)
+    refreshUsageState()
     closeClearAll()
 
     try {
@@ -308,113 +355,186 @@ export default function SettingsPage() {
           </p>
         </div>
 
-        <div className="divide-y dark:divide-border divide-gray-100">
-          {PROVIDERS.map((p) => (
-            <div key={p.id} className="px-5 py-4">
-              {/* Provider name row */}
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <img
-                    src={p.logo}
-                    alt={p.label}
-                    className={
-                      p.id === 'openrouter'
-                        ? 'w-5 h-5 flex-shrink-0 invert dark:invert-0'
-                        : 'w-5 h-5 flex-shrink-0'
-                    }
-                  />
-                  <span className="text-sm font-semibold dark:text-text-primary text-gray-800">
-                    {p.label} API Key
-                  </span>
-                  {savedStatus[p.id] && (
-                    <span className="flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 bg-zinc-500/10 text-zinc-500 border border-zinc-500/20">
-                      <Check size={9} strokeWidth={3} />
-                      Saved
-                    </span>
-                  )}
-                </div>
-                {savedStatus[p.id] &&
-                  (confirmClearProvider === p.id ? (
-                    <div
-                      className="flex flex-wrap items-center justify-end gap-1.5"
-                      role="group"
-                      aria-label={`Confirm clearing ${p.label} key`}
-                    >
-                      <span className="text-[10px] font-medium text-zinc-500">Clear key?</span>
-                      <button
-                        onClick={() => handleClearKey(p.id)}
-                        aria-label={`Yes, clear ${p.label} key`}
-                        className="px-2 py-1 text-[10px] font-semibold text-zinc-700 transition-colors hover:bg-zinc-500/10 dark:text-zinc-200"
-                      >
-                        Yes, clear
-                      </button>
-                      <button
-                        onClick={() => setConfirmClearProvider(null)}
-                        aria-label={`Cancel clearing ${p.label} key`}
-                        className="px-2 py-1 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-zinc-500/10"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setConfirmClearProvider(p.id)}
-                      aria-label={`Clear ${p.label} key`}
-                      className="flex items-center gap-1 text-[10px] font-medium text-zinc-400 transition-colors hover:bg-zinc-500/10 hover:text-zinc-500 px-2 py-1"
-                    >
-                      <X size={11} />
-                      Clear
-                    </button>
-                  ))}
+        {staleKeys.length > 0 && (
+          <div
+            role="region"
+            aria-label="Unused API keys"
+            className="px-5 py-3.5 border-b border-amber-200/80 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                <Clock size={13} aria-hidden="true" />
+                <span>Unused credentials ({staleKeys.length})</span>
               </div>
-
-              {/* Input row */}
-              <div className="relative">
-                <input
-                  id={`api-key-${p.id}`}
-                  aria-label={`${p.label} API key`}
-                  type={showKey[p.id] ? 'text' : 'password'}
-                  {...apiKeyFieldProps(`api-key-${p.id}`)}
-                  value={keys[p.id]}
-                  onChange={(e) => setKeys((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                  placeholder={savedStatus[p.id] ? '••••••••••••••••••••••••' : p.placeholder}
-                  className="w-full h-9 pl-3 pr-10 text-xs font-mono transition-colors dark:bg-surface-input dark:border-border dark:text-text-primary dark:placeholder:text-text-muted bg-gray-50 border border-gray-200 text-gray-900 placeholder:text-gray-400 focus:ring-1 focus:ring-zinc-500/40 focus:border-zinc-500 outline-none"
-                />
+              {staleKeys.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => toggleShow(p.id)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 dark:text-text-muted text-gray-400 hover:text-black dark:hover:text-white transition-colors"
-                  aria-label={`Show ${p.label} API key`}
-                  aria-pressed={showKey[p.id]}
-                  aria-controls={`api-key-${p.id}`}
-                  title={showKey[p.id] ? `Hide ${p.label} API key` : `Show ${p.label} API key`}
+                  onClick={handleClearStaleKeys}
+                  className="px-2 py-1 text-[11px] font-semibold text-amber-900 border border-amber-300/80 hover:bg-amber-100 dark:text-amber-200 dark:border-amber-800 dark:hover:bg-amber-900/40 transition-colors"
                 >
-                  {showKey[p.id] ? (
-                    <EyeOff size={14} aria-hidden="true" />
-                  ) : (
-                    <Eye size={14} aria-hidden="true" />
-                  )}
+                  Remove all unused
                 </button>
-              </div>
-
-              {/* Description + link */}
-              <div className="flex items-center justify-between mt-1.5">
-                <span className="text-[11px] dark:text-text-muted text-gray-400">
-                  {p.description}
-                </span>
-                <a
-                  href={p.keyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-[11px] font-medium text-zinc-900 dark:text-white hover:underline transition-colors"
-                >
-                  {p.keyLabel}
-                  <ExternalLink size={10} aria-hidden="true" />
-                  <span className="sr-only">(opens in new tab)</span>
-                </a>
-              </div>
+              )}
             </div>
-          ))}
+            <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 mb-2.5">
+              These saved keys have not been used for months. Removing unused credentials keeps your
+              active key set small.
+            </p>
+            <ul className="space-y-1.5">
+              {staleKeys.map((entry) => {
+                const label = PROVIDER_LABEL_BY_ID[entry.provider] || entry.provider
+                return (
+                  <li
+                    key={entry.provider}
+                    className="flex items-center justify-between gap-2 text-xs bg-white/80 dark:bg-surface-card/80 px-2.5 py-1.5 border border-amber-200/70 dark:border-amber-900/50"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-semibold text-gray-800 dark:text-text-primary">
+                        {label}
+                      </span>
+                      <span className="text-[11px] text-amber-800 dark:text-amber-300">
+                        {entry.statusLabel}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleClearKey(entry.provider)}
+                      aria-label={`Remove unused ${label} key`}
+                      className="flex items-center gap-1 text-[11px] font-medium text-amber-900 hover:underline dark:text-amber-200 flex-shrink-0"
+                    >
+                      <Trash2 size={11} aria-hidden="true" />
+                      Remove
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+
+        <div className="divide-y dark:divide-border divide-gray-100">
+          {PROVIDERS.map((p) => {
+            const isStale = savedStatus[p.id] && staleProviderSet.has(p.id)
+            const lastUsedLabel = savedStatus[p.id] ? formatLastUsedLabel(usageMeta[p.id]) : ''
+
+            return (
+              <div key={p.id} className="px-5 py-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <img
+                      src={p.logo}
+                      alt={p.label}
+                      className={
+                        p.id === 'openrouter'
+                          ? 'w-5 h-5 flex-shrink-0 invert dark:invert-0'
+                          : 'w-5 h-5 flex-shrink-0'
+                      }
+                    />
+                    <span className="text-sm font-semibold dark:text-text-primary text-gray-800">
+                      {p.label} API Key
+                    </span>
+                    {savedStatus[p.id] && (
+                      <>
+                        <span className="flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 bg-zinc-500/10 text-zinc-500 border border-zinc-500/20">
+                          <Check size={9} strokeWidth={3} />
+                          Saved
+                        </span>
+                        <span
+                          className={`flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 border ${
+                            isStale
+                              ? 'bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-300'
+                              : 'bg-zinc-500/5 text-zinc-500 border-zinc-500/15'
+                          }`}
+                        >
+                          <Clock size={9} aria-hidden="true" />
+                          {lastUsedLabel}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {savedStatus[p.id] &&
+                    (confirmClearProvider === p.id ? (
+                      <div
+                        className="flex flex-wrap items-center justify-end gap-1.5"
+                        role="group"
+                        aria-label={`Confirm clearing ${p.label} key`}
+                      >
+                        <span className="text-[10px] font-medium text-zinc-500">Clear key?</span>
+                        <button
+                          onClick={() => handleClearKey(p.id)}
+                          aria-label={`Yes, clear ${p.label} key`}
+                          className="px-2 py-1 text-[10px] font-semibold text-zinc-700 transition-colors hover:bg-zinc-500/10 dark:text-zinc-200"
+                        >
+                          Yes, clear
+                        </button>
+                        <button
+                          onClick={() => setConfirmClearProvider(null)}
+                          aria-label={`Cancel clearing ${p.label} key`}
+                          className="px-2 py-1 text-[10px] font-medium text-zinc-500 transition-colors hover:bg-zinc-500/10"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmClearProvider(p.id)}
+                        aria-label={`Clear ${p.label} key`}
+                        className="flex items-center gap-1 text-[10px] font-medium text-zinc-400 transition-colors hover:bg-zinc-500/10 hover:text-zinc-500 px-2 py-1"
+                      >
+                        <X size={11} />
+                        Clear
+                      </button>
+                    ))}
+                </div>
+
+                {/* Input row */}
+                <div className="relative">
+                  <input
+                    id={`api-key-${p.id}`}
+                    aria-label={`${p.label} API key`}
+                    type={showKey[p.id] ? 'text' : 'password'}
+                    {...apiKeyFieldProps(`api-key-${p.id}`)}
+                    value={keys[p.id]}
+                    onChange={(e) => setKeys((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                    placeholder={savedStatus[p.id] ? '••••••••••••••••••••••••' : p.placeholder}
+                    className="w-full h-9 pl-3 pr-10 text-xs font-mono transition-colors dark:bg-surface-input dark:border-border dark:text-text-primary dark:placeholder:text-text-muted bg-gray-50 border border-gray-200 text-gray-900 placeholder:text-gray-400 focus:ring-1 focus:ring-zinc-500/40 focus:border-zinc-500 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => toggleShow(p.id)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 dark:text-text-muted text-gray-400 hover:text-black dark:hover:text-white transition-colors"
+                    aria-label={`Show ${p.label} API key`}
+                    aria-pressed={showKey[p.id]}
+                    aria-controls={`api-key-${p.id}`}
+                    title={showKey[p.id] ? `Hide ${p.label} API key` : `Show ${p.label} API key`}
+                  >
+                    {showKey[p.id] ? (
+                      <EyeOff size={14} aria-hidden="true" />
+                    ) : (
+                      <Eye size={14} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Description + link */}
+                <div className="flex items-center justify-between mt-1.5">
+                  <span className="text-[11px] dark:text-text-muted text-gray-400">
+                    {p.description}
+                  </span>
+                  <a
+                    href={p.keyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-[11px] font-medium text-zinc-900 dark:text-white hover:underline transition-colors"
+                  >
+                    {p.keyLabel}
+                    <ExternalLink size={10} aria-hidden="true" />
+                    <span className="sr-only">(opens in new tab)</span>
+                  </a>
+                </div>
+              </div>
+            )
+          })}
         </div>
 
         {/* Save button */}
