@@ -233,12 +233,6 @@ export default function AgentRunner({ agent }) {
     return text.trim().split(/\s+/).filter(Boolean).length
   }
 
-  const getTokenCount = (text) => {
-    if (!text) return 0
-    // A rough but highly accurate standard estimate: 1 token ≈ 4 characters
-    return Math.ceil(text.length / 4)
-  }
-
   const toggleMultiselect = (id, option) => {
     setInputs((prev) => {
       const current = prev[id] || []
@@ -730,9 +724,13 @@ export default function AgentRunner({ agent }) {
 
                         {/* Dynamic Live Counter Metric Footer Grid */}
                         <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 px-1 text-[11px] text-gray-400 dark:text-text-muted mt-1.5 w-full">
-                          <div className="flex gap-2 font-medium">
+                          <div className="flex flex-wrap items-center gap-2 font-medium">
                             <span>📝 Words: {getWordCount(inputs[input.id])}</span>
-                            <span>🪙 Est. Tokens: {getTokenCount(inputs[input.id])}</span>
+                            <TokenCounter
+                              value={inputs[input.id] || ''}
+                              modelId={selectedModel}
+                              scope="this input"
+                            />
                           </div>
                           <span className="flex items-center gap-1 self-end">
                             <span
@@ -752,8 +750,6 @@ export default function AgentRunner({ agent }) {
                             </span>
                           </span>
                         </div>
-
-                        <TokenCounter value={inputs[input.id] || ''} modelId={selectedModel} />
                       </div>
                     )}
 
@@ -786,7 +782,11 @@ export default function AgentRunner({ agent }) {
                             maxLength={MAX_CHAR_LIMIT}
                             showLimit
                           />
-                          <TokenCounter value={inputs[input.id] || ''} modelId={selectedModel} />
+                          <TokenCounter
+                            value={inputs[input.id] || ''}
+                            modelId={selectedModel}
+                            scope="this input"
+                          />
                         </div>
                       </div>
                     )}
@@ -901,7 +901,11 @@ export default function AgentRunner({ agent }) {
                       </label>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <TokenCounter value={customPrompt} modelId={selectedModel} />
+                        <TokenCounter
+                          value={customPrompt}
+                          modelId={selectedModel}
+                          scope="the system instruction"
+                        />
                         <CharCounter value={customPrompt} maxLength={MAX_CHAR_LIMIT} showLimit />
 
                         {/* Copy button - always visible */}
@@ -1058,7 +1062,9 @@ export default function AgentRunner({ agent }) {
                   <button
                     onClick={handleRun}
                     disabled={!canRun() || isOffline}
-                    title={isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined}
+                    title={
+                      isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined
+                    }
                     className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
                   >
                     <Zap size={16} />

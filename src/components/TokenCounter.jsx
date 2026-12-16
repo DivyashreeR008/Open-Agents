@@ -1,13 +1,15 @@
 import { useTokenCounter } from '../lib/useTokenCounter'
 import { getContextWindow } from '../lib/modelPricing'
 
-export default function TokenCounter({ value = '', modelId = '' }) {
+export default function TokenCounter({ value = '', modelId = '', scope = '' }) {
   const { tokens, isEstimating } = useTokenCounter(value)
   const contextWindow = getContextWindow(modelId)
 
   const ratio = contextWindow > 0 ? tokens / contextWindow : 0
   const isNearLimit = ratio > 0.7
   const isOverLimit = ratio > 0.95
+
+  const scopeSuffix = scope ? ` in ${scope}` : ''
 
   const colorClass = isOverLimit
     ? 'text-zinc-900 dark:text-white'
@@ -21,7 +23,7 @@ export default function TokenCounter({ value = '', modelId = '' }) {
       aria-live="polite"
       aria-atomic="true"
       aria-busy={isEstimating}
-      aria-label={`Estimated ${tokens.toLocaleString()} tokens${contextWindow > 0 ? ` of ${contextWindow.toLocaleString()}` : ''}${isEstimating ? ', updating' : ''}`}
+      aria-label={`Estimated ${tokens.toLocaleString()} tokens${scopeSuffix}${contextWindow > 0 ? ` of ${contextWindow.toLocaleString()}` : ''}${isEstimating ? ', updating' : ''}`}
       className={`inline-flex items-center gap-1 text-[11px] font-medium transition-colors ${colorClass}`}
     >
       <svg
