@@ -157,9 +157,11 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
         <FolderPlus size={13} />
       </button>
       <button
+        type="button"
         onClick={handleFavorite}
         className={`btn-icon h-6 w-6 ${favorited ? 'text-zinc-400' : ''}`}
         aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
+        aria-pressed={favorited}
         title={favorited ? 'Remove from favorites' : 'Add to favorites'}
       >
         <Star size={13} className={favorited ? 'fill-zinc-400' : ''} />

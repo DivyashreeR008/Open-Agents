@@ -54,7 +54,18 @@ export default function AutomationDetailPage() {
   const [runs, setRuns] = useState([])
   const [emailLogs, setEmailLogs] = useState([])
   const [activeTab, setActiveTab] = useState('history') // history | config | emails
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const tabOrder = ['history', 'config', 'emails']
+  const tabLabels = {
+    history: 'Execution History',
+    config: 'Agent Configuration',
+    emails: 'Email & Delivery Logs',
+  }
+
+  const selectTab = (nextTab) => {
+    setActiveTab(nextTab)
+    setSelectionAnnouncement(`Showing ${tabLabels[nextTab]} tab.`)
+  }
 
   const handleTabKeyDown = (event, index) => {
     let nextIndex = index
@@ -66,7 +77,7 @@ export default function AutomationDetailPage() {
 
     event.preventDefault()
     const nextTab = tabOrder[nextIndex]
-    setActiveTab(nextTab)
+    selectTab(nextTab)
     requestAnimationFrame(() => document.getElementById(`automation-tab-${nextTab}`)?.focus())
   }
   const [isRunning, setIsRunning] = useState(false)
@@ -127,8 +138,10 @@ export default function AutomationDetailPage() {
   }
 
   const handleToggle = async () => {
+    const wasEnabled = Boolean(automation.enabled)
     await toggleAutomation(automation.id)
     reloadData()
+    setSelectionAnnouncement(wasEnabled ? 'Autopilot paused.' : 'Autopilot resumed.')
   }
 
   const handleDelete = async () => {
@@ -267,7 +280,10 @@ export default function AutomationDetailPage() {
             </button>
 
             <button
+              type="button"
               onClick={handleToggle}
+              aria-label={automation.enabled ? 'Pause Autopilot' : 'Resume Autopilot'}
+              aria-pressed={Boolean(automation.enabled)}
               className="p-2 border dark:border-border border-gray-200 hover:bg-gray-50 dark:hover:bg-surface-hover text-gray-600 dark:text-gray-300 transition-colors"
               title={automation.enabled ? 'Pause Autopilot' : 'Resume Autopilot'}
             >
@@ -344,7 +360,7 @@ export default function AutomationDetailPage() {
           aria-controls="automation-panel-history"
           tabIndex={activeTab === 'history' ? 0 : -1}
           onKeyDown={(event) => handleTabKeyDown(event, 0)}
-          onClick={() => setActiveTab('history')}
+          onClick={() => selectTab('history')}
           className={`px-4 py-3 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === 'history'
               ? 'border-zinc-900 text-zinc-900 dark:border-white dark:text-white'
@@ -363,7 +379,7 @@ export default function AutomationDetailPage() {
           aria-controls="automation-panel-config"
           tabIndex={activeTab === 'config' ? 0 : -1}
           onKeyDown={(event) => handleTabKeyDown(event, 1)}
-          onClick={() => setActiveTab('config')}
+          onClick={() => selectTab('config')}
           className={`px-4 py-3 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === 'config'
               ? 'border-zinc-900 text-zinc-900 dark:border-white dark:text-white'
@@ -382,7 +398,7 @@ export default function AutomationDetailPage() {
           aria-controls="automation-panel-emails"
           tabIndex={activeTab === 'emails' ? 0 : -1}
           onKeyDown={(event) => handleTabKeyDown(event, 2)}
-          onClick={() => setActiveTab('emails')}
+          onClick={() => selectTab('emails')}
           className={`px-4 py-3 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === 'emails'
               ? 'border-zinc-900 text-zinc-900 dark:border-white dark:text-white'
@@ -393,6 +409,9 @@ export default function AutomationDetailPage() {
           <span>Email & Delivery Logs</span>
         </button>
       </div>
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
 
       {/* Tab 1: Execution History Table */}
       {activeTab === 'history' && (

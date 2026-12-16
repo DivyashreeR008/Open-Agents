@@ -96,6 +96,7 @@ export default function HomePage() {
   const recommendationWizardHeroTriggerRef = useRef(null)
   const recommendationWizardReturnFocusRef = useRef(null)
   const [viewMode, setViewMode] = useState('index')
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const { collections, getAgentCollectionId } = useCollections()
 
@@ -117,8 +118,20 @@ export default function HomePage() {
   }
 
   const setSearchQuery = (value) => updateFilter('q', value)
-  const setSelectedCategory = (value) => updateFilter('category', value)
-  const setSelectedProvider = (value) => updateFilter('provider', value)
+  const setSelectedCategory = (value) => {
+    updateFilter('category', value)
+    setSelectionAnnouncement(
+      value ? `Filtered by category ${value}.` : 'Category filter cleared, showing all.'
+    )
+  }
+  const setSelectedProvider = (value) => {
+    updateFilter('provider', value)
+    setSelectionAnnouncement(
+      value
+        ? `Filtered by provider ${providerLabels[value] || value}.`
+        : 'Provider filter cleared, showing all.'
+    )
+  }
 
   // ── First-time banner: show only if no global keys saved and not dismissed
   const [showBanner, setShowBanner] = useState(() => {
@@ -364,6 +377,7 @@ export default function HomePage() {
       },
       { replace: true }
     )
+    setSelectionAnnouncement('All filters cleared.')
   }
 
   const trimmedSearchQuery = searchQuery.trim()
@@ -557,7 +571,10 @@ export default function HomePage() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setViewMode(id)}
+                  onClick={() => {
+                    setViewMode(id)
+                    setSelectionAnnouncement(`Switched to ${id} view.`)
+                  }}
                   aria-pressed={viewMode === id}
                   aria-label={label}
                   title={label}
@@ -573,7 +590,11 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div
+            role="group"
+            aria-label="Filter by category"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
             <span className="eyebrow mr-1 shrink-0">Category</span>
             {dropdownOptions.map((option) => (
               <RailOption
@@ -587,7 +608,11 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div
+            role="group"
+            aria-label="Filter by provider"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
             <span className="eyebrow mr-1 shrink-0">Provider</span>
             {providerOptions.map((option) => (
               <RailOption
@@ -655,6 +680,9 @@ export default function HomePage() {
             className="sr-only"
           >
             {resultsStatus}
+          </p>
+          <p aria-live="polite" aria-atomic="true" className="sr-only">
+            {selectionAnnouncement}
           </p>
 
           {agentsLoading ? (

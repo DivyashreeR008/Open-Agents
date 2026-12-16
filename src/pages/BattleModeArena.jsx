@@ -201,6 +201,7 @@ export default function BattleModeArena() {
   const [firstFinisher, setFirstFinisher] = useState(null)
   // Flips to true once all four are done, triggers the reveal animation
   const [revealTriggered, setRevealTriggered] = useState(false)
+  const [modeAnnouncement, setModeAnnouncement] = useState('')
 
   const allDone = PROVIDERS.every(
     (p) => results[p.id].status === 'done' || results[p.id].status === 'failed'
@@ -386,6 +387,9 @@ export default function BattleModeArena() {
     const normalized = normalizeBattleExecutionMode(nextMode)
     setExecutionMode(normalized)
     setBattleExecutionMode(normalized)
+    setModeAnnouncement(
+      `Execution mode set to ${normalized === EXECUTION_MODES.SEQUENTIAL ? 'Sequential' : 'Parallel'}.`
+    )
 
     if (normalized === EXECUTION_MODES.PARALLEL) {
       const runId = runGenerationRef.current
@@ -565,6 +569,9 @@ export default function BattleModeArena() {
                 Sequential
               </button>
             </div>
+            <p aria-live="polite" aria-atomic="true" className="sr-only">
+              {modeAnnouncement}
+            </p>
             <button
               type="button"
               onClick={() => startBattle(executionMode, { resetResults: true })}
