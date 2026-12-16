@@ -12,6 +12,7 @@ import {
   Settings,
   PanelLeft,
   ExternalLink,
+  Check,
 } from 'lucide-react'
 
 import GitHubIcon from './GitHubIcon'
@@ -337,14 +338,17 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                       role="menuitemradio"
                       aria-checked={themeMode === value}
                       onClick={() => chooseTheme(value)}
-                      className={`flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs transition-colors ${
+                      className={`flex w-full items-center gap-2 border px-2 py-1.5 text-left text-xs transition-colors ${
                         themeMode === value
-                          ? 'bg-zinc-500/10 font-semibold text-zinc-900 dark:text-text-primary'
-                          : 'text-zinc-600 hover:bg-zinc-500/10 dark:text-text-secondary'
+                          ? 'border-zinc-900 bg-zinc-500/10 font-semibold text-zinc-900 dark:border-white dark:text-text-primary'
+                          : 'border-transparent text-zinc-600 hover:bg-zinc-500/10 dark:text-text-secondary'
                       }`}
                     >
                       <Icon size={13} aria-hidden="true" />
-                      {label}
+                      <span className="flex-1">{label}</span>
+                      {themeMode === value && (
+                        <Check size={12} className="shrink-0" aria-hidden="true" />
+                      )}
                     </button>
                   ))}
                 </div>

@@ -94,7 +94,7 @@ export default function AgentPreviewPanel({ agent }) {
                   </p>
                 )}
               </div>
-              <span className="shrink-0 text-[10px] font-medium px-2 py-0.5 whitespace-nowrap dark:bg-surface-hover dark:text-text-secondary bg-gray-100 text-gray-500">
+              <span className="shrink-0 text-[10px] font-medium px-2 py-0.5 whitespace-nowrap border border-zinc-300 dark:border-border dark:bg-surface-hover dark:text-text-secondary bg-gray-100 text-gray-500">
                 {typeLabels[input.type] || input.type || 'Unknown type'}
               </span>
             </div>

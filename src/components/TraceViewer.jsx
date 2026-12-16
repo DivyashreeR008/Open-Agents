@@ -64,7 +64,7 @@ function TraceStep({ step, index, defaultOpen }) {
           </span>
           <span className="text-[11px] dark:text-text-muted text-gray-400">{step.stepType}</span>
         </div>
-        <span className="flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium dark:bg-surface-hover dark:text-text-secondary bg-gray-100 text-gray-600">
+        <span className="flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium border border-zinc-300 dark:border-border dark:bg-surface-hover dark:text-text-secondary bg-gray-100 text-gray-600">
           <Timer size={11} aria-hidden="true" />
           {formatDuration(step.durationMs)}
         </span>

@@ -861,3 +861,126 @@ textarea::placeholder {
   color: var(--text-placeholder) !important;
   opacity: 1;
 }
+
+/* ==========================================================================
+   Forced Colors (Windows High Contrast / OS forced-colors modes)
+   Respect system palettes while ensuring controls, toggles, badges, and
+   state differences remain visible via borders, shapes, and system colors.
+   ========================================================================== */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .btn-primary {
+    border: 1px solid ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+
+  .btn-primary:hover:not(:disabled),
+  .btn-secondary:hover:not(:disabled),
+  .btn-ghost:hover:not(:disabled),
+  .btn-icon:hover:not(:disabled) {
+    border-color: Highlight;
+    color: Highlight;
+  }
+
+  .chip,
+  .badge {
+    border: 1px solid CanvasText;
+    color: CanvasText;
+  }
+
+  .chip-active,
+  .nav-row-active,
+  .rail-link-active,
+  [role='option'][aria-selected='true'],
+  [role='menuitemradio'][aria-checked='true'],
+  [aria-pressed='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+    outline: 1px solid Highlight;
+  }
+
+  [role='tab'] {
+    border-bottom: 2px solid transparent;
+  }
+
+  [role='tab'][aria-selected='true'] {
+    border-bottom-color: Highlight;
+    color: Highlight;
+    font-weight: 700;
+  }
+
+  [role='progressbar'],
+  .forced-colors-bar {
+    border: 1px solid CanvasText;
+    background-color: Canvas;
+  }
+
+  [role='progressbar'] > div,
+  .forced-colors-bar-fill,
+  .battle-progress-fill {
+    background-image: none !important;
+    background-color: Highlight !important;
+  }
+
+  .forced-colors-dot {
+    border: 1px solid CanvasText;
+    background-color: CanvasText;
+  }
+
+  .forced-colors-heatmap-cell {
+    border: 1px solid GrayText;
+    background-color: Canvas;
+  }
+
+  .forced-colors-heatmap-cell[data-heatmap-level='1'] {
+    border: 2px solid CanvasText;
+    background-color: Canvas;
+  }
+
+  .forced-colors-heatmap-cell[data-heatmap-level='2'] {
+    border: 2px solid Highlight;
+    background-color: Canvas;
+  }
+
+  .forced-colors-heatmap-cell[data-heatmap-level='3'] {
+    border: 2px solid Highlight;
+    background-color: Highlight;
+  }
+
+  mark {
+    background-color: Mark;
+    color: MarkText;
+  }
+
+  /* Custom peer toggle switch track and thumb */
+  .forced-colors-switch-track {
+    border: 2px solid ButtonText;
+    background-color: ButtonFace;
+  }
+
+  .forced-colors-switch-track::after {
+    border: 2px solid ButtonText;
+    background-color: ButtonText;
+  }
+
+  input:checked + .forced-colors-switch-track {
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  input:checked + .forced-colors-switch-track::after {
+    border-color: HighlightText;
+    background-color: HighlightText;
+  }
+
+  input:focus-visible + .forced-colors-switch-track {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

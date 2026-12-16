@@ -137,17 +137,21 @@ export default function RecommendationWizardStep({
       helper="Optional: choose any that apply and add a short goal."
     >
       <div className="flex flex-wrap gap-2">
-        {EXTRA_PREFERENCE_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={preferences.extraPreferences.includes(option.id)}
-            onClick={() => toggleExtraPreference(option.id)}
-            className={` border px-3 py-2 text-xs font-semibold transition-colors ${preferences.extraPreferences.includes(option.id) ? 'border-zinc-900 bg-zinc-900/5 text-zinc-900 dark:border-white dark:bg-white/10 dark:text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-zinc-400 dark:bg-surface-card dark:border-border dark:text-text-secondary dark:hover:border-zinc-400'}`}
-          >
-            {option.label}
-          </button>
-        ))}
+        {EXTRA_PREFERENCE_OPTIONS.map((option) => {
+          const isSelected = preferences.extraPreferences.includes(option.id)
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => toggleExtraPreference(option.id)}
+              className={`inline-flex items-center gap-1.5 border px-3 py-2 text-xs font-semibold transition-colors ${isSelected ? 'border-2 border-zinc-900 bg-zinc-900/5 text-zinc-900 dark:border-white dark:bg-white/10 dark:text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-zinc-400 dark:bg-surface-card dark:border-border dark:text-text-secondary dark:hover:border-zinc-400'}`}
+            >
+              {isSelected && <Check size={12} aria-hidden="true" />}
+              <span>{option.label}</span>
+            </button>
+          )
+        })}
       </div>
       <label className="block mt-4">
         <span className="text-xs font-semibold text-gray-700 dark:text-text-primary">

@@ -141,7 +141,7 @@ export default function AutomationRunDrawer({ run, isOpen, onClose }) {
                   {unexecuted ? 'Scheduled Run Details' : 'Run Execution Details'}
                 </h3>
                 <span
-                  className={`text-[10px] font-bold px-2 py-0.5 uppercase ${
+                  className={`text-[10px] font-bold px-2 py-0.5 uppercase border border-zinc-400/30 dark:border-border ${
                     run.status === 'success'
                       ? 'bg-zinc-500/15 text-zinc-500'
                       : run.status === 'running'

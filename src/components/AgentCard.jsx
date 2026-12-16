@@ -210,7 +210,10 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
             title={provider.label}
             className="badge hidden max-w-[160px] shrink-0 items-center gap-1.5 sm:inline-flex"
           >
-            <span className={`h-1.5 w-1.5 shrink-0 ${provider.dot}`} aria-hidden="true" />
+            <span
+              className={`forced-colors-dot h-1.5 w-1.5 shrink-0 ${provider.dot}`}
+              aria-hidden="true"
+            />
             <span className="truncate">
               <HighlightedText text={provider.label} query={query} />
             </span>
@@ -275,7 +278,10 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
             title={provider.label}
             className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-[10px] text-zinc-400 dark:text-text-muted"
           >
-            <span className={`h-1.5 w-1.5 shrink-0 ${provider.dot}`} aria-hidden="true" />
+            <span
+              className={`forced-colors-dot h-1.5 w-1.5 shrink-0 ${provider.dot}`}
+              aria-hidden="true"
+            />
             <span className="truncate">
               <HighlightedText text={provider.label} query={query} />
             </span>

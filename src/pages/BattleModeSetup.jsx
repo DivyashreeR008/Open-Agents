@@ -1,6 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Swords, ArrowLeft, Key, Eye, EyeOff, ChevronDown, Search, AlertCircle } from 'lucide-react'
+import {
+  Swords,
+  ArrowLeft,
+  Key,
+  Eye,
+  EyeOff,
+  ChevronDown,
+  Search,
+  AlertCircle,
+  Check,
+} from 'lucide-react'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
@@ -145,14 +155,15 @@ function InputField({ input, value, onChange }) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggle(opt)}
-                className={`px-3 py-1 text-xs font-medium border transition-colors duration-150
+                className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium border transition-colors duration-150
                   ${
                     active
-                      ? 'bg-zinc-400/20 border-zinc-400/60 text-zinc-300'
+                      ? 'border-2 bg-zinc-400/20 border-zinc-400/60 text-zinc-300 font-semibold'
                       : 'bg-gray-800/60 border-gray-700 dark:text-text-muted text-gray-500 hover:border-gray-500 hover:text-gray-300'
                   }`}
               >
-                {opt}
+                {active && <Check size={12} aria-hidden="true" />}
+                <span>{opt}</span>
               </button>
             )
           })}
@@ -594,11 +605,16 @@ export default function BattleModeSetup() {
                   onClick={() => handleExecutionModeChange(EXECUTION_MODES.PARALLEL)}
                   className={`text-left px-4 py-3 border transition-colors duration-150 ${
                     executionMode === EXECUTION_MODES.PARALLEL
-                      ? 'bg-zinc-400/20 border-zinc-400/60 text-white'
+                      ? 'border-2 bg-zinc-400/20 border-zinc-400/60 text-white'
                       : 'bg-gray-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
                   }`}
                 >
-                  <div className="text-xs font-semibold uppercase tracking-wide">Parallel</div>
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide">
+                    <span>Parallel</span>
+                    {executionMode === EXECUTION_MODES.PARALLEL && (
+                      <Check size={13} aria-hidden="true" />
+                    )}
+                  </div>
                   <div className="text-[11px] text-gray-400 mt-0.5">
                     Run configured providers simultaneously
                   </div>
@@ -609,11 +625,16 @@ export default function BattleModeSetup() {
                   onClick={() => handleExecutionModeChange(EXECUTION_MODES.SEQUENTIAL)}
                   className={`text-left px-4 py-3 border transition-colors duration-150 ${
                     executionMode === EXECUTION_MODES.SEQUENTIAL
-                      ? 'bg-zinc-400/20 border-zinc-400/60 text-white'
+                      ? 'border-2 bg-zinc-400/20 border-zinc-400/60 text-white'
                       : 'bg-gray-800/60 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
                   }`}
                 >
-                  <div className="text-xs font-semibold uppercase tracking-wide">Sequential</div>
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide">
+                    <span>Sequential</span>
+                    {executionMode === EXECUTION_MODES.SEQUENTIAL && (
+                      <Check size={13} aria-hidden="true" />
+                    )}
+                  </div>
                   <div className="text-[11px] text-gray-400 mt-0.5">
                     Run one after another (rate-limit safe)
                   </div>

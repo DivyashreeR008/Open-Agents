@@ -593,7 +593,7 @@ export default function WorkflowRunner() {
                       {step.agentName}
                     </span>
                     {step.branchLabel && step.kind !== 'conditional' && (
-                      <span className="max-w-full [overflow-wrap:anywhere] px-1.5 py-0.5 text-[10px] font-medium bg-zinc-500/10 text-zinc-900 dark:text-white">
+                      <span className="max-w-full [overflow-wrap:anywhere] px-1.5 py-0.5 text-[10px] font-medium border border-zinc-400/30 dark:border-border bg-zinc-500/10 text-zinc-900 dark:text-white">
                         {step.branchLabel}
                       </span>
                     )}

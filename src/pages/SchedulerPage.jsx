@@ -137,8 +137,10 @@ export default function SchedulerPage() {
                 <div className="flex items-center gap-3 p-4">
                   {/* Toggle */}
                   <button
+                    type="button"
+                    aria-pressed={job.enabled}
                     onClick={() => toggleJob(job.id)}
-                    className={`flex-shrink-0 transition-colors ${job.enabled ? 'text-zinc-900 dark:text-white' : 'dark:text-text-muted text-gray-300'}`}
+                    className={`flex-shrink-0 border border-transparent p-0.5 transition-colors ${job.enabled ? 'text-zinc-900 dark:text-white' : 'dark:text-text-muted text-gray-300'}`}
                     title={job.enabled ? 'Disable' : 'Enable'}
                   >
                     {job.enabled ? <ToggleRight size={22} /> : <ToggleLeft size={22} />}
@@ -150,11 +152,11 @@ export default function SchedulerPage() {
                       <span className="text-sm font-semibold dark:text-text-primary text-gray-900 truncate">
                         {job.label}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 dark:bg-surface-hover bg-gray-100 dark:text-text-muted text-gray-500">
+                      <span className="text-[10px] px-1.5 py-0.5 border border-zinc-300 dark:border-border dark:bg-surface-hover bg-gray-100 dark:text-text-muted text-gray-500">
                         {scheduleLabel}
                       </span>
                       {!job.enabled && (
-                        <span className="text-[10px] px-1.5 py-0.5 bg-gray-200 text-gray-500 dark:bg-surface-hover dark:text-text-muted">
+                        <span className="text-[10px] px-1.5 py-0.5 border border-dashed border-zinc-400 dark:border-border bg-gray-200 text-gray-500 dark:bg-surface-hover dark:text-text-muted">
                           Paused
                         </span>
                       )}

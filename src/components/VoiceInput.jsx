@@ -214,17 +214,17 @@ export default function VoiceInput({
         title={isRecording ? 'Stop recording' : 'Start voice input'}
         aria-label={isRecording ? 'Stop voice input' : 'Start voice input'}
         aria-pressed={isRecording}
-        className={`absolute z-10 flex items-center justify-center w-7 h-7 transition-colors
+        className={`absolute z-10 flex items-center justify-center w-7 h-7 border transition-colors
         ${
           isRecording
-            ? 'text-zinc-500 bg-zinc-500/10 hover:bg-zinc-500/20'
-            : 'text-gray-400 hover:text-black dark:hover:text-white hover:bg-zinc-500/10 dark:text-text-muted'
+            ? 'border-zinc-900 dark:border-white text-zinc-500 bg-zinc-500/10 hover:bg-zinc-500/20'
+            : 'border-transparent text-gray-400 hover:text-black dark:hover:text-white hover:bg-zinc-500/10 dark:text-text-muted'
         }
         disabled:opacity-40 disabled:cursor-not-allowed
         ${className}`}
       >
         {isRecording && (
-          <span className="absolute inline-flex h-full w-full bg-zinc-500/30 animate-ping" />
+          <span className="absolute inline-flex h-full w-full bg-zinc-500/30 animate-ping forced-colors:hidden" />
         )}
         {isRecording ? (
           <MicOff size={14} className="relative" />
