@@ -1058,7 +1058,9 @@ export default function AgentRunner({ agent }) {
                   <button
                     onClick={handleRun}
                     disabled={!canRun() || isOffline}
-                    title={isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined}
+                    title={
+                      isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined
+                    }
                     className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
                   >
                     <Zap size={16} />

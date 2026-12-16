@@ -820,9 +820,12 @@ export async function fetchGeminiModels(apiKey) {
       }))
   } catch (error) {
     if (isNetworkError(error)) {
-      throw new Error("Couldn't reach the Gemini API. Check your internet connection and try again.", {
-        cause: error,
-      })
+      throw new Error(
+        "Couldn't reach the Gemini API. Check your internet connection and try again.",
+        {
+          cause: error,
+        }
+      )
     }
     throw error
   }
