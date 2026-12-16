@@ -226,15 +226,15 @@ export default function AutomationDetailPage() {
                   {automation.name}
                 </h1>
                 <span
-                  className={`text-[10px] font-bold px-2.5 py-0.5 uppercase ${
+                  className={`text-[10px] font-bold px-2.5 py-0.5 uppercase border ${
                     automation.enabled
-                      ? 'bg-zinc-500/15 text-zinc-500'
-                      : 'bg-gray-200 dark:bg-gray-800 text-gray-500'
+                      ? 'border-zinc-500/40 bg-zinc-500/15 text-zinc-500 dark:border-border'
+                      : 'border-dashed border-zinc-400/60 bg-gray-200 dark:bg-gray-800 text-gray-500 dark:border-border'
                   }`}
                 >
                   {automation.enabled ? 'Active' : 'Paused'}
                 </span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 bg-zinc-500/10 text-zinc-900 dark:text-white">
+                <span className="text-[10px] font-semibold px-2 py-0.5 border border-zinc-400/30 dark:border-border bg-zinc-500/10 text-zinc-900 dark:text-white">
                   {automation.schedule} ({automation.cron})
                 </span>
               </div>
@@ -666,7 +666,7 @@ export default function AutomationDetailPage() {
                           To: {log.to} • {formatDate(log.sentAt)}
                         </p>
                       </div>
-                      <span className="px-2 py-0.5 text-[10px] font-bold bg-zinc-500/15 text-zinc-500">
+                      <span className="px-2 py-0.5 text-[10px] font-bold border border-zinc-400/30 dark:border-border bg-zinc-500/15 text-zinc-500">
                         {log.status}
                       </span>
                     </div>

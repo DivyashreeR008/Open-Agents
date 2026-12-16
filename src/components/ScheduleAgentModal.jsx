@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { X, Clock, Zap, AlertCircle, ShieldCheck, Mail, Lock } from 'lucide-react'
+import { X, Clock, Zap, AlertCircle, ShieldCheck, Mail, Lock, Check } from 'lucide-react'
 import { SCHEDULE_PRESETS, createAutomation } from '../lib/automationsService'
 import { MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
@@ -195,22 +195,26 @@ export default function ScheduleAgentModal({
               Run Frequency
             </label>
             <div className="grid grid-cols-3 gap-2">
-              {SCHEDULE_PRESETS.map((opt) => (
-                <button
-                  type="button"
-                  key={opt.value}
-                  onClick={() => setSchedule(opt.value)}
-                  aria-pressed={schedule === opt.value}
-                  className={`py-2 text-xs font-medium border transition-colors
+              {SCHEDULE_PRESETS.map((opt) => {
+                const isSelected = schedule === opt.value
+                return (
+                  <button
+                    type="button"
+                    key={opt.value}
+                    onClick={() => setSchedule(opt.value)}
+                    aria-pressed={isSelected}
+                    className={`flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-medium border transition-colors
                     ${
-                      schedule === opt.value
-                        ? 'border-zinc-900 bg-zinc-500/10 text-zinc-900 dark:border-white dark:text-white font-semibold'
+                      isSelected
+                        ? 'border-2 border-zinc-900 bg-zinc-500/10 text-zinc-900 dark:border-white dark:text-white font-semibold'
                         : 'dark:border-border dark:text-text-secondary dark:hover:border-zinc-400 border-gray-200 text-gray-600'
                     }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+                  >
+                    {isSelected && <Check size={12} className="shrink-0" aria-hidden="true" />}
+                    <span>{opt.label}</span>
+                  </button>
+                )
+              })}
             </div>
           </div>
 

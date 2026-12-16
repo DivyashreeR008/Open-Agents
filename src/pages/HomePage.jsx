@@ -71,10 +71,10 @@ function RailOption({ selected, onClick, children }) {
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`shrink-0 px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors ${
+      className={`shrink-0 border px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors ${
         selected
-          ? 'bg-black text-white dark:bg-white dark:text-black'
-          : 'text-zinc-500 hover:text-black dark:text-text-muted dark:hover:text-white'
+          ? 'border-black bg-black font-semibold text-white underline underline-offset-4 dark:border-white dark:bg-white dark:text-black'
+          : 'border-transparent text-zinc-500 hover:text-black dark:text-text-muted dark:hover:text-white'
       }`}
     >
       {children}
@@ -561,10 +561,10 @@ export default function HomePage() {
                   aria-pressed={viewMode === id}
                   aria-label={label}
                   title={label}
-                  className={`inline-flex h-8 w-8 items-center justify-center transition-colors ${
+                  className={`inline-flex h-8 w-8 items-center justify-center border transition-colors ${
                     viewMode === id
-                      ? 'bg-black text-white dark:bg-white dark:text-black'
-                      : 'text-zinc-400 hover:text-black dark:text-text-muted dark:hover:text-white'
+                      ? 'border-black bg-black text-white dark:border-white dark:bg-white dark:text-black'
+                      : 'border-transparent text-zinc-400 hover:text-black dark:text-text-muted dark:hover:text-white'
                   }`}
                 >
                   <Icon size={14} />

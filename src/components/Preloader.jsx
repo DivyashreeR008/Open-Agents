@@ -217,7 +217,7 @@ export default function Preloader({ onFinish }) {
             </div>
 
             <div
-              className="mb-3 h-1 w-full overflow-hidden rounded-full bg-white/10"
+              className="mb-3 h-1 w-full overflow-hidden rounded-full border border-white/25 bg-white/10"
               role="progressbar"
               aria-label="Loading Open Agents"
               aria-valuemin={0}

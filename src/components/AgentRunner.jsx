@@ -598,23 +598,31 @@ export default function AgentRunner({ agent }) {
       </div>
 
       {/* Code / Preview Toggle */}
-      <div className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200">
+      <div
+        role="group"
+        aria-label="View mode"
+        className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200"
+      >
         <button
+          type="button"
+          aria-pressed={viewMode === 'code'}
           onClick={() => setViewMode('code')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`px-3 py-1.5 text-xs font-semibold border transition-colors ${
             viewMode === 'code'
-              ? 'bg-black dark:bg-white text-white dark:text-black '
-              : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
+              ? 'border-black bg-black dark:border-white dark:bg-white text-white dark:text-black underline underline-offset-4'
+              : 'border-transparent dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
           }`}
         >
           Code
         </button>
         <button
+          type="button"
+          aria-pressed={viewMode === 'preview'}
           onClick={() => setViewMode('preview')}
-          className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`px-3 py-1.5 text-xs font-semibold border transition-colors ${
             viewMode === 'preview'
-              ? 'bg-black dark:bg-white text-white dark:text-black '
-              : 'dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
+              ? 'border-black bg-black dark:border-white dark:bg-white text-white dark:text-black underline underline-offset-4'
+              : 'border-transparent dark:text-text-secondary text-gray-500 hover:dark:text-text-primary hover:text-gray-900'
           }`}
         >
           Preview
@@ -642,13 +650,15 @@ export default function AgentRunner({ agent }) {
           {supportsBatchMode && (
             <div className="flex items-center gap-2 mb-4">
               <button
+                type="button"
+                aria-pressed={batchMode}
                 onClick={() => setBatchMode((prev) => !prev)}
                 title="Run this agent across multiple inputs at once"
                 className={`flex items-center gap-2 h-8 px-3 text-sm font-semibold
               transition-colors duration-200
                 ${
                   batchMode
-                    ? 'bg-zinc-400 text-black hover:bg-zinc-300 shadow-panel border border-zinc-500/30'
+                    ? 'bg-zinc-400 text-black hover:bg-zinc-300 shadow-panel border-2 border-zinc-900 dark:border-white'
                     : 'bg-white dark:bg-surface-card border border-gray-200 dark:border-border text-gray-700 dark:text-text-primary hover:border-zinc-400 dark:hover:border-zinc-500'
                 }`}
               >
@@ -809,11 +819,13 @@ export default function AgentRunner({ agent }) {
                           return (
                             <button
                               key={opt}
+                              type="button"
+                              aria-pressed={selected}
                               onClick={() => toggleMultiselect(input.id, opt)}
                               className={`px-3 py-1.5 text-xs font-medium transition-colors border
                         ${
                           selected
-                            ? 'bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white'
+                            ? 'border-2 bg-zinc-900/10 text-zinc-900 border-zinc-900 dark:bg-white/10 dark:text-white dark:border-white font-semibold'
                             : 'dark:bg-surface-input dark:text-text-secondary dark:border-border dark:hover:border-zinc-400 bg-gray-50 text-gray-500 border-gray-200 hover:border-zinc-400/60'
                         }`}
                             >
@@ -1058,7 +1070,9 @@ export default function AgentRunner({ agent }) {
                   <button
                     onClick={handleRun}
                     disabled={!canRun() || isOffline}
-                    title={isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined}
+                    title={
+                      isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined
+                    }
                     className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
                   >
                     <Zap size={16} />

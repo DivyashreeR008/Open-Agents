@@ -16,6 +16,7 @@ import {
   HeartPulse,
   ShieldCheck,
   Gamepad2,
+  Check,
 } from 'lucide-react'
 import { useAgents } from '../lib/useAgents'
 
@@ -179,10 +180,12 @@ export default function SuiteWizard({ suite, onBack }) {
   // ── Badge colour based on match %
   const badgeClass = (pct, answeredCount) => {
     if (answeredCount === 0)
-      return 'bg-gray-100 text-gray-500 dark:bg-surface-hover dark:text-text-muted'
-    if (pct >= 80) return 'bg-zinc-100 text-zinc-700 dark:bg-zinc-900/30 dark:text-zinc-400'
-    if (pct >= 60) return 'bg-zinc-100 text-zinc-700 dark:bg-zinc-900/30 dark:text-zinc-400'
-    return 'bg-gray-100 text-gray-500 dark:bg-surface-hover dark:text-text-muted'
+      return 'border border-gray-300 bg-gray-100 text-gray-500 dark:border-border dark:bg-surface-hover dark:text-text-muted'
+    if (pct >= 80)
+      return 'border border-zinc-400 bg-zinc-100 text-zinc-700 dark:border-zinc-500 dark:bg-zinc-900/30 dark:text-zinc-400'
+    if (pct >= 60)
+      return 'border border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-600 dark:bg-zinc-900/30 dark:text-zinc-400'
+    return 'border border-gray-300 bg-gray-100 text-gray-500 dark:border-border dark:bg-surface-hover dark:text-text-muted'
   }
 
   // ─────────────────────────────────────────────────────
@@ -365,7 +368,7 @@ export default function SuiteWizard({ suite, onBack }) {
 
       {/* Progress bar */}
       <div
-        className="w-full h-1.5 bg-gray-200 dark:bg-surface-hover mb-2 overflow-hidden"
+        className="w-full h-1.5 border border-zinc-300 bg-gray-200 dark:border-border dark:bg-surface-hover mb-2 overflow-hidden"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
@@ -396,26 +399,32 @@ export default function SuiteWizard({ suite, onBack }) {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
-          {options.map((opt, idx) => (
-            <button
-              key={idx}
-              data-option="true"
-              data-index={idx}
-              onClick={() => {
-                const updated = [...answers]
-                updated[step] = idx
-                setAnswers(updated)
-              }}
-              className={`text-left px-4 py-3.5 border text-sm font-medium transition-all duration-150
+          {options.map((opt, idx) => {
+            const isSelected = answers[step] === idx
+            return (
+              <button
+                key={idx}
+                type="button"
+                data-option="true"
+                data-index={idx}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  const updated = [...answers]
+                  updated[step] = idx
+                  setAnswers(updated)
+                }}
+                className={`flex items-center justify-between gap-2 text-left px-4 py-3.5 border text-sm font-medium transition-all duration-150
               ${
-                answers[step] === idx
-                  ? 'border-zinc-900 bg-zinc-900/5 dark:bg-white/10 dark:border-white text-zinc-900 dark:text-white'
+                isSelected
+                  ? 'border-2 border-zinc-900 bg-zinc-900/5 dark:bg-white/10 dark:border-white text-zinc-900 dark:text-white font-semibold'
                   : 'dark:bg-surface-card dark:border-border dark:text-text-primary dark:hover:border-zinc-400 bg-white border-gray-200 text-gray-700 hover:border-zinc-400/60'
               }`}
-            >
-              {opt?.label || 'Untitled option'}
-            </button>
-          ))}
+              >
+                {opt?.label || 'Untitled option'}
+                {isSelected && <Check size={14} className="shrink-0" aria-hidden="true" />}
+              </button>
+            )
+          })}
         </div>
       )}
 

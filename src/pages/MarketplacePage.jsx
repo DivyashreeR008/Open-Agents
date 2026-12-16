@@ -583,7 +583,7 @@ function ListingCard({ listing, onImport, onRate, imported, userVote }) {
         </div>
         <span
           title={listing.category}
-          className="max-w-full truncate flex-shrink-0 px-2 py-0.5 text-[10px] font-medium bg-zinc-500/10 text-zinc-900 dark:text-white"
+          className="max-w-full truncate flex-shrink-0 px-2 py-0.5 text-[10px] font-medium border border-zinc-400/30 dark:border-border bg-zinc-500/10 text-zinc-900 dark:text-white"
         >
           {listing.category}
         </span>
@@ -598,7 +598,7 @@ function ListingCard({ listing, onImport, onRate, imported, userVote }) {
           {(listing.tags || []).map((tag) => (
             <span
               key={tag}
-              className="flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] dark:bg-surface-hover dark:text-text-secondary bg-gray-100 text-gray-600"
+              className="flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] border border-zinc-300 dark:border-border dark:bg-surface-hover dark:text-text-secondary bg-gray-100 text-gray-600"
             >
               <Tag size={9} />
               {tag}

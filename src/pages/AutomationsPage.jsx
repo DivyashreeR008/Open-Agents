@@ -206,11 +206,12 @@ export default function AutomationsPage() {
           )}
 
           <button
+            type="button"
             onClick={() => {
               setEditingAutomation(null)
               setIsCreateModalOpen(true)
             }}
-            className="h-8 px-3 text-xs font-bold text-white bg-zinc-500 hover:bg-zinc-400 shadow-panel transition-colors flex items-center gap-2"
+            className="h-8 px-3 text-xs font-bold text-white bg-zinc-500 border border-zinc-600 hover:bg-zinc-400 dark:border-zinc-400 shadow-panel transition-colors flex items-center gap-2"
           >
             <Plus size={16} />
             Schedule New Agent
@@ -229,7 +230,7 @@ export default function AutomationsPage() {
               <h4 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100">
                 Device-bound Encrypted Key Storage
               </h4>
-              <span className="text-[10px] font-semibold px-2 py-0.2 bg-zinc-500/20 text-zinc-500">
+              <span className="text-[10px] font-semibold px-2 py-0.5 border border-zinc-400/30 dark:border-border bg-zinc-500/20 text-zinc-500">
                 Active Protection
               </span>
             </div>
@@ -446,19 +447,19 @@ export default function AutomationsPage() {
                   <div className="flex items-center justify-between gap-3 mb-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 uppercase ${
+                        className={`text-[10px] font-bold px-2.5 py-0.5 uppercase border ${
                           auto.enabled
-                            ? 'bg-zinc-500/15 text-zinc-500'
-                            : 'bg-gray-200 dark:bg-gray-800 text-gray-500'
+                            ? 'border-zinc-500/40 bg-zinc-500/15 text-zinc-500 dark:border-border'
+                            : 'border-dashed border-zinc-400/60 bg-gray-200 dark:bg-gray-800 text-gray-500 dark:border-border'
                         }`}
                       >
                         {auto.enabled ? 'Active' : 'Paused'}
                       </span>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 bg-zinc-500/10 text-zinc-900 dark:text-white">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 border border-zinc-400/30 dark:border-border bg-zinc-500/10 text-zinc-900 dark:text-white">
                         {auto.schedule} ({auto.cron})
                       </span>
                       {auto.emailNotification && (
-                        <span className="text-[10px] font-semibold px-2 py-0.5 bg-zinc-500/10 text-zinc-500 flex items-center gap-1">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 border border-zinc-400/30 dark:border-border bg-zinc-500/10 text-zinc-500 flex items-center gap-1">
                           <Mail size={10} /> Email
                         </span>
                       )}
@@ -470,8 +471,10 @@ export default function AutomationsPage() {
                     </div>
 
                     <button
+                      type="button"
+                      aria-pressed={auto.enabled}
                       onClick={() => handleToggle(auto.id)}
-                      className={`transition-colors ${auto.enabled ? 'text-zinc-900 dark:text-white' : 'text-gray-300 dark:text-gray-600'}`}
+                      className={`border border-transparent p-0.5 transition-colors ${auto.enabled ? 'text-zinc-900 dark:text-white' : 'text-gray-300 dark:text-gray-600'}`}
                       title={auto.enabled ? 'Pause Autopilot' : 'Resume Autopilot'}
                     >
                       {auto.enabled ? <ToggleRight size={24} /> : <ToggleLeft size={24} />}

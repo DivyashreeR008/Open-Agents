@@ -75,6 +75,13 @@ function pluralize(count, singular, plural = `${singular}s`) {
 }
 
 // ── Heatmap intensity ───────────────────────────────────────────────────────
+function getHeatmapLevel(count) {
+  if (count === 0) return 0
+  if (count <= 2) return 1
+  if (count <= 5) return 2
+  return 3
+}
+
 function getHeatmapIntensity(count) {
   if (count === 0) return 'bg-gray-100 dark:bg-white/5'
   if (count <= 2) return 'bg-zinc-200 dark:bg-zinc-500/25'
@@ -427,11 +434,11 @@ function PageHeader({ onClear, hasData, timeRange, setTimeRange }) {
                 aria-pressed={selected}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setTimeRange(range.value)}
-                className={`px-2.5 py-1 text-[10px] font-semibold transition-colors duration-200
+                className={`border px-2.5 py-1 text-[10px] font-semibold transition-colors duration-200
                   ${
                     selected
-                      ? 'bg-black text-white dark:bg-white dark:text-black'
-                      : 'text-gray-500 dark:text-text-muted hover:text-gray-700 dark:hover:text-text-primary'
+                      ? 'border-black bg-black text-white underline underline-offset-4 dark:border-white dark:bg-white dark:text-black'
+                      : 'border-transparent text-gray-500 dark:text-text-muted hover:text-gray-700 dark:hover:text-text-primary'
                   }`}
               >
                 {range.label}
@@ -594,7 +601,8 @@ function ActivityHeatmap({ data, timeRangeLabel }) {
             {week.map((day) => (
               <div
                 key={day.date}
-                className={`h-[14px] w-[14px] transition-all duration-300 ${getHeatmapIntensity(day.count)}`}
+                data-heatmap-level={getHeatmapLevel(day.count)}
+                className={`forced-colors-heatmap-cell h-[14px] w-[14px] transition-all duration-300 ${getHeatmapIntensity(day.count)}`}
                 title={`${day.date}: ${pluralize(day.count, 'run')}`}
                 role="img"
                 tabIndex={0}
@@ -627,7 +635,11 @@ function ActivityHeatmap({ data, timeRangeLabel }) {
             'bg-zinc-400 dark:bg-zinc-500/50',
             'bg-zinc-600 dark:bg-zinc-400/80',
           ].map((cls, i) => (
-            <div key={i} className={`h-[10px] w-[10px] -[2px] ${cls}`} />
+            <div
+              key={i}
+              data-heatmap-level={i}
+              className={`forced-colors-heatmap-cell h-[10px] w-[10px] -[2px] ${cls}`}
+            />
           ))}
         </div>
         <span className="text-[10px] dark:text-text-muted text-gray-400">More</span>
@@ -676,9 +688,12 @@ function TopAgentsChart({ agents, totalRuns, timeRangeLabel, navigate }) {
                     {sharePct !== null ? ` (${sharePct}% of total runs)` : ''}, view agent details
                   </span>
                 </div>
-                <div aria-hidden="true" className="h-2 bg-gray-100 dark:bg-white/5 overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="forced-colors-bar h-2 bg-gray-100 dark:bg-white/5 overflow-hidden"
+                >
                   <div
-                    className="h-full bg-zinc-400 group-hover:bg-zinc-300 transition-[width,background-color] duration-700 ease-out"
+                    className="forced-colors-bar-fill h-full bg-zinc-400 group-hover:bg-zinc-300 transition-[width,background-color] duration-700 ease-out"
                     style={{
                       width: `${pct}%`,
                       animationDelay: `${i * 80}ms`,
@@ -766,7 +781,7 @@ function ProviderDonut({ data, total, timeRangeLabel }) {
       <div aria-hidden="true" className="flex flex-wrap justify-center gap-x-3 gap-y-1">
         {segments.map((seg) => (
           <div key={seg.name} className="flex items-center gap-1.5">
-            <div className="w-2 h-2 " style={{ backgroundColor: seg.color }} />
+            <div className="forced-colors-dot w-2 h-2" style={{ backgroundColor: seg.color }} />
             <span className="text-[10px] font-medium dark:text-text-secondary text-gray-500">
               {seg.label} ({seg.pct}%)
             </span>
@@ -813,9 +828,12 @@ function CategoryBars({ data, timeRangeLabel }) {
                     <span className="sr-only"> runs</span>
                   </span>
                 </div>
-                <div aria-hidden="true" className="h-2 bg-gray-100 dark:bg-white/5 overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="forced-colors-bar h-2 bg-gray-100 dark:bg-white/5 overflow-hidden"
+                >
                   <div
-                    className={`h-full ${gradient} transition-[width,background-color] duration-700 ease-out`}
+                    className={`forced-colors-bar-fill h-full ${gradient} transition-[width,background-color] duration-700 ease-out`}
                     style={{ width: `${pct}%`, animationDelay: `${i * 60}ms` }}
                   />
                 </div>
@@ -943,7 +961,7 @@ function RecentTimeline({ runs, timeRangeLabel, navigate }) {
             {/* Timeline dot */}
             <div aria-hidden="true" className="relative flex-shrink-0">
               <div
-                className="w-2.5 h-2.5 ring-2 ring-white dark:ring-surface"
+                className="forced-colors-dot w-2.5 h-2.5 ring-2 ring-white dark:ring-surface"
                 style={{ backgroundColor: providerInfo.color }}
               />
               {i < runs.length - 1 && (

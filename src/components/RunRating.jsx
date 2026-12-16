@@ -3,11 +3,11 @@ import { ThumbsUp, ThumbsDown } from 'lucide-react'
 import { useAgentRatings } from '../lib/useAgentRatings.js'
 
 const BUTTON_BASE =
-  'flex items-center justify-center p-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-600 dark:focus-visible:outline-zinc-300'
+  'flex items-center justify-center border p-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-600 dark:focus-visible:outline-zinc-300'
 const BUTTON_IDLE =
-  'text-gray-500 hover:text-zinc-700 hover:bg-zinc-500/10 dark:text-gray-400 dark:hover:text-zinc-200'
+  'border-transparent text-gray-500 hover:text-zinc-700 hover:bg-zinc-500/10 dark:text-gray-400 dark:hover:text-zinc-200'
 const BUTTON_SELECTED =
-  'bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200'
+  'border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 dark:border-white dark:bg-white dark:text-black dark:hover:bg-zinc-200'
 
 export default function RunRating({ agentId, runId }) {
   const { rateAgent, getRunVote } = useAgentRatings()

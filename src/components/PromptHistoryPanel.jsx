@@ -21,7 +21,7 @@ function PromptItem({ entry, now, onUse, onToggleFavorite, onDelete, onCopy, cop
           {entry.agentName && (
             <span
               title={entry.agentName}
-              className="min-w-0 truncate px-1.5 py-0.5 dark:bg-surface-hover bg-gray-100"
+              className="min-w-0 truncate px-1.5 py-0.5 border border-zinc-300 dark:border-border dark:bg-surface-hover bg-gray-100"
             >
               {entry.agentName}
             </span>

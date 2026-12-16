@@ -544,24 +544,30 @@ export default function BattleModeArena() {
                 type="button"
                 aria-pressed={executionMode === EXECUTION_MODES.PARALLEL}
                 onClick={() => handleExecutionModeChange(EXECUTION_MODES.PARALLEL)}
-                className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-colors ${
                   executionMode === EXECUTION_MODES.PARALLEL
-                    ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white'
+                    ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white underline underline-offset-4'
                     : 'dark:text-text-muted text-gray-700 hover:dark:text-white hover:text-gray-900'
                 }`}
               >
+                {executionMode === EXECUTION_MODES.PARALLEL && (
+                  <Check size={12} aria-hidden="true" />
+                )}
                 Parallel
               </button>
               <button
                 type="button"
                 aria-pressed={executionMode === EXECUTION_MODES.SEQUENTIAL}
                 onClick={() => handleExecutionModeChange(EXECUTION_MODES.SEQUENTIAL)}
-                className={`px-3 py-1.5 text-xs font-semibold border-l dark:border-border border-gray-300 transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border-l dark:border-border border-gray-300 transition-colors ${
                   executionMode === EXECUTION_MODES.SEQUENTIAL
-                    ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white'
+                    ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white underline underline-offset-4'
                     : 'dark:text-text-muted text-gray-700 hover:dark:text-white hover:text-gray-900'
                 }`}
               >
+                {executionMode === EXECUTION_MODES.SEQUENTIAL && (
+                  <Check size={12} aria-hidden="true" />
+                )}
                 Sequential
               </button>
             </div>
@@ -871,7 +877,7 @@ export default function BattleModeArena() {
                         <span className="text-xs dark:text-text-muted text-gray-700 font-medium">
                           {isStillFighting ? 'Still fighting...' : `${prov.label} is generating...`}
                         </span>
-                        <div className="relative w-full max-w-[200px] h-1.5 bg-gray-800/60 overflow-hidden mt-1">
+                        <div className="relative w-full max-w-[200px] h-1.5 border border-gray-500/60 bg-gray-800/60 overflow-hidden mt-1 forced-colors-bar">
                           <div
                             className="battle-progress-fill"
                             style={{

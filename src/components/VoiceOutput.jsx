@@ -152,13 +152,13 @@ export default function VoiceOutput({ text, lang, rate = 1, pitch = 1 }) {
         }
         aria-pressed={isActive}
         className={[
-          'flex items-center justify-center w-8 h-8 transition-all duration-200',
+          'flex items-center justify-center w-8 h-8 border transition-all duration-200',
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1',
           !isSupported || !text
-            ? 'opacity-40 cursor-not-allowed text-gray-400'
+            ? 'border-transparent opacity-40 cursor-not-allowed text-gray-400'
             : isActive
-              ? 'bg-zinc-400 text-white shadow-panel hover:bg-zinc-300 focus-visible:ring-zinc-400'
-              : 'bg-gray-100 text-gray-600 hover:bg-zinc-50 hover:text-zinc-700 focus-visible:ring-zinc-400 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-zinc-500/15 dark:hover:text-zinc-300',
+              ? 'border-2 border-zinc-900 dark:border-white bg-zinc-400 text-white shadow-panel hover:bg-zinc-300 focus-visible:ring-zinc-400'
+              : 'border-transparent bg-gray-100 text-gray-600 hover:bg-zinc-50 hover:text-zinc-700 focus-visible:ring-zinc-400 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-zinc-500/15 dark:hover:text-zinc-300',
         ].join(' ')}
       >
         {isSpeaking ? (

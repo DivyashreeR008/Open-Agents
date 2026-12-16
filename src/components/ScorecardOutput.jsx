@@ -193,9 +193,9 @@ export default function ScorecardOutput({ data }) {
                         {criterionScore === null ? 'Not scored' : `${criterionScore}/100`}
                       </span>
                     </div>
-                    <div className="w-full h-2 dark:bg-surface-input bg-gray-100 overflow-hidden">
+                    <div className="forced-colors-bar w-full h-2 dark:bg-surface-input bg-gray-100 overflow-hidden">
                       <div
-                        className={`h-full transition-all duration-700 ease-out ${criterionTone.bar}`}
+                        className={`forced-colors-bar-fill h-full transition-all duration-700 ease-out ${criterionTone.bar}`}
                         style={{ width: `${criterionScore ?? 0}%` }}
                       />
                     </div>

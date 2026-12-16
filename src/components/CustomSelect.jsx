@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 
 // custom select component with consistent app-wide styling
 export default function CustomSelect({
@@ -161,7 +161,10 @@ export default function CustomSelect({
       >
         <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
           {selectedIcon}
-          <span title={typeof selectedLabel === 'string' ? selectedLabel : undefined} className="truncate">
+          <span
+            title={typeof selectedLabel === 'string' ? selectedLabel : undefined}
+            className="truncate"
+          >
             {selectedLabel}
           </span>
         </span>
@@ -197,17 +200,18 @@ export default function CustomSelect({
                 aria-selected={isSelected}
                 onClick={() => handleSelect(val)}
                 onKeyDown={(e) => handleOptionKeyDown(e, val)}
-                className={`w-full flex items-center gap-2 px-3 py-2 text-sm transition-colors duration-150 text-left
+                className={`w-full flex items-center gap-2 border px-3 py-2 text-sm transition-colors duration-150 text-left
                   text-gray-700 dark:text-text-secondary
                   focus:outline-none focus:ring-2 focus:ring-zinc-500/40
                   ${
                     isSelected
-                      ? accentItem
-                      : 'dark:hover:bg-surface-hover dark:hover:text-text-primary hover:bg-gray-50 hover:text-gray-900'
+                      ? `border-zinc-900 dark:border-white ${accentItem}`
+                      : 'border-transparent dark:hover:bg-surface-hover dark:hover:text-text-primary hover:bg-gray-50 hover:text-gray-900'
                   }`}
               >
                 {icon}
-                <span className="truncate">{optLabel}</span>
+                <span className="min-w-0 flex-1 truncate">{optLabel}</span>
+                {isSelected && <Check size={13} className="shrink-0" aria-hidden="true" />}
               </button>
             )
           })}

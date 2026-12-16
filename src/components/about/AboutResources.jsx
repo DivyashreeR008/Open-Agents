@@ -84,7 +84,7 @@ export default function AboutResources() {
                   <div className="p-2.5 bg-zinc-500/10 text-zinc-600 dark:text-zinc-300 transition-transform">
                     <Icon size={20} />
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 dark:bg-white/10 bg-gray-100 dark:text-text-secondary text-gray-600">
+                  <span className="text-[10px] font-bold px-2 py-0.5 border border-zinc-300 dark:border-border dark:bg-white/10 bg-gray-100 dark:text-text-secondary text-gray-600">
                     {res.tag}
                   </span>
                 </div>

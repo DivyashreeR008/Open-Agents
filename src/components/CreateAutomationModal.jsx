@@ -301,6 +301,7 @@ export default function CreateAutomationModal({
                       <button
                         type="button"
                         key={a.id}
+                        aria-pressed={selectedAgentId === a.id}
                         onClick={() => setSelectedAgentId(a.id)}
                         className={`p-2.5 text-left text-xs transition-colors border flex items-start justify-between gap-2
                           ${
@@ -353,7 +354,7 @@ export default function CreateAutomationModal({
                     </p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 text-[10px] font-semibold bg-zinc-500/15 text-zinc-900 dark:text-white shrink-0 ml-2">
+                <span className="px-2 py-0.5 text-[10px] font-semibold bg-zinc-500/15 border border-zinc-400/30 dark:border-border text-zinc-900 dark:text-white shrink-0 ml-2">
                   {selectedAgent.category}
                 </span>
               </div>
@@ -432,27 +433,36 @@ export default function CreateAutomationModal({
               Recurring Autopilot Interval
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {SCHEDULE_PRESETS.map((preset) => (
-                <button
-                  type="button"
-                  key={preset.value}
-                  onClick={() => setSchedule(preset.value)}
-                  className={`p-3 border text-left transition-colors relative
+              {SCHEDULE_PRESETS.map((preset) => {
+                const isSelected = schedule === preset.value
+                return (
+                  <button
+                    type="button"
+                    key={preset.value}
+                    aria-pressed={isSelected}
+                    onClick={() => setSchedule(preset.value)}
+                    className={`p-3 border text-left transition-colors relative
                     ${
-                      schedule === preset.value
-                        ? 'border-zinc-900 dark:border-white bg-zinc-500/10 dark:bg-zinc-500/15 text-zinc-900 dark:text-white font-semibold'
+                      isSelected
+                        ? 'border-2 border-zinc-900 dark:border-white bg-zinc-500/10 dark:bg-zinc-500/15 text-zinc-900 dark:text-white font-semibold'
                         : 'border-gray-200 dark:border-border/80 dark:bg-surface-card bg-white text-gray-700 dark:text-gray-300 hover:border-zinc-400 dark:hover:border-zinc-400'
                     }`}
-                >
-                  <p className="text-xs font-bold">{preset.label}</p>
-                  <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
-                    {preset.description}
-                  </p>
-                  <span className="inline-block mt-2 font-mono text-[9px] px-1.5 py-0.5 bg-black/10 dark:bg-white/10">
-                    {preset.cron}
-                  </span>
-                </button>
-              ))}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <p className="text-xs font-bold">{preset.label}</p>
+                      {isSelected && (
+                        <CheckCircle2 size={13} className="shrink-0" aria-hidden="true" />
+                      )}
+                    </div>
+                    <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
+                      {preset.description}
+                    </p>
+                    <span className="inline-block mt-2 font-mono text-[9px] px-1.5 py-0.5 border border-zinc-400/30 dark:border-white/20 bg-black/10 dark:bg-white/10">
+                      {preset.cron}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
 
             <div className="pt-3">
@@ -535,7 +545,7 @@ export default function CreateAutomationModal({
                   Device-encrypted {providerLabel} Key
                 </span>
               </div>
-              <span className="text-[10px] font-semibold px-2 py-0.5 bg-zinc-500/20 text-zinc-400">
+              <span className="text-[10px] font-semibold px-2 py-0.5 border border-zinc-400/30 dark:border-border bg-zinc-500/20 text-zinc-400">
                 AES-GCM Protected
               </span>
             </div>
@@ -596,7 +606,7 @@ export default function CreateAutomationModal({
                   onChange={(e) => setEmailNotification(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:h-4 after:w-4 after:transition-all dark:border-gray-600 peer-checked:bg-zinc-900 dark:peer-checked:bg-white"></div>
+                <div className="forced-colors-switch-track w-9 h-5 border border-zinc-400 bg-gray-200 peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-zinc-500 peer dark:bg-gray-700 dark:border-zinc-500 peer-checked:border-zinc-900 dark:peer-checked:border-white peer-checked:after:translate-x-full peer-checked:after:border-white dark:peer-checked:after:bg-black dark:peer-checked:after:border-black after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-500 dark:after:border-zinc-700 after:border after:h-4 after:w-4 after:transition-all peer-checked:bg-zinc-900 dark:peer-checked:bg-white"></div>
               </label>
             </div>
 
