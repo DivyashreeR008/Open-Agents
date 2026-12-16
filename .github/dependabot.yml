@@ -23,6 +23,16 @@ updates:
       major-dependencies:
         update-types:
           - 'major'
+    ignore:
+      # eslint-plugin-react@7 still declares support for ESLint up to the 9.x
+      # line, so an ESLint 10 major leaves `npm ci` unable to resolve peers.
+      # Remove these ignores once every installed eslint plugin accepts 10.x.
+      - dependency-name: 'eslint'
+        update-types:
+          - 'version-update:semver-major'
+      - dependency-name: '@eslint/js'
+        update-types:
+          - 'version-update:semver-major'
 
   - package-ecosystem: 'github-actions'
     directory: '/'
