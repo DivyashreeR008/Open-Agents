@@ -49,6 +49,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 ### Changed
 
 - Automation key vault records are now versioned per key: older bare-ciphertext entries are read and wrapped without being decrypted, an unreadable record drops only its own key with a typed log (no key material), and a record from a newer version is kept untouched (#2706).
+- Scheduled-run browser notifications are private by default; Settings offers an explicit detailed-content opt-in with lock-screen privacy guidance (#306).
 
 ### Deprecated
 
