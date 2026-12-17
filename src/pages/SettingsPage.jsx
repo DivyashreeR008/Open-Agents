@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   KeyRound,
   AlertTriangle,
+  Download,
 } from 'lucide-react'
 import {
   getGlobalKeys,
@@ -22,6 +23,7 @@ import {
 } from '../lib/globalKeys'
 import { clearAutomationKeys } from '../lib/automationsService'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
+import { WORKSPACE_EXPORT_VERSION, downloadWorkspaceExport } from '../lib/workspaceExport'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { getRunNotificationPrivacy, saveRunNotificationPrivacy } from '../lib/runNotifications'
 import openaiLogo from '../assets/openai.svg'
@@ -106,6 +108,20 @@ export default function SettingsPage() {
   const clearAllTriggerRef = useRef(null)
   const clearAllConfirmRef = useRef(null)
   const restoreClearAllFocus = useRef(false)
+
+  const handleExportWorkspace = () => {
+    try {
+      const { filename } = downloadWorkspaceExport()
+      showMessage(
+        `Workspace exported to ${filename}. Provider keys and the encrypted automation vault were not included.`
+      )
+    } catch {
+      showMessage(
+        'The workspace export could not be created. Allow downloads for this page and try again.',
+        'error'
+      )
+    }
+  }
 
   const showMessage = (message, tone = 'success') => {
     if (messageTimer.current) clearTimeout(messageTimer.current)
@@ -546,7 +562,38 @@ export default function SettingsPage() {
       </section>
 
       {/* ─────────────────────────────────────────── */}
-      {/* SECTION 3 — Privacy                         */}
+      {/* SECTION 3 — Workspace backup                */}
+      {/* ─────────────────────────────────────────── */}
+      <section className="mb-8 border dark:bg-surface-card dark:border-border bg-white border-gray-200 overflow-hidden">
+        <div className="px-5 py-4 border-b dark:border-border border-gray-100">
+          <h2 className="text-sm font-bold dark:text-text-primary text-gray-900">
+            Workspace backup
+          </h2>
+          <p className="text-xs dark:text-text-secondary text-gray-500 mt-0.5">
+            Favorites, collections, recent agents, run and prompt history, automations, marketplace
+            activity, ratings, analytics, workflows, and preferences all live in this browser.
+          </p>
+        </div>
+
+        <div className="px-5 py-4">
+          <p className="mb-3 text-xs dark:text-text-secondary text-gray-600 leading-relaxed">
+            Write all of it to one JSON file you can keep, inspect, or carry to another machine. The
+            file records schema version {WORKSPACE_EXPORT_VERSION} and the moment it was made.
+            Provider API keys and the encrypted automation vault are never included.
+          </p>
+          <button
+            type="button"
+            onClick={handleExportWorkspace}
+            className="flex items-center gap-2 h-8 px-3 text-sm font-medium transition-colors text-zinc-900 border border-zinc-300 hover:bg-zinc-500/10 dark:text-white dark:border-border"
+          >
+            <Download size={15} aria-hidden="true" />
+            Export workspace data
+          </button>
+        </div>
+      </section>
+
+      {/* ─────────────────────────────────────────── */}
+      {/* SECTION 4 — Privacy                         */}
       {/* ─────────────────────────────────────────── */}
       <section className=" border dark:bg-surface-card dark:border-border bg-white border-gray-200 overflow-hidden">
         <div className="px-5 py-4 border-b dark:border-border border-gray-100">

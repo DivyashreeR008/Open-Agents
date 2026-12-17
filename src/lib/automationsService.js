@@ -1,13 +1,20 @@
+import { AUTOMATION_MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import { supabase, isSupabaseConfigured } from './supabase'
 import { runAgent } from './llmAdapter'
 import { recordAnalyticsRun } from './useAnalytics'
 import { CredentialProtectionError, getOrCreateDeviceKey } from './automationKeyStore'
+import {
+  createVaultRecord,
+  getVaultRecordCiphertext,
+  loadVault,
+  saveVault,
+} from './automationVault'
 import { dueWindows, normalizeMissedPolicy, planDueRuns } from './missedRuns'
+import { ACTIVITY_EVENT } from './agentActivity'
 import { notifyRun } from './runNotifications'
 
 const STORAGE_KEY = 'oa_automations_v2'
 const RUNS_KEY = 'oa_automation_runs_v2'
-const VAULT_KEY = 'oa_encrypted_vault_v2'
 const EMAIL_LOGS_KEY = 'oa_automation_email_logs_v2'
 
 export const SCHEDULE_PRESETS = [
@@ -151,19 +158,8 @@ async function decryptLegacySecret(encryptedValue) {
 }
 
 // ── Local Vault for Encrypted Provider Keys ──
-function getVault() {
-  try {
-    return JSON.parse(localStorage.getItem(VAULT_KEY) || '{}')
-  } catch {
-    return {}
-  }
-}
-
-function saveVault(vault) {
-  try {
-    localStorage.setItem(VAULT_KEY, JSON.stringify(vault))
-  } catch {}
-}
+// Versioned per-key records live in automationVault.js; getVault reads them and migrates old ones.
+const getVault = loadVault
 
 export async function storeAutomationKey(automationId, plainKey) {
   if (!plainKey) return
@@ -171,7 +167,7 @@ export async function storeAutomationKey(automationId, plainKey) {
   // deliberately propagate to the UI; there is no reversible fallback.
   const encrypted = await encryptSecret(plainKey)
   const vault = getVault()
-  vault[automationId] = encrypted
+  vault[automationId] = createVaultRecord(encrypted)
   saveVault(vault)
 
   // v2 keys are device-bound and are never uploaded. Remove any legacy server
@@ -187,17 +183,18 @@ export async function storeAutomationKey(automationId, plainKey) {
 
 export async function retrieveAutomationKey(automationId) {
   const vault = getVault()
-  const encrypted = vault[automationId]
+  const record = vault[automationId]
 
-  if (!encrypted) return ''
-  if (typeof encrypted === 'string' && encrypted.startsWith(ENCRYPTION_VERSION)) {
+  if (!record) return ''
+  const encrypted = getVaultRecordCiphertext(record)
+  if (encrypted.startsWith(ENCRYPTION_VERSION)) {
     return await decryptSecret(encrypted)
   }
 
   // Migrate only values that authenticate under the old AES-GCM scheme. A
   // legacy base64 fallback cannot be distinguished safely and requires entry.
   const plainText = await decryptLegacySecret(encrypted)
-  vault[automationId] = await encryptSecret(plainText)
+  vault[automationId] = createVaultRecord(await encryptSecret(plainText))
   saveVault(vault)
   return plainText
 }
@@ -282,6 +279,10 @@ function emailSubjectName(value) {
     .trim()
 }
 
+export function isEmailDeliveryConfigured() {
+  return Boolean(import.meta.env.VITE_RESEND_API_KEY)
+}
+
 export async function sendResendNotification({
   to,
   automationName,
@@ -292,32 +293,30 @@ export async function sendResendNotification({
   error,
 }) {
   const safeAutomationName = emailSubjectName(automationName)
+  const runStatus = status === 'failed' ? 'failed' : 'success'
   const logEntry = {
     id: `email_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     to,
     automationName,
     agentName,
-    status: status === 'failed' ? 'Failed' : 'Delivered',
+    status: 'Not sent',
+    runStatus,
+    delivered: false,
+    deliveryError: null,
     sentAt: Date.now(),
-    subject: `[Open Agents Hub] ${status === 'failed' ? 'Failed' : 'Completed'}: ${safeAutomationName}`,
+    subject: `[Open Agents Hub] ${runStatus === 'failed' ? 'Failed' : 'Completed'}: ${safeAutomationName}`,
     preview: output ? output.slice(0, 180) + '...' : error || 'Run finished',
   }
 
-  // Save to local email delivery log
-  let existingLogs = []
-  try {
-    const parsedLogs = JSON.parse(localStorage.getItem(EMAIL_LOGS_KEY) || '[]')
-    if (Array.isArray(parsedLogs)) existingLogs = parsedLogs
-  } catch {}
-  try {
-    localStorage.setItem(EMAIL_LOGS_KEY, JSON.stringify([logEntry, ...existingLogs].slice(0, 50)))
-  } catch {}
-
-  // Check if Resend API key is available in environment
   const resendApiKey = import.meta.env.VITE_RESEND_API_KEY
-  if (resendApiKey && to) {
+
+  if (!to) {
+    logEntry.deliveryError = 'No recipient email is configured.'
+  } else if (!resendApiKey) {
+    logEntry.deliveryError = 'No email sending credential is configured.'
+  } else {
     try {
-      await fetch('https://api.resend.com/emails', {
+      const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -334,7 +333,7 @@ export async function sendResendNotification({
                 <p style="margin: 4px 0 0 0; color: #9E9E9E; font-size: 14px;">Automation: <strong>${escapeEmailHtml(automationName)}</strong> (${escapeEmailHtml(agentName)})</p>
               </div>
               <div style="background: #FAFAFA; border: 1px solid #E4E4E4; border-radius: 8px; padding: 16px; margin-bottom: 20px;">
-                <p style="margin: 0 0 8px 0; font-size: 13px;"><strong>Status:</strong> <span style="color: ${status === 'failed' ? '#919191' : '#C7C7C7'}; font-weight: 600;">${escapeEmailHtml(String(status).toUpperCase())}</span></p>
+                <p style="margin: 0 0 8px 0; font-size: 13px;"><strong>Status:</strong> <span style="color: ${runStatus === 'failed' ? '#919191' : '#C7C7C7'}; font-weight: 600;">${escapeEmailHtml(String(status).toUpperCase())}</span></p>
                 <p style="margin: 0 0 8px 0; font-size: 13px;"><strong>Execution Time:</strong> ${new Date().toLocaleString()}</p>
                 <p style="margin: 0; font-size: 13px;"><strong>Duration:</strong> ${(duration / 1000).toFixed(2)}s</p>
               </div>
@@ -351,10 +350,29 @@ export async function sendResendNotification({
           `,
         }),
       })
+
+      if (!response?.ok) {
+        const detail = response?.status ? `HTTP ${response.status}` : 'an unsuccessful response'
+        throw new Error(`Email service rejected the message (${detail}).`)
+      }
+
+      logEntry.status = 'Delivered'
+      logEntry.delivered = true
     } catch (e) {
+      logEntry.status = 'Failed'
+      logEntry.deliveryError = e?.message || 'Email service did not accept the message.'
       console.warn('Resend API dispatch error:', e)
     }
   }
+
+  let existingLogs = []
+  try {
+    const parsedLogs = JSON.parse(localStorage.getItem(EMAIL_LOGS_KEY) || '[]')
+    if (Array.isArray(parsedLogs)) existingLogs = parsedLogs
+  } catch {}
+  try {
+    localStorage.setItem(EMAIL_LOGS_KEY, JSON.stringify([logEntry, ...existingLogs].slice(0, 50)))
+  } catch {}
 
   return logEntry
 }
@@ -472,41 +490,47 @@ const INITIAL_SEED_RUNS = [
 ]
 
 // ── Local Storage Load & Save Helpers ──
-export function loadAutomations() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_SEED_AUTOMATIONS))
-      return INITIAL_SEED_AUTOMATIONS
-    }
-    return JSON.parse(raw)
-  } catch {
-    return INITIAL_SEED_AUTOMATIONS
+function loadStoredList(key, fallback) {
+  const reset = () => {
+    try {
+      localStorage.setItem(key, JSON.stringify(fallback))
+    } catch {}
+    return fallback
   }
+
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return reset()
+
+    const parsed = JSON.parse(raw)
+    const valid =
+      Array.isArray(parsed) &&
+      parsed.every((item) => item && typeof item === 'object' && !Array.isArray(item))
+    return valid ? parsed : reset()
+  } catch {
+    return reset()
+  }
+}
+
+export function loadAutomations() {
+  return loadStoredList(STORAGE_KEY, INITIAL_SEED_AUTOMATIONS)
 }
 
 export function saveAutomations(automations) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(automations))
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
   } catch {}
 }
 
 export function loadRuns() {
-  try {
-    const raw = localStorage.getItem(RUNS_KEY)
-    if (!raw) {
-      localStorage.setItem(RUNS_KEY, JSON.stringify(INITIAL_SEED_RUNS))
-      return INITIAL_SEED_RUNS
-    }
-    return JSON.parse(raw)
-  } catch {
-    return INITIAL_SEED_RUNS
-  }
+  return loadStoredList(RUNS_KEY, INITIAL_SEED_RUNS)
 }
 
 export function saveRuns(runs) {
   try {
     localStorage.setItem(RUNS_KEY, JSON.stringify(runs))
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
   } catch {}
 }
 
@@ -680,18 +704,133 @@ export function deleteRun(runId) {
 // ── Run Automation Engine ──
 const activeRunningIds = new Set()
 
+// ── Single-flight run locks ──
+// A run is guarded twice: `activeRunningIds` stops a second trigger in this tab, and a lock in
+// localStorage stops a second trigger in another tab (or in this tab after a reload, where the
+// in-memory set is empty again). The lock carries a heartbeat so a tab that died mid-run does
+// not block the automation forever: a lock whose heartbeat is older than
+// RUN_LOCK_HEARTBEAT_TIMEOUT_MS is stale and may be taken over.
+const RUN_LOCKS_KEY = 'oa_automation_run_locks_v2'
+export const RUN_LOCK_HEARTBEAT_INTERVAL_MS = 15_000
+export const RUN_LOCK_HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000
+
+function loadRunLocks() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RUN_LOCKS_KEY) || '{}')
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveRunLocks(locks) {
+  try {
+    localStorage.setItem(RUN_LOCKS_KEY, JSON.stringify(locks))
+  } catch {}
+}
+
+export function getRunLock(automationId) {
+  return loadRunLocks()[automationId] || null
+}
+
+export function isRunLockStale(lock, now = Date.now()) {
+  if (!lock) return true
+  const lastBeat = lock.heartbeatAt ?? lock.startedAt
+  return !Number.isFinite(lastBeat) || now - lastBeat > RUN_LOCK_HEARTBEAT_TIMEOUT_MS
+}
+
+// A run record left 'running' by a tab that died is marked failed, so the history never shows
+// a run as in progress forever.
+function failStaleRunRecord(lock, now) {
+  if (!lock?.runId) return
+  const runs = loadRuns()
+  const index = runs.findIndex((run) => run.id === lock.runId && run.status === 'running')
+  if (index === -1) return
+  runs[index] = {
+    ...runs[index],
+    status: 'failed',
+    completedAt: now,
+    duration: now - (runs[index].startedAt ?? now),
+    error: 'Run did not finish: the tab stopped responding (stale run lock).',
+  }
+  saveRuns(runs)
+}
+
+export function releaseRunLock(
+  automationId,
+  { runId = null, now = Date.now(), markStale = false } = {}
+) {
+  const locks = loadRunLocks()
+  const lock = locks[automationId]
+  if (!lock) return false
+  if (runId && lock.runId !== runId) return false
+  delete locks[automationId]
+  saveRunLocks(locks)
+  if (markStale) failStaleRunRecord(lock, now)
+  return true
+}
+
+export function acquireRunLock(automationId, runId, now = Date.now()) {
+  const locks = loadRunLocks()
+  const existing = locks[automationId]
+  if (existing && !isRunLockStale(existing, now)) return false
+  if (existing) failStaleRunRecord(existing, now)
+  locks[automationId] = { runId, startedAt: now, heartbeatAt: now }
+  saveRunLocks(locks)
+  return true
+}
+
+// Release every lock whose heartbeat has timed out. Called when the engine starts, so a reload
+// does not keep waiting on a tab that is gone.
+export function releaseStaleRunLocks(now = Date.now()) {
+  const locks = loadRunLocks()
+  let released = 0
+  for (const automationId of Object.keys(locks)) {
+    if (!isRunLockStale(locks[automationId], now)) continue
+    failStaleRunRecord(locks[automationId], now)
+    delete locks[automationId]
+    released += 1
+  }
+  if (released > 0) saveRunLocks(locks)
+  return released
+}
+
+function refreshRunLockHeartbeat(automationId, runId, now = Date.now()) {
+  const locks = loadRunLocks()
+  const lock = locks[automationId]
+  if (!lock || lock.runId !== runId) return
+  locks[automationId] = { ...lock, heartbeatAt: now }
+  saveRunLocks(locks)
+}
+
 export async function runAutomationNow(automationId, options = {}) {
   const automation = getAutomation(automationId)
   if (!automation) throw new Error('Automation not found')
   if (activeRunningIds.has(automationId)) throw new Error('This automation is currently executing')
 
-  activeRunningIds.add(automationId)
   const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
   const startedAt = Date.now()
+
+  // A live lock left by another tab (or this tab before a reload) means a run is already
+  // going, so this trigger does not start a second one. A stale lock is released and
+  // taken over instead of blocking the automation forever.
+  if (!acquireRunLock(automationId, runId, startedAt)) {
+    throw new Error('This automation is currently executing')
+  }
+
+  activeRunningIds.add(automationId)
+  // Keep the lock alive while the run is in flight; without this, a long run would look
+  // stale to another tab and could be taken over mid-run.
+  const heartbeatTimer = setInterval(
+    () => refreshRunLockHeartbeat(automationId, runId),
+    RUN_LOCK_HEARTBEAT_INTERVAL_MS
+  )
 
   // Create running record
   const initialRunRecord = {
     id: runId,
+    agentId: automation.agentId,
+    trigger: options.scheduledFor ? 'scheduled' : 'manual',
     automationId: automation.id,
     automationName: automation.name,
     agentName: automation.agentName,
@@ -703,6 +842,7 @@ export async function runAutomationNow(automationId, options = {}) {
     output: '',
     error: null,
     emailSent: false,
+    emailError: null,
     // Set when the scheduler runs a window that was due: the time it was due, and whether it was
     // run late to catch up for time the app was closed.
     ...(options.scheduledFor
@@ -720,9 +860,7 @@ export async function runAutomationNow(automationId, options = {}) {
   try {
     const apiKey = await retrieveAutomationKey(automation.id)
     if (!apiKey) {
-      throw new Error(
-        'Encrypted API Key is missing. Please edit this automation and re-enter your API key.'
-      )
+      throw new Error(AUTOMATION_MISSING_API_KEY_MESSAGE)
     }
 
     // Build user message from saved inputs
@@ -749,6 +887,7 @@ export async function runAutomationNow(automationId, options = {}) {
     tokenCount = result.tokens || Math.round((outputContent.length + userMessage.length) / 4)
 
     recordAnalyticsRun({
+      runId,
       agentId: automation.agentId,
       agentName: automation.agentName,
       category: automation.category || 'Scheduled',
@@ -759,18 +898,21 @@ export async function runAutomationNow(automationId, options = {}) {
   } catch (err) {
     errorMsg = err.message || (typeof err === 'string' ? err : 'Execution error')
   } finally {
+    clearInterval(heartbeatTimer)
     activeRunningIds.delete(automationId)
+    releaseRunLock(automationId, { runId })
   }
 
   const completedAt = Date.now()
   const duration = completedAt - startedAt
   const status = errorMsg ? 'failed' : 'success'
   let emailSent = false
+  let emailError = null
 
   // Email Notification if enabled
   if (automation.emailNotification && automation.notificationEmail) {
     try {
-      await sendResendNotification({
+      const emailResult = await sendResendNotification({
         to: automation.notificationEmail,
         automationName: automation.name,
         agentName: automation.agentName,
@@ -779,8 +921,10 @@ export async function runAutomationNow(automationId, options = {}) {
         duration,
         error: errorMsg,
       })
-      emailSent = true
+      emailSent = Boolean(emailResult?.delivered)
+      emailError = emailResult?.deliveryError || null
     } catch (e) {
+      emailError = e?.message || 'Email dispatch failed.'
       console.warn('Email dispatch failed:', e)
     }
   }
@@ -795,6 +939,7 @@ export async function runAutomationNow(automationId, options = {}) {
     output: outputContent,
     error: errorMsg,
     emailSent,
+    emailError,
   }
 
   const allRuns = loadRuns().map((r) => (r.id === runId ? finishedRunRecord : r))
@@ -835,6 +980,8 @@ function patchAutomation(id, patch) {
 function addUnexecutedRecord(automation, { status, count, first, last, now, policy, reason }) {
   const record = {
     id: `run_${now}_${Math.random().toString(36).slice(2, 7)}`,
+    agentId: automation.agentId,
+    trigger: 'scheduled',
     automationId: automation.id,
     automationName: automation.name,
     agentName: automation.agentName,
@@ -865,13 +1012,131 @@ function addUnexecutedRecord(automation, { status, count, first, last, now, poli
  * missedRuns.js); the rest are written to the history as missed, so a schedule that quietly
  * produced fewer runs than it promised is visible. Returns what it did, for tests and callers.
  */
+// ── One scheduler at a time across tabs ──
+// Every open tab runs this engine. The run lock above is only taken once a tab has already
+// decided, from its own reading of storage, that a window is due. Two tabs could both decide
+// from the same old schedule, and a tab that had just awaited a long run would decide from a
+// list it read before the wait. So the whole due check runs under one lock shared by all tabs
+// of the origin. A tab that finds it taken skips the tick; the tab holding it handles every due
+// automation. The lock is the Web Locks API where the browser has it: the browser releases it
+// when the tab closes or crashes. Otherwise it is a lease in localStorage that expires unless
+// its tab keeps renewing it. localStorage has no atomic compare-and-set, so the lease narrows
+// the race between two tabs to the moment both take it but cannot close it fully. The run lock
+// still stops a second run of the same automation in that case.
+export const SCHEDULER_LOCK_NAME = 'open-agents-automation-scheduler'
+const SCHEDULER_LEASE_KEY = 'oa_automation_scheduler_lease_v1'
+export const SCHEDULER_LEASE_TTL_MS = RUN_LOCK_HEARTBEAT_TIMEOUT_MS
+export const SCHEDULER_LEASE_RENEW_INTERVAL_MS = RUN_LOCK_HEARTBEAT_INTERVAL_MS
+const TAB_ID = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
+
+// Set while this tab is inside a check, so a tick that fires during a long run is skipped
+// instead of starting a second check in the same tab.
+let schedulerBusy = false
+
+function readSchedulerLease() {
+  try {
+    const lease = JSON.parse(localStorage.getItem(SCHEDULER_LEASE_KEY) || 'null')
+    return lease && typeof lease === 'object' ? lease : null
+  } catch {
+    return null
+  }
+}
+
+function writeSchedulerLease(now) {
+  try {
+    localStorage.setItem(
+      SCHEDULER_LEASE_KEY,
+      JSON.stringify({ owner: TAB_ID, expiresAt: now + SCHEDULER_LEASE_TTL_MS })
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+function acquireSchedulerLease(now = Date.now()) {
+  const lease = readSchedulerLease()
+  const heldElsewhere =
+    lease && lease.owner !== TAB_ID && Number.isFinite(lease.expiresAt) && lease.expiresAt > now
+  if (heldElsewhere) return false
+  // Storage that cannot be written cannot hold automations either; keep checking as before.
+  if (!writeSchedulerLease(now)) return true
+  // Read it back: if another tab wrote its lease in between, the later write wins and the
+  // other tab backs off.
+  return readSchedulerLease()?.owner === TAB_ID
+}
+
+function renewSchedulerLease(now = Date.now()) {
+  if (readSchedulerLease()?.owner === TAB_ID) writeSchedulerLease(now)
+}
+
+function releaseSchedulerLease() {
+  if (readSchedulerLease()?.owner !== TAB_ID) return
+  try {
+    localStorage.removeItem(SCHEDULER_LEASE_KEY)
+  } catch {}
+}
+
+async function withSchedulerLease(task) {
+  if (!acquireSchedulerLease()) return null
+  const renewTimer = setInterval(renewSchedulerLease, SCHEDULER_LEASE_RENEW_INTERVAL_MS)
+  try {
+    return await task()
+  } finally {
+    clearInterval(renewTimer)
+    releaseSchedulerLease()
+  }
+}
+
+// Runs task() while this tab holds the scheduler lock. Resolves to null, without calling
+// task, when another tab (or an earlier check in this tab) holds it.
+async function withSchedulerLock(task) {
+  if (schedulerBusy) return null
+  schedulerBusy = true
+  try {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+    if (locks && typeof locks.request === 'function') {
+      let entered = false
+      try {
+        return await locks.request(SCHEDULER_LOCK_NAME, { ifAvailable: true }, (lock) => {
+          if (!lock) return null
+          entered = true
+          return task()
+        })
+      } catch (error) {
+        // The browser refused the request itself (for example a SecurityError in a sandboxed
+        // frame): use the lease. An error from the check is passed on.
+        if (entered) throw error
+      }
+    }
+    return await withSchedulerLease(task)
+  } finally {
+    schedulerBusy = false
+  }
+}
+
+// Checks every enabled automation and runs the windows that are due. Only one tab does this at
+// a time (see withSchedulerLock); in the other tabs the tick returns [] and changes nothing.
 export async function checkDueAutomations(now = Date.now()) {
+  return (await withSchedulerLock(() => runDueAutomations(now))) ?? []
+}
+
+async function runDueAutomations(now) {
   const handled = []
 
-  for (const item of loadAutomations()) {
-    if (!item.enabled) continue
+  // Only the ids come from this first read. The runs below are awaited, and meanwhile another
+  // tab or the user may run, edit, disable or delete the automations further down the list, so
+  // each one is read again just before it is checked.
+  for (const { id } of loadAutomations()) {
+    const item = getAutomation(id)
+    if (!item || !item.enabled) continue
     // A run is already going: leave the windows alone and look again on the next tick.
     if (activeRunningIds.has(item.id)) continue
+    // A live lock from another tab (or a reload) counts the same. A stale lock is released
+    // first, so the due windows are not skipped forever.
+    const lock = getRunLock(item.id)
+    if (lock && !isRunLockStale(lock, now)) continue
+    if (lock) releaseRunLock(item.id, { now, markStale: true })
 
     const preset = SCHEDULE_PRESETS.find((p) => p.value === item.schedule) || SCHEDULE_PRESETS[1]
     const due = dueWindows({ nextRunAt: item.nextRunAt, intervalMs: preset.ms, now })
@@ -925,6 +1190,10 @@ let heartbeatInterval = null
 
 export function initAutomationEngine() {
   if (heartbeatInterval) return
+
+  // Locks left by a tab that died mid-run stop blocking their automation once their
+  // heartbeat has timed out; live locks are left alone.
+  releaseStaleRunLocks()
 
   // Check on init
   checkDueAutomations()
