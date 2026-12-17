@@ -75,7 +75,9 @@ describe('WorkflowRunner session key shape', () => {
     fireEvent.click(screen.getByRole('button', { name: /Run Workflow/ }))
 
     expect(
-      await screen.findByText('API key for provider "anthropic" is not configured.')
+      await screen.findByText(
+        'An API key for Anthropic is missing. Add it in Settings and retry the workflow.'
+      )
     ).toBeInTheDocument()
     expect(mocks.runAgent).not.toHaveBeenCalled()
   })

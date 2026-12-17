@@ -57,5 +57,23 @@ describe('API key expiry and format contract', () => {
     expect(result.current.sessionExpiresAt).toBe(expiresAt)
     expect(sessionStorage.getItem(KEY)).toBeNull()
     expect(sessionStorage.getItem('oa_apikey_expiry_notice_openai')).toBe(String(expiresAt))
+    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(localStorage.getItem('oa_apikey_expiry_notice_openai')).toBeNull()
+  })
+
+  it('keeps session-scoped keys out of localStorage and ignores malformed expiry notices', () => {
+    sessionStorage.setItem('oa_apikey_expiry_notice_openai', 'not-a-timestamp')
+
+    const { result } = renderHook(() => useApiKey())
+
+    expect(result.current.sessionExpired).toBe(false)
+    expect(result.current.sessionExpiresAt).toBeNull()
+
+    act(() => result.current.setApiKey('sk-proj-live'))
+    act(() => result.current.setSaveForSession(true))
+
+    expect(sessionStorage.getItem(KEY)).not.toBeNull()
+    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(localStorage.getItem('oa_apikey_expiry_notice_openai')).toBeNull()
   })
 })

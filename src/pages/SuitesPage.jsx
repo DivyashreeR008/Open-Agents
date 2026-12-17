@@ -18,6 +18,7 @@ import {
   Loader2,
   GitBranch,
 } from 'lucide-react'
+import { missingApiKeyMessage } from '../lib/apiKeyMessages'
 import { suites } from '../suites/suitesData'
 import SuiteWizard from '../components/SuiteWizard'
 import PageHeader from '../components/layout/PageHeader'
@@ -66,13 +67,14 @@ export default function SuitesPage() {
   const [generatorError, setGeneratorError] = useState(null)
 
   const trimmedGoal = goal.trim()
+  const missingKeyMessage = missingApiKeyMessage({ provider })
   const requirementMessage =
     !trimmedGoal && !apiKey
-      ? `Enter a goal and add an API key for ${provider} to generate a suite.`
+      ? `Enter a goal to generate a suite. ${missingKeyMessage}`
       : !trimmedGoal
         ? 'Enter a goal to generate a suite.'
         : !apiKey
-          ? `Add an API key for ${provider} to generate a suite.`
+          ? missingKeyMessage
           : null
 
   const handleGenerateSuite = async () => {

@@ -25,7 +25,7 @@ describe('floating scroll control layout', () => {
       </>
     )
 
-    const top = document.querySelector('button[aria-label="Scroll to top"]')
+    const top = document.querySelector('button[aria-label="Back to top"]')
     const bottom = document.querySelector('button[aria-label="Scroll to bottom"]')
 
     expect(top).toBeTruthy()
@@ -50,7 +50,7 @@ describe('floating scroll control layout', () => {
       </>
     )
 
-    for (const name of ['Scroll to top', 'Scroll to bottom']) {
+    for (const name of ['Back to top', 'Scroll to bottom']) {
       const button = document.querySelector(`button[aria-label="${name}"]`)
       expect(button).toBeTruthy()
       expect(button.className).toContain('w-10')
