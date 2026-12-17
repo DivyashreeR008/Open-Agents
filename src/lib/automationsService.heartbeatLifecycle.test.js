@@ -20,13 +20,17 @@ describe('automation engine heartbeat', () => {
     const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
     const { initAutomationEngine } = await import('./automationsService')
 
+    // Each check may also start a short-lived timer that renews the cross-tab scheduler lease,
+    // so only the engine's own 60s heartbeat is counted here.
+    const engineIntervals = () => setIntervalSpy.mock.calls.filter(([, ms]) => ms === 60000)
+
     initAutomationEngine()
     initAutomationEngine()
 
-    expect(setIntervalSpy).toHaveBeenCalledTimes(1)
+    expect(engineIntervals()).toHaveLength(1)
     expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), 60000)
 
     await vi.advanceTimersByTimeAsync(60000)
-    expect(setIntervalSpy).toHaveBeenCalledTimes(1)
+    expect(engineIntervals()).toHaveLength(1)
   })
 })

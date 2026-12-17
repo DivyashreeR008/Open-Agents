@@ -3,6 +3,7 @@ import { RotateCcw, Copy, Trash2, History } from 'lucide-react'
 import ConfirmDialog from './ConfirmDialog'
 import { formatExactTime, formatRelativeTime, useNow } from '../lib/formatting'
 import { useTimedState } from '../lib/useTimedState'
+import { clearAnalyticsEvents } from '../lib/useAnalytics'
 
 const providerDot = (provider) => {
   const p = provider?.toLowerCase() || ''
@@ -15,14 +16,21 @@ const providerDot = (provider) => {
 export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClearAll }) {
   const now = useNow()
   const [confirmingClear, setConfirmingClear] = useState(false)
+  const [clearAnalyticsToo, setClearAnalyticsToo] = useState(true)
   const [clearNotice, setClearNotice] = useTimedState(null)
 
   const runCount = history?.length || 0
 
   const handleClear = () => {
     onClearAll?.()
+    const analyticsCleared = clearAnalyticsToo ? clearAnalyticsEvents() : false
     setConfirmingClear(false)
-    setClearNotice('Run history cleared.', 4000)
+    setClearNotice(
+      clearAnalyticsToo && analyticsCleared
+        ? 'Run history and analytics usage records cleared.'
+        : 'Run history cleared. Analytics usage records were kept.',
+      4000
+    )
   }
 
   if (runCount === 0) {
@@ -62,7 +70,10 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
           </span>
         </div>
         <button
-          onClick={() => setConfirmingClear(true)}
+          onClick={() => {
+            setClearAnalyticsToo(true)
+            setConfirmingClear(true)
+          }}
           className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 transition-colors hover:text-black dark:hover:text-white dark:text-text-muted"
           aria-label="Clear all history"
           aria-haspopup="dialog"
@@ -91,7 +102,10 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="truncate text-[13px] font-medium text-zinc-900 dark:text-text-primary">
+                <h3
+                  title={run.agentName}
+                  className="truncate text-[13px] font-medium text-zinc-900 dark:text-text-primary"
+                >
                   {run.agentName}
                 </h3>
                 <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-zinc-400 dark:text-text-muted">
@@ -99,7 +113,9 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
                     className={`h-1.5 w-1.5 shrink-0 ${providerDot(run.provider)}`}
                     aria-hidden="true"
                   />
-                  <span className="truncate">{run.provider || 'unknown'}</span>
+                  <span title={run.provider || 'unknown'} className="truncate">
+                    {run.provider || 'unknown'}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <time className="shrink-0" title={formatExactTime(run.timestamp)}>
                     {formatRelativeTime(run.timestamp, now)}
@@ -117,7 +133,7 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
               </button>
             </div>
 
-            <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-zinc-500 dark:text-text-secondary">
+            <p className="mt-2 line-clamp-3 [overflow-wrap:anywhere] text-xs leading-relaxed text-zinc-500 dark:text-text-secondary">
               {run.output}
             </p>
 
@@ -148,7 +164,20 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
           confirmLabel="Clear history"
           onConfirm={handleClear}
           onClose={() => setConfirmingClear(false)}
-        />
+        >
+          <label className="flex items-start gap-2 border border-zinc-200 p-3 text-xs leading-relaxed text-zinc-700 dark:border-border dark:text-text-secondary">
+            <input
+              type="checkbox"
+              checked={clearAnalyticsToo}
+              onChange={(event) => setClearAnalyticsToo(event.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              Also clear analytics usage records for these runs. Uncheck to keep the dashboard
+              history.
+            </span>
+          </label>
+        </ConfirmDialog>
       )}
     </div>
   )

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import { streamAgent } from './llmAdapter'
 
 describe('stream blank key', () => {
@@ -12,6 +13,6 @@ describe('stream blank key', () => {
         userMessage: 'u',
         onChunk: () => {},
       })
-    ).rejects.toThrow('Please provide an API key')
+    ).rejects.toThrow(MISSING_API_KEY_MESSAGE)
   })
 })

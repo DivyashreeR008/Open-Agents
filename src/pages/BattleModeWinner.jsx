@@ -1,9 +1,9 @@
+import { useEffect } from 'react'
 import { useTimedState } from '../lib/useTimedState'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Trophy, Copy, Check, RotateCcw, ArrowLeft } from 'lucide-react'
 import BattleNavbar from '../components/BattleNavbar'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import OutputMarkdown from '../components/OutputMarkdown'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 // Single monochrome theme — winner is never color-coded by provider.
@@ -23,8 +23,13 @@ export default function BattleModeWinner() {
   const [copied, setCopied] = useTimedState(false)
   useDocumentTitle(agentName ? `${agentName} Battle Winner` : 'Battle Winner')
 
+  useEffect(() => {
+    if (!provider || !content) {
+      navigate('/battle', { replace: true })
+    }
+  }, [provider, content, navigate])
+
   if (!provider || !content) {
-    navigate('/battle', { replace: true })
     return null
   }
 
@@ -64,8 +69,10 @@ export default function BattleModeWinner() {
           >
             Winner
           </h1>
-          <p className={`text-lg font-bold mb-1 ${colors.text}`}>{provider.label}</p>
-          <p className="text-xs dark:text-text-muted text-gray-500 font-medium">
+          <p className={`text-lg font-bold mb-1 [overflow-wrap:anywhere] ${colors.text}`}>
+            {provider.label}
+          </p>
+          <p className="text-xs dark:text-text-muted text-gray-500 font-medium [overflow-wrap:anywhere]">
             {agentName && `Agent: ${agentName}`}
             {duration && ` \u00B7 ${(duration / 1000).toFixed(1)}s`}
           </p>
@@ -83,7 +90,7 @@ export default function BattleModeWinner() {
             </span>
           </div>
           <div className="markdown-output text-sm dark:text-text-primary text-gray-900 leading-relaxed">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+            <OutputMarkdown>{content}</OutputMarkdown>
           </div>
         </div>
 

@@ -20,15 +20,25 @@ function failedResponse(status, json) {
 
 describe('provider error detail fallbacks', () => {
   it('serializes a non-standard error body into the details', async () => {
+    vi.useFakeTimers()
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(failedResponse(500, async () => ({ foo: 'bar' })))
     )
 
-    await expect(runAgent(args)).rejects.toThrow('Details: {"foo":"bar"}')
+    const pending = runAgent(args)
+    const settled = pending.then(
+      (value) => ({ value }),
+      (error) => ({ error })
+    )
+    await vi.runAllTimersAsync()
+    const { error } = await settled
+
+    expect(error.message).toContain('Details: {"foo":"bar"}')
   })
 
   it('omits the details line when the body cannot be parsed', async () => {
+    vi.useFakeTimers()
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -38,7 +48,14 @@ describe('provider error detail fallbacks', () => {
       )
     )
 
-    const error = await runAgent(args).catch((reason) => reason)
+    const pending = runAgent(args)
+    const settled = pending.then(
+      (value) => ({ value }),
+      (error) => ({ error })
+    )
+    await vi.runAllTimersAsync()
+    const { error } = await settled
+
     expect(error.message).toContain('The API server encountered an error')
     expect(error.message).not.toContain('Details:')
   })
