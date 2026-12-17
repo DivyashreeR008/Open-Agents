@@ -30,8 +30,7 @@ vi.mock('./PromptHistoryPanel', () => ({
     ) : null,
 }))
 
-import AgentRunner from './AgentRunner'
-
+import AgentRunner, { AGENT_RUNNER_PROMPT_HISTORY_LABEL } from './AgentRunner'
 const agent = {
   id: 'history-agent',
   name: 'History Agent',
@@ -82,7 +81,7 @@ describe('AgentRunner prompt history', () => {
     const user = userEvent.setup()
     renderRunner()
 
-    await user.click(screen.getByTitle('Prompt History & Favorites'))
+    await user.click(screen.getByRole('button', { name: AGENT_RUNNER_PROMPT_HISTORY_LABEL }))
     await user.click(screen.getByRole('button', { name: /use saved prompt/i }))
 
     expect(screen.getByLabelText('Title')).toHaveValue('restored from history')

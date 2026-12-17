@@ -5,6 +5,8 @@ import {
   Plus,
   X,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
   Zap,
   Save,
   Bot,
@@ -16,6 +18,7 @@ import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
 import { saveWorkflow } from '../hooks/useWorkflows'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useDialogFocus } from '../hooks/useDialogFocus'
 
 const MAX_AGENTS = 5
 
@@ -36,6 +39,18 @@ export default function WorkflowBuilder() {
   const [error, setError] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [hasResolvedPreselected, setHasResolvedPreselected] = useState(false)
+  const [moveNotice, setMoveNotice] = useState('')
+  const pendingFocus = useRef(null)
+  const chainRef = useRef(null)
+  const pickerRef = useRef(null)
+  const pickerTriggerRef = useRef(null)
+
+  const closePicker = () => {
+    setDropdownOpen(false)
+    setSearchQuery('')
+  }
+
+  useDialogFocus(pickerRef, { active: dropdownOpen, onClose: closePicker })
 
   // Resolve pre-populated chain once agents load
   useEffect(() => {
@@ -65,6 +80,19 @@ export default function WorkflowBuilder() {
     }
   }, [forkedWorkflow, agents])
 
+  // Keep keyboard focus on the control that was used after a step changes position
+  useEffect(() => {
+    const pending = pendingFocus.current
+    if (!pending) return
+    pendingFocus.current = null
+    const row = chainRef.current?.querySelector(`[data-step-index="${pending.index}"]`)
+    const wanted = row?.querySelector(pending.delta < 0 ? '[data-move="up"]' : '[data-move="down"]')
+    const fallback = row?.querySelector(
+      pending.delta < 0 ? '[data-move="down"]' : '[data-move="up"]'
+    )
+    ;(wanted && !wanted.disabled ? wanted : fallback)?.focus()
+  }, [selectedAgents])
+
   // Agents already in the chain — prevent duplicates
   const selectedIds = new Set(selectedAgents.map((a) => a.id))
   const availableAgents = agents.filter((a) => !selectedIds.has(a.id))
@@ -90,12 +118,26 @@ export default function WorkflowBuilder() {
   const addAgent = (agent) => {
     if (selectedAgents.length >= MAX_AGENTS) return
     setSelectedAgents((prev) => [...prev, agent])
-    setDropdownOpen(false)
-    setSearchQuery('')
+    closePicker()
   }
 
   const removeAgent = (index) => {
     setSelectedAgents((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  // Swap a step with its neighbour (delta -1 = earlier, +1 = later). Out-of-range moves are ignored.
+  const moveAgent = (index, delta) => {
+    const target = index + delta
+    if (target < 0 || target >= selectedAgents.length) return
+    setSelectedAgents((prev) => {
+      const next = [...prev]
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
+    setMoveNotice(
+      `${selectedAgents[index].name} moved to step ${target + 1} of ${selectedAgents.length}`
+    )
+    pendingFocus.current = { index: target, delta }
   }
 
   const canSave = title.trim() && selectedAgents.length >= 1
@@ -238,12 +280,18 @@ export default function WorkflowBuilder() {
 
         {/* Chain Preview */}
         {selectedAgents.length > 0 && (
-          <div className="mb-4 space-y-2">
+          <div className="mb-4 space-y-2" ref={chainRef}>
+            <div role="status" aria-live="polite" className="sr-only">
+              {moveNotice}
+            </div>
             {selectedAgents.map((agent, index) => {
               const IconComponent = resolveAgentIcon(agent.icon)
               return (
                 <div key={`${agent.id}-${index}`} className="animate-fade-in">
-                  <div className="flex items-center gap-3 p-3 border dark:bg-surface-card dark:border-border bg-white border-gray-200">
+                  <div
+                    data-step-index={index}
+                    className="flex items-center gap-3 p-3 border dark:bg-surface-card dark:border-border bg-white border-gray-200"
+                  >
                     <div className="w-6 h-6 bg-zinc-500/10 flex items-center justify-center text-[11px] font-bold text-zinc-600 dark:text-zinc-300 flex-shrink-0">
                       {index + 1}
                     </div>
@@ -258,6 +306,26 @@ export default function WorkflowBuilder() {
                         {agent.category}
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      data-move="up"
+                      onClick={() => moveAgent(index, -1)}
+                      disabled={index === 0}
+                      className="p-1 transition-colors flex-shrink-0 dark:hover:bg-surface-hover dark:text-text-muted hover:text-zinc-900 hover:bg-zinc-50 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label={`Move ${agent.name} up to step ${index}`}
+                    >
+                      <ArrowUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      data-move="down"
+                      onClick={() => moveAgent(index, 1)}
+                      disabled={index === selectedAgents.length - 1}
+                      className="p-1 transition-colors flex-shrink-0 dark:hover:bg-surface-hover dark:text-text-muted hover:text-zinc-900 hover:bg-zinc-50 text-gray-400 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label={`Move ${agent.name} down to step ${index + 2}`}
+                    >
+                      <ArrowDown size={14} />
+                    </button>
                     <button
                       onClick={() => removeAgent(index)}
                       className="p-1 transition-colors flex-shrink-0 dark:hover:bg-surface-hover dark:text-text-muted hover:text-zinc-400 hover:bg-zinc-50 text-gray-400"
@@ -292,7 +360,13 @@ export default function WorkflowBuilder() {
           <div className="relative">
             <button
               id="add-agent-btn"
-              onClick={() => setDropdownOpen((o) => !o)}
+              ref={pickerTriggerRef}
+              aria-expanded={dropdownOpen}
+              aria-controls="workflow-agent-picker"
+              onClick={() => {
+                if (dropdownOpen) closePicker()
+                else setDropdownOpen(true)
+              }}
               className="w-full flex items-center justify-between gap-2 px-4 py-2.5 border text-sm font-semibold transition-colors duration-200 dark:bg-surface-card dark:border-border dark:text-text-secondary dark:hover:border-zinc-400 dark:hover:text-text-primary bg-white border-gray-200 text-gray-600 hover:border-zinc-400 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-zinc-500/40 focus:border-zinc-500"
             >
               <span className="flex items-center gap-2">
@@ -306,59 +380,87 @@ export default function WorkflowBuilder() {
             </button>
 
             {dropdownOpen && (
-              <div className="absolute top-full mt-1.5 left-0 right-0 z-50 border shadow-pop dark:bg-surface-card dark:border-border bg-white border-gray-200 max-h-64 overflow-y-auto animate-fade-in p-1.5 space-y-1">
-                <div className="p-1.5 sticky top-0 bg-white dark:bg-surface-card border-b border-gray-100 dark:border-border/60 z-10 mb-1">
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search agents by name or category..."
-                    aria-label="Search agents"
-                    className="w-full px-3 py-2 border text-xs transition-colors duration-200 dark:bg-surface-input dark:border-border dark:text-text-primary dark:placeholder-text-muted bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-zinc-500/40 focus:border-zinc-500"
-                  />
-                </div>
-
-                {matchingAgentCount === 0 ? (
-                  <div className="px-4 py-3 text-sm dark:text-text-muted text-gray-400 text-center">
-                    No agents found
-                  </div>
-                ) : (
-                  <>
-                    {visibleAgentOptions.map((agent) => {
-                      const IconComponent = resolveAgentIcon(agent.icon)
-                      return (
-                        <button
-                          key={agent.id}
-                          onClick={() => addAgent(agent)}
-                          className="w-full flex items-center gap-3 px-3 py-2 text-left transition-colors duration-150 dark:hover:bg-surface-hover dark:hover:text-text-primary hover:bg-gray-50 hover:text-gray-900"
-                        >
-                          <div className="w-7 h-7 bg-zinc-500/10 flex items-center justify-center flex-shrink-0">
-                            <IconComponent size={13} className="text-zinc-600 dark:text-zinc-300" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium dark:text-text-primary text-gray-900 truncate">
-                              {agent.name}
-                            </div>
-                            <div className="text-[11px] dark:text-text-muted text-gray-400 truncate">
-                              {agent.category}
-                            </div>
-                          </div>
-                        </button>
-                      )
-                    })}
-                    {hasMoreAgents && (
+              <>
+                <div
+                  aria-hidden="true"
+                  data-agent-picker-backdrop
+                  onClick={closePicker}
+                  className="fixed inset-0 z-40 cursor-default"
+                />
+                <div
+                  id="workflow-agent-picker"
+                  ref={pickerRef}
+                  role="dialog"
+                  aria-label="Choose an agent"
+                  className="absolute top-full mt-1.5 left-0 right-0 z-50 border shadow-pop dark:bg-surface-card dark:border-border bg-white border-gray-200 max-h-64 overflow-y-auto animate-fade-in p-1.5 space-y-1"
+                >
+                  <div className="p-1.5 sticky top-0 bg-white dark:bg-surface-card border-b border-gray-100 dark:border-border/60 z-10 mb-1">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        data-autofocus
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search agents by name or category..."
+                        aria-label="Search agents"
+                        className="min-w-0 flex-1 px-3 py-2 border text-xs transition-colors duration-200 dark:bg-surface-input dark:border-border dark:text-text-primary dark:placeholder-text-muted bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-zinc-500/40 focus:border-zinc-500"
+                      />
                       <button
                         type="button"
-                        onClick={showMoreAgents}
-                        className="w-full px-3 py-2 text-center text-[11px] font-medium text-zinc-600 transition-colors hover:bg-gray-50 dark:text-text-secondary dark:hover:bg-surface-hover"
+                        onClick={closePicker}
+                        aria-label="Close agent picker"
+                        className="p-1.5 text-zinc-500 transition-colors hover:bg-zinc-500/10 hover:text-black dark:text-text-muted dark:hover:text-white"
                       >
-                        Show {Math.min(30, remainingAgents)} more of {matchingAgentCount}
+                        <X size={14} />
                       </button>
-                    )}
-                    <div className="h-3" />
-                  </>
-                )}
-              </div>
+                    </div>
+                  </div>
+
+                  {matchingAgentCount === 0 ? (
+                    <div className="px-4 py-3 text-sm dark:text-text-muted text-gray-400 text-center">
+                      No agents found
+                    </div>
+                  ) : (
+                    <>
+                      {visibleAgentOptions.map((agent) => {
+                        const IconComponent = resolveAgentIcon(agent.icon)
+                        return (
+                          <button
+                            key={agent.id}
+                            onClick={() => addAgent(agent)}
+                            className="w-full flex items-center gap-3 px-3 py-2 text-left transition-colors duration-150 dark:hover:bg-surface-hover dark:hover:text-text-primary hover:bg-gray-50 hover:text-gray-900"
+                          >
+                            <div className="w-7 h-7 bg-zinc-500/10 flex items-center justify-center flex-shrink-0">
+                              <IconComponent
+                                size={13}
+                                className="text-zinc-600 dark:text-zinc-300"
+                              />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium dark:text-text-primary text-gray-900 truncate">
+                                {agent.name}
+                              </div>
+                              <div className="text-[11px] dark:text-text-muted text-gray-400 truncate">
+                                {agent.category}
+                              </div>
+                            </div>
+                          </button>
+                        )
+                      })}
+                      {hasMoreAgents && (
+                        <button
+                          type="button"
+                          onClick={showMoreAgents}
+                          className="w-full px-3 py-2 text-center text-[11px] font-medium text-zinc-600 transition-colors hover:bg-gray-50 dark:text-text-secondary dark:hover:bg-surface-hover"
+                        >
+                          Show {Math.min(30, remainingAgents)} more of {matchingAgentCount}
+                        </button>
+                      )}
+                      <div className="h-3" />
+                    </>
+                  )}
+                </div>
+              </>
             )}
           </div>
         )}

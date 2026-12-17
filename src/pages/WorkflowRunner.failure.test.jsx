@@ -68,6 +68,7 @@ describe('WorkflowRunner failure recovery', () => {
 
     expect(await screen.findByText('Provider timeout')).toBeInTheDocument()
     expect(screen.getByText('Step failed')).toBeInTheDocument()
+    expect(screen.getByText('failed')).toHaveClass('text-red-700')
     expect(mocks.runAgent).toHaveBeenCalledTimes(1)
     expect(mocks.incrementUsage).not.toHaveBeenCalled()
     expect(screen.queryByText(/Workflow complete/)).not.toBeInTheDocument()
@@ -82,7 +83,8 @@ describe('WorkflowRunner failure recovery', () => {
     ).toBeInTheDocument()
     expect(mocks.runAgent).toHaveBeenCalledTimes(3)
     expect(mocks.runAgent).toHaveBeenLastCalledWith(
-      expect.objectContaining({ userMessage: 'Recovered output' })
+      expect.objectContaining({ userMessage: 'Recovered output' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 
