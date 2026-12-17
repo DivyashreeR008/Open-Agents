@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Navbar from './Navbar'
+import { summarizeSpend } from '../lib/spendProvenance'
 
 const state = vi.hoisted(() => ({ spend: null, shortcuts: {} }))
 
@@ -147,9 +148,12 @@ describe('Navbar session spend', () => {
   })
 
   it('lists at most ten runs and resets', () => {
+    const runs = Array.from({ length: 12 }, (_, i) => ({ model: `model-${i}`, totalCost: 0.125 }))
     state.spend = {
       totalSpend: 1.5,
-      runs: Array.from({ length: 12 }, (_, i) => ({ model: `model-${i}`, totalCost: 0.125 })),
+      retainedSpend: 1.5,
+      runs,
+      costSummary: summarizeSpend(runs),
       clearSession: vi.fn(),
     }
     mount()
