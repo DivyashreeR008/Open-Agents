@@ -23,6 +23,7 @@ import RecentRuns from '../components/RecentRuns'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useAgents } from '../lib/useAgents'
+import { CATEGORIES } from '../agents/categories'
 import { useProgressiveList } from '../lib/useProgressiveList'
 import RecommendationWizardEntry from '../components/recommendation/RecommendationWizardEntry'
 import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
@@ -97,6 +98,7 @@ export default function HomePage() {
   const recommendationWizardHeroTriggerRef = useRef(null)
   const recommendationWizardReturnFocusRef = useRef(null)
   const [viewMode, setViewMode] = useState('index')
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const { collections, getAgentCollectionId } = useCollections()
 
@@ -118,8 +120,20 @@ export default function HomePage() {
   }
 
   const setSearchQuery = (value) => updateFilter('q', value)
-  const setSelectedCategory = (value) => updateFilter('category', value)
-  const setSelectedProvider = (value) => updateFilter('provider', value)
+  const setSelectedCategory = (value) => {
+    updateFilter('category', value)
+    setSelectionAnnouncement(
+      value ? `Filtered by category ${value}.` : 'Category filter cleared, showing all.'
+    )
+  }
+  const setSelectedProvider = (value) => {
+    updateFilter('provider', value)
+    setSelectionAnnouncement(
+      value
+        ? `Filtered by provider ${providerLabels[value] || value}.`
+        : 'Provider filter cleared, showing all.'
+    )
+  }
 
   // ── First-time banner: show only if no global keys saved and not dismissed
   const [showBanner, setShowBanner] = useState(() => {
@@ -136,28 +150,23 @@ export default function HomePage() {
     }
     setShowBanner(false)
   }
-  const allCategories = useMemo(() => {
-    return [...new Set(agents.map((a) => a.category))].sort()
-  }, [agents])
+  const usesCanonicalTaxonomy = useMemo(
+    () => agents.length === 0 || agents.some((agent) => CATEGORIES.includes(agent.category)),
+    [agents]
+  )
 
-  const categoryCounts = useMemo(() => {
+  const allCategories = useMemo(() => {
+    const base = usesCanonicalTaxonomy ? CATEGORIES : []
+    return [...new Set([...base, ...agents.map((a) => a.category).filter(Boolean)])].sort()
+  }, [agents, usesCanonicalTaxonomy])
+
+  const globalCategoryCounts = useMemo(() => {
     const counts = {}
     agents.forEach((agent) => {
       counts[agent.category] = (counts[agent.category] || 0) + 1
     })
     return counts
   }, [agents])
-
-  const dropdownOptions = useMemo(() => {
-    return [
-      { value: null, label: 'All Categories', count: agents.length },
-      ...allCategories.map((cat) => ({
-        value: cat,
-        label: cat,
-        count: categoryCounts[cat] || 0,
-      })),
-    ]
-  }, [allCategories, categoryCounts, agents.length])
 
   const allProviders = useMemo(() => {
     return [...new Set(agents.map((agent) => agent.provider || 'any'))].sort((a, b) => {
@@ -186,11 +195,16 @@ export default function HomePage() {
   }, [allProviders, providerCounts, agents.length])
 
   const suggestedCategories = useMemo(() => {
-    return dropdownOptions
-      .filter((option) => option.value && option.value !== selectedCategory)
+    return allCategories
+      .filter((cat) => cat !== selectedCategory && (globalCategoryCounts[cat] || 0) > 0)
+      .map((cat) => ({
+        value: cat,
+        label: cat,
+        count: globalCategoryCounts[cat] || 0,
+      }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
       .slice(0, 3)
-  }, [dropdownOptions, selectedCategory])
+  }, [allCategories, globalCategoryCounts, selectedCategory])
 
   useDocumentTitle()
 
@@ -227,9 +241,9 @@ export default function HomePage() {
   // Pre-index searchable agent text once per catalogue load so filtering 870+ agents stays fast.
   const searchableByAgent = useMemo(() => buildSearchIndex(agents), [agents])
 
-  // Filter agents based on search + category, then rank matches by the most
-  // specific field they hit while keeping catalogue order for ties.
-  const filteredAgents = useMemo(() => {
+  // Agents matching active search, provider, and collection (before category filter),
+  // ranked by the most specific field they hit while keeping catalogue order for ties.
+  const agentsMatchingNonCategoryFilters = useMemo(() => {
     const q = normalizeSearchQuery(searchQuery)
     // Judge membership by the collection's own list so a duplicated or
     // imported collection that shares agents with another still shows them.
@@ -237,9 +251,6 @@ export default function HomePage() {
     const matches = []
 
     agents.forEach((agent, order) => {
-      const matchesCategory = !selectedCategory || agent.category === selectedCategory
-      if (!matchesCategory) return
-
       const provider = agent.provider || 'any'
       const matchesProvider = !selectedProvider || provider === selectedProvider
       if (!matchesProvider) return
@@ -272,9 +283,33 @@ export default function HomePage() {
     getAgentCollectionId,
     searchableByAgent,
     searchQuery,
-    selectedCategory,
     selectedProvider,
   ])
+
+  const categoryCounts = useMemo(() => {
+    const counts = {}
+    agentsMatchingNonCategoryFilters.forEach((agent) => {
+      counts[agent.category] = (counts[agent.category] || 0) + 1
+    })
+    return counts
+  }, [agentsMatchingNonCategoryFilters])
+
+  const dropdownOptions = useMemo(() => {
+    return [
+      { value: null, label: 'All Categories', count: agentsMatchingNonCategoryFilters.length },
+      ...allCategories.map((cat) => ({
+        value: cat,
+        label: cat,
+        count: categoryCounts[cat] || 0,
+      })),
+    ]
+  }, [allCategories, categoryCounts, agentsMatchingNonCategoryFilters.length])
+
+  // Filter agents based on search + category
+  const filteredAgents = useMemo(() => {
+    if (!selectedCategory) return agentsMatchingNonCategoryFilters
+    return agentsMatchingNonCategoryFilters.filter((agent) => agent.category === selectedCategory)
+  }, [agentsMatchingNonCategoryFilters, selectedCategory])
 
   const {
     visibleItems: visibleAgents,
@@ -354,6 +389,7 @@ export default function HomePage() {
       },
       { replace: true }
     )
+    setSelectionAnnouncement('All filters cleared.')
   }
 
   const trimmedSearchQuery = searchQuery.trim()
@@ -547,7 +583,10 @@ export default function HomePage() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setViewMode(id)}
+                  onClick={() => {
+                    setViewMode(id)
+                    setSelectionAnnouncement(`Switched to ${id} view.`)
+                  }}
                   aria-pressed={viewMode === id}
                   aria-label={label}
                   title={label}
@@ -563,7 +602,11 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div
+            role="group"
+            aria-label="Filter by category"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
             <span className="eyebrow mr-1 shrink-0">Category</span>
             {dropdownOptions.map((option) => (
               <RailOption
@@ -577,7 +620,11 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div
+            role="group"
+            aria-label="Filter by provider"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
             <span className="eyebrow mr-1 shrink-0">Provider</span>
             {providerOptions.map((option) => (
               <RailOption
@@ -645,6 +692,9 @@ export default function HomePage() {
             className="sr-only"
           >
             {resultsStatus}
+          </p>
+          <p aria-live="polite" aria-atomic="true" className="sr-only">
+            {selectionAnnouncement}
           </p>
 
           {agentsLoading ? (

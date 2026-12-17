@@ -74,4 +74,20 @@ describe('globalKeys edge behavior', () => {
     expect(() => clearGlobalKey('defaultProvider')).not.toThrow()
     expect(() => clearAllGlobalKeys()).not.toThrow()
   })
+
+  it('leaves existing keys and preference untouched when saveGlobalKeys is called with no arguments', () => {
+    saveGlobalKeys({ openai: 'sk-openai', defaultProvider: 'openai' })
+
+    expect(saveGlobalKeys()).toEqual({
+      stored: [],
+      skipped: [],
+      failed: [],
+      defaultProvider: undefined,
+      defaultProviderFailed: false,
+    })
+    expect(getGlobalKeys()).toMatchObject({
+      openai: 'sk-openai',
+      defaultProvider: 'openai',
+    })
+  })
 })

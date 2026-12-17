@@ -161,7 +161,10 @@ export default function CustomSelect({
       >
         <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
           {selectedIcon}
-          <span title={typeof selectedLabel === 'string' ? selectedLabel : undefined} className="truncate">
+          <span
+            title={typeof selectedLabel === 'string' ? selectedLabel : undefined}
+            className="truncate"
+          >
             {selectedLabel}
           </span>
         </span>

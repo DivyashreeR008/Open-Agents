@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Check } from 'lucide-react'
 import {
   GOAL_OPTIONS,
@@ -49,6 +49,16 @@ export default function RecommendationWizardStep({
   toggleExtraPreference,
 }) {
   const errorId = useId()
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
+
+  useEffect(() => {
+    setSelectionAnnouncement('')
+  }, [stepIndex])
+
+  const selectOption = (field, option) => {
+    setPreference(field, option.id)
+    setSelectionAnnouncement(`Selected ${option.label}.`)
+  }
 
   if (stepIndex === 0)
     return (
@@ -57,14 +67,19 @@ export default function RecommendationWizardStep({
         title="What do you want help with today?"
         error={errors.primaryGoal}
         errorId={errorId}
+        selectionAnnouncement={selectionAnnouncement}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div
+          role="group"
+          aria-labelledby="recommendation-wizard-step-title"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+        >
           {GOAL_OPTIONS.map((option) => (
             <OptionButton
               key={option.id}
               option={option}
               selected={preferences.primaryGoal === option.id}
-              onClick={() => setPreference('primaryGoal', option.id)}
+              onClick={() => selectOption('primaryGoal', option)}
               errorId={errors.primaryGoal ? errorId : undefined}
             />
           ))}
@@ -78,14 +93,19 @@ export default function RecommendationWizardStep({
         title="How much guidance do you want?"
         error={errors.experienceLevel}
         errorId={errorId}
+        selectionAnnouncement={selectionAnnouncement}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div
+          role="group"
+          aria-labelledby="recommendation-wizard-step-title"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+        >
           {EXPERIENCE_OPTIONS.map((option) => (
             <OptionButton
               key={option.id}
               option={option}
               selected={preferences.experienceLevel === option.id}
-              onClick={() => setPreference('experienceLevel', option.id)}
+              onClick={() => selectOption('experienceLevel', option)}
               errorId={errors.experienceLevel ? errorId : undefined}
             />
           ))}
@@ -98,14 +118,19 @@ export default function RecommendationWizardStep({
         step="Step 3 of 5"
         title="Do you prefer a specific AI provider?"
         helper="This helps prioritize compatible agents. It won't exclude others."
+        selectionAnnouncement={selectionAnnouncement}
       >
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+        <div
+          role="group"
+          aria-labelledby="recommendation-wizard-step-title"
+          className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3"
+        >
           {PROVIDER_OPTIONS.map((option) => (
             <OptionButton
               key={option.id}
               option={option}
               selected={preferences.providerPreference === option.id}
-              onClick={() => setPreference('providerPreference', option.id)}
+              onClick={() => selectOption('providerPreference', option)}
             />
           ))}
         </div>
@@ -117,14 +142,19 @@ export default function RecommendationWizardStep({
         step="Step 4 of 5"
         title="What's most important to you?"
         helper="This guides ranking only; it does not use pricing or cost data."
+        selectionAnnouncement={selectionAnnouncement}
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div
+          role="group"
+          aria-labelledby="recommendation-wizard-step-title"
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+        >
           {BUDGET_OPTIONS.map((option) => (
             <OptionButton
               key={option.id}
               option={option}
               selected={preferences.budgetPreference === option.id}
-              onClick={() => setPreference('budgetPreference', option.id)}
+              onClick={() => selectOption('budgetPreference', option)}
             />
           ))}
         </div>
@@ -135,19 +165,32 @@ export default function RecommendationWizardStep({
       step="Step 5 of 5"
       title="Any extra preferences?"
       helper="Optional: choose any that apply and add a short goal."
+      selectionAnnouncement={selectionAnnouncement}
     >
-      <div className="flex flex-wrap gap-2">
-        {EXTRA_PREFERENCE_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={preferences.extraPreferences.includes(option.id)}
-            onClick={() => toggleExtraPreference(option.id)}
-            className={` border px-3 py-2 text-xs font-semibold transition-colors ${preferences.extraPreferences.includes(option.id) ? 'border-zinc-900 bg-zinc-900/5 text-zinc-900 dark:border-white dark:bg-white/10 dark:text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-zinc-400 dark:bg-surface-card dark:border-border dark:text-text-secondary dark:hover:border-zinc-400'}`}
-          >
-            {option.label}
-          </button>
-        ))}
+      <div
+        role="group"
+        aria-labelledby="recommendation-wizard-step-title"
+        className="flex flex-wrap gap-2"
+      >
+        {EXTRA_PREFERENCE_OPTIONS.map((option) => {
+          const isSelected = preferences.extraPreferences.includes(option.id)
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => {
+                toggleExtraPreference(option.id)
+                setSelectionAnnouncement(
+                  `${option.label} ${isSelected ? 'deselected' : 'selected'}.`
+                )
+              }}
+              className={` border px-3 py-2 text-xs font-semibold transition-colors ${isSelected ? 'border-zinc-900 bg-zinc-900/5 text-zinc-900 dark:border-white dark:bg-white/10 dark:text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-zinc-400 dark:bg-surface-card dark:border-border dark:text-text-secondary dark:hover:border-zinc-400'}`}
+            >
+              {option.label}
+            </button>
+          )
+        })}
       </div>
       <label className="block mt-4">
         <span className="text-xs font-semibold text-gray-700 dark:text-text-primary">
@@ -169,7 +212,7 @@ export default function RecommendationWizardStep({
   )
 }
 
-function StepShell({ step, title, helper, error, errorId, children }) {
+function StepShell({ step, title, helper, error, errorId, selectionAnnouncement, children }) {
   return (
     <div className="space-y-4">
       <div>
@@ -189,6 +232,9 @@ function StepShell({ step, title, helper, error, errorId, children }) {
           </p>
         )}
       </div>
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
       {children}
     </div>
   )

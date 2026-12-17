@@ -281,8 +281,6 @@ describe('single-flight interaction with the scheduler', () => {
     expect(releaseStaleRunLocks(NOW)).toBe(1)
     expect(getRunLock(live.id)).toMatchObject({ runId: 'run_live' })
     expect(getRunLock(stale.id)).toBeNull()
-    expect(
-      getRunsForAutomation(stale.id).find((r) => r.id === staleRunId).status
-    ).toBe('failed')
+    expect(getRunsForAutomation(stale.id).find((r) => r.id === staleRunId).status).toBe('failed')
   })
 })

@@ -4,6 +4,7 @@
 // app is open, so after the tab was closed or the machine slept, one or more of those windows can
 // have passed with nothing run. These helpers are pure: they take times in, and say which windows
 // are due and which of them to run, so the rules can be tested without a clock or a browser.
+import { AUTOMATION_MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 
 export const MISSED_RUN_POLICIES = [
   {
@@ -152,7 +153,7 @@ export function describeUnexecutedRun(run) {
     title: `${count} ${noun} skipped`,
     detail:
       run?.reason === 'no_key'
-        ? `Due ${when}, but no API key is stored for this automation, so the run could not start. Edit the automation and enter a key.`
+        ? `Due ${when}, but the run could not start. ${AUTOMATION_MISSING_API_KEY_MESSAGE}`
         : `Due ${when}, but the run could not start.`,
   }
 }
