@@ -46,12 +46,20 @@ describe('retry policy limits', () => {
     expect(error.message).toContain('Retried 2 times')
   })
 
-  it('does not retry a server error', async () => {
+  it('retries a server error up to three attempts', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response(500, new Headers(), {}))
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(runAgent(args)).rejects.toThrow('The API server encountered an error')
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const settled = runAgent(args).then(
+      (value) => ({ value }),
+      (error) => ({ error })
+    )
+    await vi.runAllTimersAsync()
+    const { error } = await settled
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(error.type).toBe('server_error')
+    expect(error.message).toContain('Retried 2 times')
   })
 
   it('succeeds on the second attempt after a 429', async () => {

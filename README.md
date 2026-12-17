@@ -16,6 +16,10 @@ Open-Agents is a local-first web app for discovering, running, and composing AI 
 - **Browser storage:** Favorites, collections, history, automations, analytics, and marketplace data stay in the browser unless a feature explicitly uses a configured backend.
 - **Storage usage:** Settings shows approximate localStorage sizes by feature, the largest consumers, and a separate browser origin-wide usage/quota estimate. The 5 MiB localStorage planning reference is an app warning guide, not a detected browser limit. The report never displays saved values or raw storage names and does not delete data.
 
+## Supported providers
+
+OpenAI, Anthropic, Google Gemini, and OpenRouter are supported. Add a key for any provider you want to use from the in-app key bar; keys are not read from `.env.local`. Battle mode sends the same prompt to all four providers and shows the responses side by side.
+
 ## Tech stack
 
 The app is built with React, Vite, Tailwind CSS, Vitest, and Testing Library. Agent definitions are plain JavaScript modules, and the production build is a static site.
@@ -91,7 +95,7 @@ Supabase-backed workflow persistence requires tables and authentication compatib
 | `npm run build`             | Create a production build in `dist/`.                               |
 | `npm run preview`           | Serve the production build locally.                                 |
 | `npm run check:bundle-size` | Check route chunks against the bundle-size budgets.                 |
-| `npm run verify`            | Run the tests, production build, and bundle-size check.             |
+| `npm run verify`            | Run format check, tests, production build, and bundle-size check.   |
 
 The full `npm run verify` command can take several minutes. Run it before opening a pull request.
 
@@ -117,7 +121,7 @@ We welcome contributions.
 1. Fork the repository.
 2. Create a branch for your change.
 3. Make your changes.
-4. Run `npm run verify` to run the tests, production build, and bundle-size checks.
+4. Run `npm run verify` to run the format check, tests, production build, and bundle-size checks.
 5. Submit a pull request. See [Merge Requirements](MERGE_REQUIREMENTS.md) for the required checks and merge gates.
 
 For setup details, test commands, and the agent authoring guide, read [CONTRIBUTING.md](./CONTRIBUTING.md).

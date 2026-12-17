@@ -189,7 +189,7 @@ describe('runAgent rate limit handling', () => {
     expect(error.message).toMatch(/2 minutes/)
   })
 
-  it('does not retry other server errors', async () => {
+  it('retries other server errors up to three attempts', async () => {
     const fetchMock = vi.fn(async () => res(500, { error: { message: 'oops' } }))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -197,9 +197,11 @@ describe('runAgent rate limit handling', () => {
     await vi.runAllTimersAsync()
     const { error } = await outcome
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(error.type).toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(error.type).toBe('server_error')
     expect(error.message).toMatch(/server encountered an error/i)
+    expect(error.message).toMatch(/retried 2 times/i)
+    expect(error.retries).toHaveLength(2)
   })
 
   it('stops waiting when the user aborts during backoff', async () => {

@@ -1,5 +1,5 @@
 import { useState, Suspense, lazy } from 'react'
-import { Routes, Route, Outlet, Link } from 'react-router-dom'
+import { Routes, Route, Outlet, Link, useLocation } from 'react-router-dom'
 import { Loader2, MessageSquare } from 'lucide-react'
 import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
@@ -9,12 +9,14 @@ import SkipToMainContentLink, { MAIN_CONTENT_ID } from './components/SkipToMainC
 import ScrollToTopButton from './components/ScrollToTopButton'
 import ScrollToBottom from './components/ScrollToBottom'
 import ErrorBoundary from './components/ErrorBoundary'
+import OfflineBanner from './components/OfflineBanner'
 import PageTransition from './components/PageTransition'
 import RouteAnnouncer from './components/RouteAnnouncer'
 import ScrollRestoration from './components/ScrollRestoration'
 
 const HomePage = lazy(() => import('./pages/HomePage'))
 const AgentPage = lazy(() => import('./pages/AgentPage'))
+const ComparePage = lazy(() => import('./pages/ComparePage'))
 const BattleModeLanding = lazy(() => import('./pages/BattleModeLanding'))
 const BattleModeSetup = lazy(() => import('./pages/BattleModeSetup'))
 const BattleModeArena = lazy(() => import('./pages/BattleModeArena'))
@@ -57,7 +59,7 @@ export function PageLoader() {
   )
 }
 
-export function MainLayout({ sidebarOpen, setSidebarOpen, onOpenCommandPalette }) {
+export function MainLayout({ sidebarOpen, setSidebarOpen, onOpenCommandPalette, resetKey }) {
   return (
     <>
       <SkipToMainContentLink />
@@ -86,7 +88,10 @@ export function MainLayout({ sidebarOpen, setSidebarOpen, onOpenCommandPalette }
       </Link>
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="pt-12 lg:pl-60 focus:outline-none">
         <div className="p-4 sm:p-6 lg:p-8">
-          <Outlet />
+          <OfflineBanner className="mb-4" />
+          <ErrorBoundary resetKeys={[resetKey]}>
+            <Outlet />
+          </ErrorBoundary>
         </div>
       </main>
     </>
@@ -94,6 +99,7 @@ export function MainLayout({ sidebarOpen, setSidebarOpen, onOpenCommandPalette }
 }
 
 export default function App() {
+  const location = useLocation()
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
 
   useKeyboardShortcuts({
@@ -115,7 +121,7 @@ export default function App() {
       <RouteAnnouncer />
       <ScrollRestoration />
       <CommandPalette isOpen={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
-      <ErrorBoundary>
+      <ErrorBoundary resetKeys={[location.pathname]}>
         <Suspense fallback={<PageLoader />}>
           <PageTransition>
             <Routes>
@@ -125,6 +131,7 @@ export default function App() {
                     sidebarOpen={sidebarOpen}
                     setSidebarOpen={setSidebarOpen}
                     onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+                    resetKey={location.pathname}
                   />
                 }
               >
@@ -136,6 +143,7 @@ export default function App() {
                 <Route path="/terms" element={<TermsOfService />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/agent/:id" element={<AgentPage />} />
+                <Route path="/compare" element={<ComparePage />} />
                 <Route path="/suites" element={<SuitesPage />} />
                 <Route path="/collections" element={<CollectionsPage />} />
                 <Route path="/collections/:id" element={<CollectionDetailPage />} />

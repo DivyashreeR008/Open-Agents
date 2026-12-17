@@ -68,4 +68,36 @@ describe('globalKeys storage write failures', () => {
       localAvailable: false,
     })
   })
+
+  it('detects missing storage globals cleanly', () => {
+    vi.stubGlobal('localStorage', undefined)
+
+    expect(getKeyStorageStatus()).toEqual({
+      sessionAvailable: true,
+      localAvailable: false,
+    })
+
+    vi.unstubAllGlobals()
+  })
+
+  it('enforces the exact sessionStorage and localStorage key layout for every provider', () => {
+    saveGlobalKeys({
+      openai: 'sk-openai',
+      anthropic: 'sk-ant',
+      gemini: 'AIza-gem',
+      openrouter: 'sk-or-route',
+      defaultProvider: 'gemini',
+    })
+
+    expect(JSON.parse(sessionStorage.getItem('OpenAgents_openai_key')).key).toBe('sk-openai')
+    expect(JSON.parse(sessionStorage.getItem('OpenAgents_anthropic_key')).key).toBe('sk-ant')
+    expect(JSON.parse(sessionStorage.getItem('OpenAgents_gemini_key')).key).toBe('AIza-gem')
+    expect(JSON.parse(sessionStorage.getItem('OpenAgents_openrouter_key')).key).toBe('sk-or-route')
+
+    expect(localStorage.getItem('OpenAgents_openai_key')).toBeNull()
+    expect(localStorage.getItem('OpenAgents_anthropic_key')).toBeNull()
+    expect(localStorage.getItem('OpenAgents_gemini_key')).toBeNull()
+    expect(localStorage.getItem('OpenAgents_openrouter_key')).toBeNull()
+    expect(localStorage.getItem('OpenAgents_default_provider')).toBe('gemini')
+  })
 })
