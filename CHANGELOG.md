@@ -26,6 +26,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
 - Streaming runs now use the token usage providers report instead of a characters / 4 estimate. OpenAI streams request usage with `stream_options`, the Anthropic, Gemini and OpenRouter usage events are read, and `streamAgent` returns `usage` in the same shape as `runAgent`. Session spend and run history record whether counts were reported or estimated, and the spend views say which runs use estimates (#35).
+- Analytics marks new history imports, preserves recorded metadata and shows unknown coverage separately from provider/category percentages; older unmarked origins remain unknown (#285).
 
 ### Added
 
