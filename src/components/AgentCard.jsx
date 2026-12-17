@@ -2,15 +2,16 @@
  * AgentCard renders a single agent in the library.
  *
  * Two variants:
- *  - "grid": a flat square tile with a hairline border and a provider footer.
- *  - "row" (catalogue default): a numbered line in the printed index, with
- *    every field on a shared baseline so the column reads as a table.
+ *  - "grid": a bordered tile with the provider and actions along its foot.
+ *  - "row" (catalogue default): name over description, with category and
+ *    provider in their own columns. The red edge marks the live row.
  *
+ * The actions sit beside the link, not inside it, so each is its own control.
  * Both are draggable so agents can be dropped onto a sidebar collection.
  */
 
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Columns2, FolderPlus, Star, Copy, Check } from 'lucide-react'
+import { Columns2, FolderPlus, Star, Copy, Check } from 'lucide-react'
 import { useFavorites } from '../lib/useFavorites'
 import { useId, useState } from 'react'
 import { useTimedState } from '../lib/useTimedState'
@@ -20,11 +21,11 @@ import { resolveAgentIcon } from '../lib/agentIcons'
 import { compareUrl } from '../lib/agentCompare'
 
 const providerMeta = {
-  openai: { label: 'OpenAI', dot: 'bg-zinc-500' },
-  anthropic: { label: 'Anthropic', dot: 'bg-zinc-400' },
-  gemini: { label: 'Gemini', dot: 'bg-zinc-500' },
-  openrouter: { label: 'OpenRouter', dot: 'bg-zinc-500' },
-  any: { label: 'Any provider', dot: 'bg-zinc-500' },
+  openai: { label: 'OpenAI' },
+  anthropic: { label: 'Anthropic' },
+  gemini: { label: 'Gemini' },
+  openrouter: { label: 'OpenRouter' },
+  any: { label: 'Any provider' },
 }
 
 function isWithinLast7Days(dateStr) {
@@ -129,40 +130,53 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
     }
   }
 
-  /** Row actions are hidden until hover so the list stays scannable. */
+  /**
+   * Hidden until hover or focus so the list stays scannable, and always shown
+   * on touch screens, where there is no hover. Narrow rows keep only the star.
+   */
+  const secondaryAction = `btn-icon h-8 w-8 ${variant === 'row' ? 'hidden sm:inline-flex' : ''}`
   const actions = (
-    <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+    <span className="flex shrink-0 items-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
       <button
+        type="button"
         onClick={handleCopyPrompt}
-        className="btn-icon h-6 w-6"
+        className={secondaryAction}
         aria-label={copied ? 'Prompt copied' : 'Copy prompt'}
         title={copied ? 'Copied' : 'Copy prompt'}
       >
-        {copied ? <Check size={13} className="text-zinc-500" /> : <Copy size={13} />}
+        {copied ? <Check size={15} /> : <Copy size={15} />}
       </button>
       <button
+        type="button"
         onClick={handleCompare}
-        className="btn-icon h-6 w-6"
+        className={secondaryAction}
         aria-label="Compare with other agents"
         title="Compare"
       >
-        <Columns2 size={13} />
+        <Columns2 size={15} />
       </button>
       <button
+        type="button"
         onClick={handleCollectionPicker}
-        className="btn-icon h-6 w-6"
+        className={secondaryAction}
         aria-label="Add to collection"
         title="Add to collection"
       >
-        <FolderPlus size={13} />
+        <FolderPlus size={15} />
       </button>
       <button
+        type="button"
         onClick={handleFavorite}
-        className={`btn-icon h-6 w-6 ${favorited ? 'text-zinc-400' : ''}`}
+        className="btn-icon h-8 w-8"
         aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
         title={favorited ? 'Remove from favorites' : 'Add to favorites'}
       >
-        <Star size={13} className={favorited ? 'fill-zinc-400' : ''} />
+        <Star
+          size={15}
+          className={
+            favorited ? 'fill-accent text-accent dark:fill-accent-ink dark:text-accent-ink' : ''
+          }
+        />
       </button>
     </span>
   )
@@ -174,56 +188,53 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
   if (variant === 'row') {
     return (
       <>
-        <Link
-          to={`/agent/${agent.id}`}
-          draggable
-          onDragStart={handleDragStart}
-          aria-describedby={showMatchDescription ? matchDescriptionId : undefined}
-          className="index-row group min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black/60 dark:focus-visible:ring-white/60"
-        >
-          <span className="idx" aria-hidden="true">
-            {index == null ? '—' : String(index).padStart(3, '0')}
-          </span>
-
-          <IconComponent
-            size={14}
-            className="shrink-0 text-zinc-400 dark:text-text-muted"
-            aria-hidden="true"
-          />
-
-          <span
-            title={name}
-            className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-zinc-900 dark:text-text-primary sm:w-60 sm:flex-none"
+        <div className="index-row group relative flex items-center pr-2">
+          <Link
+            to={`/agent/${agent.id}`}
+            draggable
+            onDragStart={handleDragStart}
+            aria-describedby={showMatchDescription ? matchDescriptionId : undefined}
+            className="flex min-w-0 flex-1 items-center gap-4 py-3 pl-4 pr-3 focus-visible:-outline-offset-2"
           >
-            <HighlightedText text={name} query={agent?.name ? query : ''} />
-          </span>
+            <span className="idx hidden sm:block" aria-hidden="true">
+              {index == null ? '—' : String(index).padStart(3, '0')}
+            </span>
 
-          <span className="hidden min-w-0 flex-1 truncate text-xs text-zinc-500 sm:block dark:text-text-secondary">
-            <HighlightedText text={description} query={agent?.description ? query : ''} />
-          </span>
+            <IconComponent
+              size={18}
+              className="hidden shrink-0 text-zinc-500 sm:block dark:text-text-muted"
+              aria-hidden="true"
+            />
 
-          <span className="eyebrow ml-auto hidden shrink-0 lg:block">
-            <HighlightedText text={agent?.category} query={query} />
-          </span>
+            <span className="min-w-0 flex-1">
+              <span
+                title={name}
+                className="block truncate text-[15px] font-semibold leading-snug text-zinc-900 dark:text-text-primary"
+              >
+                <HighlightedText text={name} query={agent?.name ? query : ''} />
+              </span>
+              <span className="mt-0.5 line-clamp-2 text-[13px] leading-normal text-zinc-600 dark:text-text-secondary">
+                <HighlightedText text={description} query={agent?.description ? query : ''} />
+              </span>
+            </span>
 
-          <span
-            title={provider.label}
-            className="badge hidden max-w-[160px] shrink-0 items-center gap-1.5 sm:inline-flex"
-          >
-            <span className={`h-1.5 w-1.5 shrink-0 ${provider.dot}`} aria-hidden="true" />
-            <span className="truncate">
+            <span className="hidden w-32 shrink-0 text-[13px] text-zinc-500 md:block dark:text-text-muted">
+              <HighlightedText text={agent?.category} query={query} />
+            </span>
+
+            <span
+              title={provider.label}
+              className="hidden w-32 shrink-0 truncate text-[13px] text-zinc-500 transition-opacity duration-150 md:block [@media(hover:hover)]:group-focus-within:opacity-0 [@media(hover:hover)]:group-hover:opacity-0 dark:text-text-muted"
+            >
               <HighlightedText text={provider.label} query={query} />
             </span>
+          </Link>
+          {/* With a mouse the actions take the provider's place on hover, so the
+              row does not reserve an empty column for them. */}
+          <span className="shrink-0 md:[@media(hover:hover)]:absolute md:[@media(hover:hover)]:right-4">
+            {actions}
           </span>
-
-          {actions}
-
-          <ArrowRight
-            size={13}
-            className="shrink-0 text-zinc-300 opacity-0 transition-opacity group-hover:opacity-100 dark:text-text-muted"
-            aria-hidden="true"
-          />
-        </Link>
+        </div>
         {showMatchDescription && (
           <span id={matchDescriptionId} className="sr-only">
             {matchDescription}
@@ -236,57 +247,42 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
 
   return (
     <>
-      <Link
-        to={`/agent/${agent.id}`}
-        draggable
-        onDragStart={handleDragStart}
-        aria-describedby={showMatchDescription ? matchDescriptionId : undefined}
-        className="group flex min-w-0 cursor-grab flex-col border border-zinc-200 bg-white p-4 transition-colors hover:border-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 dark:border-border dark:bg-surface-card dark:hover:border-white dark:focus-visible:ring-white/60"
-      >
-        <div className="flex items-start gap-3">
-          <span className="mt-px flex h-7 w-7 shrink-0 items-center justify-center border border-zinc-200 text-zinc-500 dark:border-border dark:text-text-secondary">
-            <IconComponent size={14} aria-hidden="true" />
+      <div className="group relative h-full min-w-0 border border-zinc-200 bg-white hover:border-accent focus-within:border-accent dark:border-border dark:bg-surface-card dark:hover:border-accent dark:focus-within:border-accent">
+        <Link
+          to={`/agent/${agent.id}`}
+          draggable
+          onDragStart={handleDragStart}
+          aria-describedby={showMatchDescription ? matchDescriptionId : undefined}
+          className="flex h-full min-w-0 cursor-grab flex-col p-4"
+        >
+          <span className="flex items-center gap-2 text-[13px] text-zinc-500 dark:text-text-muted">
+            <IconComponent size={16} className="shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">
+              <HighlightedText text={agent?.category} query={query} />
+            </span>
+            {isWithinLast7Days(agent?.createdAt) && <span className="badge shrink-0">new</span>}
           </span>
 
-          <div className="min-w-0 flex-1">
-            <h3
-              title={name}
-              className="truncate text-[14px] font-semibold leading-5 tracking-[-0.01em] text-zinc-900 dark:text-text-primary"
-            >
-              <HighlightedText text={name} query={agent?.name ? query : ''} />
-            </h3>
-            <div className="mt-1 flex items-center gap-1.5">
-              <span className="eyebrow min-w-0 truncate">
-                <HighlightedText text={agent?.category} query={query} />
-              </span>
-              {isWithinLast7Days(agent?.createdAt) && <span className="badge shrink-0">new</span>}
-            </div>
-          </div>
+          <h3
+            title={name}
+            className="mt-3 line-clamp-2 break-words text-base font-semibold leading-snug tracking-[-0.01em] text-zinc-900 dark:text-text-primary"
+          >
+            <HighlightedText text={name} query={agent?.name ? query : ''} />
+          </h3>
 
-          {actions}
-        </div>
+          <p className="mt-1.5 line-clamp-3 break-words text-[13px] leading-relaxed text-zinc-600 dark:text-text-secondary">
+            <HighlightedText text={description} query={agent?.description ? query : ''} />
+          </p>
 
-        <p className="mt-3 line-clamp-2 break-words text-xs leading-relaxed text-zinc-500 dark:text-text-secondary">
-          <HighlightedText text={description} query={agent?.description ? query : ''} />
-        </p>
-
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-200 pt-2.5 dark:border-border">
           <span
             title={provider.label}
-            className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-[10px] text-zinc-400 dark:text-text-muted"
+            className="mt-auto flex min-h-10 items-end pt-4 text-[13px] text-zinc-500 dark:text-text-muted"
           >
-            <span className={`h-1.5 w-1.5 shrink-0 ${provider.dot}`} aria-hidden="true" />
-            <span className="truncate">
-              <HighlightedText text={provider.label} query={query} />
-            </span>
+            <HighlightedText text={provider.label} query={query} />
           </span>
-
-          <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 opacity-0 transition-opacity group-hover:opacity-100 dark:text-text-secondary">
-            Open
-            <ArrowRight size={11} aria-hidden="true" />
-          </span>
-        </div>
-      </Link>
+        </Link>
+        <div className="absolute bottom-2 right-2">{actions}</div>
+      </div>
       {showMatchDescription && (
         <span id={matchDescriptionId} className="sr-only">
           {matchDescription}

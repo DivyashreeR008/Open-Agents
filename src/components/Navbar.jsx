@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Sun,
   Moon,
@@ -46,9 +46,9 @@ function updateThemeMeta(isDark) {
 }
 
 /**
- * App bar. Deliberately thin (48px) and mostly monochrome: the brand, a
- * global search affordance, and the account/utility actions. Primary
- * navigation lives in the Sidebar so this row never gets crowded.
+ * App bar. Deliberately thin (48px): the brand, the way into the catalogue, a
+ * global search affordance, and the account/utility actions. The workspace
+ * tools live in the Sidebar so this row never gets crowded.
  */
 export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalette }) {
   const [themeMode, setThemeMode] = useState(() => readThemeMode())
@@ -160,7 +160,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 h-12 border-b border-zinc-200 bg-white/85 backdrop-blur-xl dark:border-border dark:bg-surface/85">
+      <header className="fixed inset-x-0 top-0 z-50 h-12 border-b border-zinc-200 bg-white dark:border-border dark:bg-surface">
         <div className="mx-auto flex h-full max-w-[1700px] items-center gap-2 px-3 sm:gap-3 sm:px-4">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -185,11 +185,24 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
             aria-hidden="true"
           />
 
+          <NavLink
+            to="/agents"
+            className={({ isActive }) =>
+              `relative hidden h-12 shrink-0 items-center px-2 text-[13px] font-semibold after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] sm:inline-flex ${
+                isActive
+                  ? 'text-black after:bg-accent dark:text-white'
+                  : 'text-zinc-600 after:bg-transparent hover:text-black dark:text-text-secondary dark:hover:text-white'
+              }`
+            }
+          >
+            Browse agents
+          </NavLink>
+
           {/* Global search / Command Palette trigger */}
           <button
             type="button"
             onClick={handleSearchClick}
-            className="group hidden h-8 min-w-0 flex-1 max-w-xs items-center gap-2 border px-2.5 text-left transition-colors sm:flex border-zinc-200 bg-zinc-50/60 hover:border-zinc-300 hover:bg-white dark:border-border dark:bg-surface-card/60 dark:hover:border-border-light dark:hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
+            className="group hidden h-8 min-w-0 flex-1 max-w-xs items-center gap-2 border px-2.5 text-left transition-colors sm:flex border-zinc-200 bg-zinc-50 hover:border-zinc-400 dark:border-border dark:bg-surface-card dark:hover:border-border-light"
             aria-label="Search agents, workflows, settings (Ctrl+K)"
           >
             <svg
@@ -203,10 +216,10 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
-            <span className="truncate text-[13px] text-zinc-400 dark:text-text-muted">
+            <span className="truncate text-[13px] text-zinc-500 dark:text-text-muted">
               Jump to agent, workflow…
             </span>
-            <span className="kbd ml-auto hidden md:inline-flex font-mono">⌘K</span>
+            <span className="kbd ml-auto hidden whitespace-nowrap md:inline-flex">Ctrl K</span>
           </button>
 
           <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -256,14 +269,14 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                   >
                     <div className="mb-2 flex items-center justify-between">
                       <span className="eyebrow">Session spend</span>
-                      <span className="font-mono text-[10px] text-zinc-400 dark:text-text-muted">
+                      <span className="text-[11px] text-zinc-400 dark:text-text-muted">
                         {runs.length} run{runs.length !== 1 ? 's' : ''}
                       </span>
                     </div>
                     <div className="mb-1 font-mono text-lg font-semibold tabular-nums text-zinc-900 dark:text-text-primary">
                       {formatCost(totalSpend)}
                     </div>
-                    <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
+                    <p className="mb-2 text-[11px] text-zinc-500 dark:text-text-muted">
                       {startedAt
                         ? `Tracked since ${new Date(startedAt).toLocaleString()} · persists across reloads`
                         : 'Persists across reloads'}
@@ -272,7 +285,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                       {runs.slice(0, 10).map((run, i) => (
                         <div
                           key={i}
-                          className="flex justify-between font-mono text-[10px] text-zinc-400 dark:text-text-muted"
+                          className="flex justify-between text-[11px] text-zinc-400 dark:text-text-muted"
                         >
                           <span className="max-w-[140px] truncate">{run.model || 'Unknown'}</span>
                           <span className="tabular-nums">{formatCost(run.totalCost)}</span>
@@ -280,12 +293,12 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                       ))}
                     </div>
                     {runs.length > 10 && (
-                      <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
+                      <p className="mb-2 text-[11px] text-zinc-500 dark:text-text-muted">
                         Showing newest 10 of {runs.length} runs
                       </p>
                     )}
                     {spendEstimateNote && (
-                      <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
+                      <p className="mb-2 text-[11px] text-zinc-500 dark:text-text-muted">
                         {spendEstimateNote}
                       </p>
                     )}
@@ -294,7 +307,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                         clearSession()
                         setShowSpendPopup(false)
                       }}
-                      className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-400 transition-colors hover:text-black dark:hover:text-white dark:text-text-muted"
+                      className="inline-flex items-center gap-1 text-[11px] text-zinc-500 transition-colors hover:text-black dark:hover:text-white dark:text-text-muted"
                     >
                       <RotateCcw size={10} />
                       Reset
@@ -373,15 +386,23 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
 
         {/* Mobile fallback for the search affordance */}
         <div
-          className={`overflow-hidden border-b border-zinc-200 bg-white transition-[max-height,opacity] duration-200 sm:hidden dark:border-border dark:bg-surface ${
-            mobileMenuOpen ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0'
+          inert={!mobileMenuOpen}
+          className={`overflow-hidden border-zinc-200 bg-white transition-[max-height,opacity] duration-200 sm:hidden dark:border-border dark:bg-surface ${
+            mobileMenuOpen ? 'max-h-60 border-b opacity-100' : 'max-h-0 opacity-0'
           }`}
         >
-          <div className="p-2">
+          <div className="p-3">
+            <Link
+              to="/agents"
+              onClick={() => setMobileMenuOpen(false)}
+              className="btn-primary mb-2 w-full"
+            >
+              Browse agents
+            </Link>
             <button
               type="button"
               onClick={handleSearchClick}
-              className="field flex items-center gap-2 text-left text-zinc-400 dark:text-text-muted"
+              className="field flex items-center gap-2 text-left text-zinc-500 dark:text-text-muted"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -396,7 +417,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
               </svg>
               Jump to agent, workflow…
             </button>
-            <div className="mt-2 grid grid-cols-2 gap-1.5">
+            <div className="mt-2 grid grid-cols-2 gap-2">
               <a
                 href="https://github.com/DivyashreeR008/Open-Agents"
                 target="_blank"

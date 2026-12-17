@@ -1,5 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({ useAgents: vi.fn() }))
@@ -17,34 +17,47 @@ function renderPage() {
   )
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.useAgents.mockReturnValue({ agents: [], catalogSize: 872 })
+})
 
-describe('PortfolioPage index', () => {
-  it('falls back to the registry size when the catalogue is empty', () => {
-    mocks.useAgents.mockReturnValue({ agents: [], catalogSize: 872 })
+describe('PortfolioPage routes into the workspace', () => {
+  it('offers the catalogue first, from the hero and from the finder', () => {
     renderPage()
-    expect(screen.getAllByText('872').length).toBeGreaterThan(0)
-    expect(screen.getByText(/872 agents,/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Browse agents' })).toHaveAttribute('href', '/agents')
+    expect(screen.getByRole('link', { name: 'See all 872 agents' })).toHaveAttribute(
+      'href',
+      '/agents'
+    )
   })
 
-  it('uses the loaded agent count when the catalogue has entries', () => {
-    mocks.useAgents.mockReturnValue({ agents: [{ id: 'a' }, { id: 'b' }], catalogSize: 872 })
+  it('uses the loaded agent count once the catalogue has entries', () => {
+    mocks.useAgents.mockReturnValue({
+      agents: [
+        { id: 'a', name: 'A', category: 'Design' },
+        { id: 'b', name: 'B', category: 'Sales' },
+      ],
+      catalogSize: 872,
+    })
     renderPage()
-    expect(screen.getByText(/2 agents,/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See all 2 agents' })).toBeInTheDocument()
+    expect(screen.getByText(/^2 ready-made agents/)).toBeInTheDocument()
   })
 
-  it('links every index row to its destination', () => {
-    mocks.useAgents.mockReturnValue({ agents: [], catalogSize: 10 })
+  it('lists each workspace tool with its route', () => {
     renderPage()
-    const expected = [
-      ['Agent Catalogue', '/agents'],
-      ['Battle Mode', '/battle'],
-      ['Workflow Builder', '/workflows/build'],
+    const tools = screen.getByRole('region', { name: 'When one agent is not enough' })
+    for (const [name, href] of [
+      ['Workflows', '/workflows'],
+      ['Model comparison', '/battle'],
       ['Automations', '/automations'],
       ['Analytics', '/analytics'],
-    ]
-    for (const [name, href] of expected) {
-      expect(screen.getByRole('link', { name: new RegExp(name) })).toHaveAttribute('href', href)
+    ]) {
+      expect(within(tools).getByRole('link', { name: new RegExp(`^${name}`) })).toHaveAttribute(
+        'href',
+        href
+      )
     }
   })
 })

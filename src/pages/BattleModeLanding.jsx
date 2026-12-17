@@ -185,10 +185,10 @@ export default function BattleModeLanding() {
         {/* Start Button */}
         <Link
           to="/battle/setup"
-          className="flex items-center gap-2.5 px-8 py-4 text-base font-bold bg-zinc-500 text-white hover:bg-zinc-400 transition-colors duration-200 battle-fade-in border border-zinc-400/20 hover:border-zinc-300/40 shadow-panel "
+          className="flex items-center gap-2.5 px-8 py-4 text-base font-bold bg-accent text-white hover:bg-accent-hover transition-colors duration-200 battle-fade-in border border-transparent shadow-panel "
           style={{ animationDelay: '600ms' }}
         >
-          <Swords size={18} className="text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
+          <Swords size={18} aria-hidden="true" />
           Start Battle
         </Link>
       </div>

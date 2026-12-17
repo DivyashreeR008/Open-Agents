@@ -21,9 +21,9 @@ describe('PortfolioPage link safety', () => {
   it('opens repository links in a safe new tab', () => {
     renderPage()
     const links = screen.getAllByRole('link', { name: /GitHub|Source code|DivyashreeR008/ })
-    expect(links.length).toBeGreaterThanOrEqual(2)
+    expect(links.length).toBeGreaterThanOrEqual(1)
     for (const link of links) {
-      if (!link.getAttribute('href').startsWith('https://github.com')) continue
+      expect(link.getAttribute('href')).toMatch(/^https:\/\/github\.com/)
       expect(link).toHaveAttribute('target', '_blank')
       expect(link.getAttribute('rel')).toContain('noopener')
       expect(link.getAttribute('rel')).toContain('noreferrer')
@@ -41,6 +41,6 @@ describe('PortfolioPage link safety', () => {
     const { container } = renderPage()
     expect(screen.queryByRole('link', { name: 'Skip to content' })).not.toBeInTheDocument()
     expect(container.querySelector('main')).toBeNull()
-    expect(container.querySelector('#index')).toBeInTheDocument()
+    expect(container.querySelector('#tools')).toBeInTheDocument()
   })
 })

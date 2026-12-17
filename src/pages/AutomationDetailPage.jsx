@@ -260,7 +260,7 @@ export default function AutomationDetailPage() {
             <button
               onClick={handleRunNow}
               disabled={isRunning}
-              className="h-8 px-3 text-xs font-bold text-white bg-zinc-500 hover:bg-zinc-400 shadow-panel transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              className="h-8 px-3 text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-panel transition-colors flex items-center gap-1.5 disabled:opacity-50"
             >
               {isRunning ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
               <span>{isRunning ? 'Running Agent...' : 'Run Autopilot Now'}</span>

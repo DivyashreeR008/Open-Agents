@@ -1,9 +1,26 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import * as Icons from 'lucide-react'
+import {
+  ArrowRight,
+  BarChart3,
+  Bot,
+  Clock,
+  Folder,
+  FolderInput,
+  FolderPlus,
+  LibraryBig,
+  Minus,
+  Plus,
+  Search,
+  Store,
+  Swords,
+  Workflow,
+  X,
+} from 'lucide-react'
 import { resolveAgentIcon } from '../lib/agentIcons'
 import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
 import { useAgents } from '../lib/useAgents'
+import { buildSearchIndex, matchesFilters } from '../lib/agentSearch'
 
 const SIDEBAR_CATEGORY_STORAGE_KEY = 'sidebar-category-collapsed-state'
 const SIDEBAR_CATEGORY_AGENT_LIMIT = 12
@@ -26,9 +43,6 @@ function useDesktopSidebar() {
   return isDesktop
 }
 
-/** Zero-padded ordinal so every entry has a stable address in the index. */
-const pad = (n) => String(n).padStart(2, '0')
-
 function formatCollectionList(names) {
   if (names.length === 0) return ''
   if (names.length === 1) return names[0]
@@ -37,21 +51,18 @@ function formatCollectionList(names) {
 }
 
 const WORKSPACE_ENTRIES = [
-  { to: '/workflows', id: 'nav-workflows-link', icon: 'Workflow', label: 'Workflows' },
-  { to: '/suites', icon: 'LibraryBig', label: 'Suites' },
-  { to: '/battle', id: 'nav-battle-link', icon: 'Swords', label: 'Battle' },
-  { to: '/automations', icon: 'Clock', label: 'Automations' },
-  { to: '/analytics', icon: 'BarChart3', label: 'Analytics' },
-  { to: '/marketplace', icon: 'Store', label: 'Marketplace' },
+  { to: '/workflows', id: 'nav-workflows-link', icon: Workflow, label: 'Workflows' },
+  { to: '/suites', icon: LibraryBig, label: 'Suites' },
+  { to: '/battle', id: 'nav-battle-link', icon: Swords, label: 'Battle Mode' },
+  { to: '/automations', icon: Clock, label: 'Automations' },
+  { to: '/analytics', icon: BarChart3, label: 'Analytics' },
+  { to: '/marketplace', icon: Store, label: 'Marketplace' },
 ]
 
 /**
- * Secondary rail — the app's table of contents.
- *
- * Laid out like a printed index rather than a nav of pill buttons: numbered
- * chapters, hairline rules between entries, and no containing boxes. The
- * active row inverts to a solid block so the reader's position is obvious
- * without relying on hue.
+ * Secondary rail: the way into the catalogue, the workspace tools, collections
+ * and every category. The active row gets a filled block, heavier text and a
+ * red edge, so position never depends on colour alone.
  */
 export default function Sidebar({ open, onClose }) {
   const [sidebarSearchQuery, setSidebarSearchQuery] = useState('')
@@ -71,7 +82,7 @@ export default function Sidebar({ open, onClose }) {
   const feedbackTimer = useRef(null)
   useEffect(() => () => window.clearTimeout(feedbackTimer.current), [])
   const { collections, moveAgentToCollection } = useCollections()
-  const { agents } = useAgents()
+  const { agents, loading: agentsLoading } = useAgents()
   const location = useLocation()
   const isDesktop = useDesktopSidebar()
 
@@ -102,17 +113,14 @@ export default function Sidebar({ open, onClose }) {
   const effectiveCategory = isSearching ? null : routeCategory
   const effectiveProvider = isSearching ? null : routeProvider
 
+  const searchIndex = useMemo(() => buildSearchIndex(agents), [agents])
   const { filteredAgents, categories, categoryOrder } = useMemo(() => {
-    const filtered = agents.filter((agent) => {
-      if (effectiveCategory && agent.category !== effectiveCategory) return false
-      if (effectiveProvider && agent.provider !== effectiveProvider) return false
-      if (!effectiveQuery) return true
-      return [agent.name, agent.description, agent.category, agent.id]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(effectiveQuery)
-    })
+    const filters = {
+      query: effectiveQuery,
+      category: effectiveCategory,
+      provider: effectiveProvider,
+    }
+    const filtered = agents.filter((agent) => matchesFilters(agent, filters, searchIndex))
 
     const cats = filtered.reduce((acc, agent) => {
       if (!acc[agent.category]) acc[agent.category] = []
@@ -129,7 +137,7 @@ export default function Sidebar({ open, onClose }) {
       categories: cats,
       categoryOrder: Object.keys(cats).sort((a, b) => a.localeCompare(b)),
     }
-  }, [agents, effectiveQuery, effectiveCategory, effectiveProvider])
+  }, [agents, searchIndex, effectiveQuery, effectiveCategory, effectiveProvider])
 
   const toggleCategory = (category) => {
     const isActive = activeCategory === category
@@ -163,24 +171,25 @@ export default function Sidebar({ open, onClose }) {
   const customCollections = collections.filter(
     (collection) => collection.id !== DEFAULT_COLLECTION_ID
   )
-  const allAgentsCount = filteredAgents.length
+  const allAgentsCount = agentsLoading ? null : filteredAgents.length
   const isDrawerHidden = !isDesktop && !open
+  const isBrowsing = location.pathname === '/agents' && !activeCollectionId
 
   const collectionEntries = [
-    { key: 'all', to: '/collections', icon: 'FolderPlus', label: 'All collections', count: null },
+    { key: 'all', to: '/collections', icon: FolderPlus, label: 'All collections', count: null },
     {
       key: 'agents',
       to: '/agents',
-      icon: 'FolderInput',
+      icon: FolderInput,
       label: 'All agents',
       count: allAgentsCount,
       collectionId: DEFAULT_COLLECTION_ID,
-      active: location.pathname === '/agents' && !activeCollectionId,
+      active: false,
     },
     ...customCollections.map((collection) => ({
       key: collection.id,
       to: `/agents?collection=${collection.id}`,
-      icon: 'Folder',
+      icon: Folder,
       label: collection.name,
       count: collection.agentIds.length,
       collectionId: collection.id,
@@ -195,7 +204,7 @@ export default function Sidebar({ open, onClose }) {
       <aside
         inert={isDrawerHidden ? true : undefined}
         aria-hidden={isDrawerHidden || undefined}
-        className={`fixed top-12 left-0 bottom-0 z-40 flex w-60 flex-col border-r transition-all duration-200
+        className={`fixed top-12 left-0 bottom-0 z-40 flex w-60 flex-col border-r transition-transform duration-200
           dark:border-border border-zinc-200
           ${open ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}
       >
@@ -203,12 +212,10 @@ export default function Sidebar({ open, onClose }) {
 
         {/* ── Masthead: label, count, search ──────────────────────────── */}
         <div className="px-3 pb-2.5 pt-3.5" data-tour="sidebar-agents">
-          <div className="rule-head mb-2">Index</div>
-
           <div className="group relative">
-            <Icons.Search
+            <Search
               size={13}
-              className="absolute left-2 top-1/2 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-zinc-900 dark:text-text-muted dark:group-focus-within:text-white"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 transition-colors group-focus-within:text-zinc-900 dark:text-text-muted dark:group-focus-within:text-white"
             />
             <input
               type="text"
@@ -216,30 +223,39 @@ export default function Sidebar({ open, onClose }) {
               aria-label="Search agents"
               value={sidebarSearchQuery}
               onChange={(e) => setSidebarSearchQuery(e.target.value)}
-              className="field h-7 pl-7 pr-7 text-[12px]"
+              className="field pl-8 pr-8 text-[13px]"
             />
             {sidebarSearchQuery && (
               <button
                 type="button"
                 onClick={() => setSidebarSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
               >
-                <Icons.X size={13} />
+                <X size={13} />
               </button>
             )}
           </div>
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 pb-6">
-          {/* ── 01 Workspace ─────────────────────────────────────────── */}
+          {/* ── Workspace ─────────────────────────────────────────── */}
           <div className="mb-1 mt-1 flex items-center gap-2">
-            <span className="chap">01</span>
             <span className="eyebrow">Workspace</span>
           </div>
 
-          {WORKSPACE_ENTRIES.map((entry, i) => {
-            const IconComponent = Icons[entry.icon] || Icons.Circle
+          <Link
+            to="/agents"
+            onClick={onClose}
+            aria-current={isBrowsing ? 'page' : undefined}
+            className={`rail-link ${isBrowsing ? 'rail-link-active' : ''}`}
+          >
+            <Bot size={16} className="shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">Browse agents</span>
+          </Link>
+
+          {WORKSPACE_ENTRIES.map((entry) => {
+            const IconComponent = entry.icon
             return (
               <NavLink
                 key={entry.to}
@@ -248,32 +264,28 @@ export default function Sidebar({ open, onClose }) {
                 onClick={onClose}
                 className={({ isActive }) => `rail-link ${isActive ? 'rail-link-active' : ''}`}
               >
-                <span className="w-5 shrink-0 font-mono text-[10px] tabular-nums opacity-45">
-                  {pad(i + 1)}
-                </span>
-                <IconComponent size={14} className="shrink-0" aria-hidden="true" />
+                <IconComponent size={16} className="shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{entry.label}</span>
               </NavLink>
             )
           })}
 
-          {/* ── 02 Collections ───────────────────────────────────────── */}
+          {/* ── Collections ───────────────────────────────────────── */}
           <div className="mb-1 mt-5 flex items-center gap-2">
-            <span className="chap">02</span>
             <span className="eyebrow">Collections</span>
           </div>
 
           {feedback && (
             <div
               role="status"
-              className="mb-1 border-l-2 border-black bg-zinc-100 px-2 py-1.5 text-[11px] text-black dark:border-white dark:bg-white/10 dark:text-white"
+              className="mb-1 border-l-2 border-accent bg-zinc-100 px-2 py-1.5 text-xs text-black dark:bg-surface-hover dark:text-white"
             >
               {feedback}
             </div>
           )}
 
-          {collectionEntries.map((entry, i) => {
-            const IconComponent = Icons[entry.icon] || Icons.Folder
+          {collectionEntries.map((entry) => {
+            const IconComponent = entry.icon
             const isActive =
               entry.active ?? (entry.to === '/collections' && location.pathname === '/collections')
 
@@ -290,32 +302,26 @@ export default function Sidebar({ open, onClose }) {
                 }
                 className={`rail-link ${isActive ? 'rail-link-active' : ''}`}
               >
-                <span className="w-5 shrink-0 font-mono text-[10px] tabular-nums opacity-45">
-                  {pad(i + 1)}
-                </span>
-                <IconComponent size={14} className="shrink-0" aria-hidden="true" />
+                <IconComponent size={16} className="shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{entry.label}</span>
                 {entry.count != null && (
-                  <span className="ml-auto font-mono text-[10px] tabular-nums opacity-55">
-                    {entry.count}
-                  </span>
+                  <span className="ml-auto text-xs tabular-nums opacity-75">{entry.count}</span>
                 )}
               </Link>
             )
           })}
 
-          {/* ── 03 Browse / search results ───────────────────────────── */}
+          {/* ── Browse / search results ───────────────────────────── */}
           <div className="mb-1 mt-5 flex items-center gap-2">
-            <span className="chap">03</span>
             <span className="eyebrow">{isSearching ? 'Search results' : 'By category'}</span>
-            <span className="ml-auto font-mono text-[10px] tabular-nums text-zinc-300 dark:text-text-muted">
-              {isSearching ? filteredAgents.length : categoryOrder.length}
+            <span className="ml-auto text-xs tabular-nums text-zinc-500 dark:text-text-muted">
+              {agentsLoading ? null : isSearching ? filteredAgents.length : categoryOrder.length}
             </span>
           </div>
 
           {isSearching ? (
             <>
-              {filteredAgents.slice(0, SIDEBAR_SEARCH_LIMIT).map((agent, index) => {
+              {filteredAgents.slice(0, SIDEBAR_SEARCH_LIMIT).map((agent) => {
                 const IconComponent = resolveAgentIcon(agent.icon)
 
                 return (
@@ -324,26 +330,12 @@ export default function Sidebar({ open, onClose }) {
                     to={`/agent/${agent.id}`}
                     onClick={onClose}
                     title={`${agent.name} · ${agent.category}`}
-                    className={({ isActive }) =>
-                      `group flex items-center gap-2 border-b border-zinc-200/70 py-1.5 pl-0.5 pr-2 text-[12.5px] transition-colors dark:border-border/70 ${
-                        isActive
-                          ? 'font-medium text-black dark:text-white'
-                          : 'text-zinc-500 hover:text-black dark:text-text-secondary dark:hover:text-text-primary'
-                      }`
-                    }
+                    className={({ isActive }) => `rail-link ${isActive ? 'rail-link-active' : ''}`}
                   >
                     {({ isActive }) => (
                       <>
-                        <span className="w-5 shrink-0 font-mono text-[9px] tabular-nums opacity-45">
-                          {pad(index + 1)}
-                        </span>
                         <IconComponent size={13} className="shrink-0" aria-hidden="true" />
                         <span className="min-w-0 flex-1 truncate">{agent.name}</span>
-                        {isActive && (
-                          <span className="font-mono text-[10px] opacity-60" aria-hidden="true">
-                            ●
-                          </span>
-                        )}
                       </>
                     )}
                   </NavLink>
@@ -354,15 +346,15 @@ export default function Sidebar({ open, onClose }) {
                 <Link
                   to={`/agents?q=${encodeURIComponent(sidebarSearchQuery.trim())}`}
                   onClick={onClose}
-                  className="mt-1.5 inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                  className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
                 >
                   View all {filteredAgents.length} matches
-                  <Icons.ArrowRight size={11} aria-hidden="true" />
+                  <ArrowRight size={11} aria-hidden="true" />
                 </Link>
               )}
 
               {filteredAgents.length === 0 && (
-                <div className="py-6 text-center font-mono text-[11px] text-zinc-400 dark:text-text-muted">
+                <div className="py-6 text-center text-xs text-zinc-400 dark:text-text-muted">
                   no entries
                 </div>
               )}
@@ -388,19 +380,14 @@ export default function Sidebar({ open, onClose }) {
                       isActiveCategory ? 'text-black dark:text-white' : ''
                     }`}
                   >
-                    <span className="w-5 shrink-0 font-mono text-[10px] tabular-nums opacity-45">
-                      {pad(index + 1)}
-                    </span>
                     <span className="min-w-0 flex-1 truncate text-left font-medium">
                       {category}
                     </span>
-                    <span className="font-mono text-[10px] tabular-nums opacity-55">
-                      {categoryAgents.length}
-                    </span>
+                    <span className="text-xs tabular-nums opacity-75">{categoryAgents.length}</span>
                     {isCategoryExpanded ? (
-                      <Icons.Minus size={11} className="shrink-0 opacity-50" aria-hidden="true" />
+                      <Minus size={11} className="shrink-0 opacity-50" aria-hidden="true" />
                     ) : (
-                      <Icons.Plus size={11} className="shrink-0 opacity-50" aria-hidden="true" />
+                      <Plus size={11} className="shrink-0 opacity-50" aria-hidden="true" />
                     )}
                   </button>
 
@@ -411,7 +398,7 @@ export default function Sidebar({ open, onClose }) {
                       aria-labelledby={`sidebar-category-${index}`}
                       className="border-l border-zinc-200 py-1 pl-2 dark:border-border"
                     >
-                      {visibleCategoryAgents.map((agent, agentIndex) => {
+                      {visibleCategoryAgents.map((agent) => {
                         const IconComponent = resolveAgentIcon(agent.icon)
 
                         return (
@@ -421,28 +408,13 @@ export default function Sidebar({ open, onClose }) {
                             onClick={onClose}
                             title={`${agent.name} · ${agent.category}`}
                             className={({ isActive }) =>
-                              `group flex items-center gap-2 py-1 pl-1.5 pr-1 text-[12.5px] transition-colors ${
-                                isActive
-                                  ? 'font-medium text-black dark:text-white'
-                                  : 'text-zinc-500 hover:text-black dark:text-text-secondary dark:hover:text-text-primary'
-                              }`
+                              `rail-link ${isActive ? 'rail-link-active' : ''}`
                             }
                           >
                             {({ isActive }) => (
                               <>
-                                <span className="w-6 shrink-0 font-mono text-[9px] tabular-nums opacity-45">
-                                  {pad(index + 1)}.{pad(agentIndex + 1)}
-                                </span>
                                 <IconComponent size={13} className="shrink-0" aria-hidden="true" />
                                 <span className="truncate">{agent.name}</span>
-                                {isActive && (
-                                  <span
-                                    className="ml-auto font-mono text-[10px] opacity-60"
-                                    aria-hidden="true"
-                                  >
-                                    ●
-                                  </span>
-                                )}
                               </>
                             )}
                           </NavLink>
@@ -453,10 +425,10 @@ export default function Sidebar({ open, onClose }) {
                         <Link
                           to={`/agents?category=${encodeURIComponent(category)}`}
                           onClick={onClose}
-                          className="mt-1.5 inline-flex items-center gap-1.5 pl-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                          className="mt-1.5 inline-flex items-center gap-1.5 pl-1.5 text-xs font-medium text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
                         >
                           View all {categoryAgents.length}
-                          <Icons.ArrowRight size={11} aria-hidden="true" />
+                          <ArrowRight size={11} aria-hidden="true" />
                         </Link>
                       )}
                     </div>
@@ -469,13 +441,12 @@ export default function Sidebar({ open, onClose }) {
 
         {/* ── Colophon ─────────────────────────────────────────────────── */}
         <div className="border-t border-zinc-200 px-3 py-2.5 dark:border-border">
-          <div className="rule-head mb-1.5">Colophon</div>
           <div className="flex flex-col gap-0.5">
             <a
               href="https://github.com/DivyashreeR008/Open-Agents"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono text-[11px] text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+              className="text-xs text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
             >
               GitHub <span aria-hidden="true">↗</span>
               <span className="sr-only"> (opens in new tab)</span>
@@ -484,7 +455,7 @@ export default function Sidebar({ open, onClose }) {
               href="https://github.com/DivyashreeR008/Open-Agents/issues"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-mono text-[11px] text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+              className="text-xs text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
             >
               Contribute <span aria-hidden="true">↗</span>
               <span className="sr-only"> (opens in new tab)</span>
@@ -492,7 +463,7 @@ export default function Sidebar({ open, onClose }) {
             <Link
               to="/feedback"
               onClick={() => onClose?.()}
-              className="font-mono text-[11px] text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+              className="text-xs text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
             >
               Feedback →
             </Link>

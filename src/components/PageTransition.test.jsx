@@ -20,7 +20,7 @@ function renderTransition() {
 }
 
 function overlay(container) {
-  return container.querySelector('.fixed.inset-0')
+  return container.querySelector('.fixed')
 }
 
 describe('PageTransition', () => {
@@ -38,10 +38,9 @@ describe('PageTransition', () => {
 
     expect(screen.getByText('Page content')).toBeInTheDocument()
     expect(overlay(container)).toBeNull()
-    expect(container.querySelector('.relative.z-10')).toHaveClass('opacity-100')
   })
 
-  it('shows the next overlay and dims content on a later pathname', () => {
+  it('shows the next bar without dimming content on a later pathname', () => {
     const { container, rerender } = renderTransition()
     router.location = { pathname: '/workflows', search: '' }
     rerender(
@@ -52,7 +51,7 @@ describe('PageTransition', () => {
 
     expect(overlay(container)).toHaveClass('page-transition-overlay-next')
     expect(overlay(container)).toHaveClass('pointer-events-none')
-    expect(container.querySelector('.relative.z-10')).toHaveClass('opacity-50')
+    expect(container.querySelector('.relative.z-10').className).not.toContain('opacity')
   })
 
   it('shows the previous overlay when the pathname moves backwards', () => {
@@ -68,7 +67,7 @@ describe('PageTransition', () => {
     expect(overlay(container)).toHaveClass('page-transition-overlay-prev')
   })
 
-  it('removes the overlay and restores opacity after 650 milliseconds', () => {
+  it('removes the bar after 320 milliseconds', () => {
     const { container, rerender } = renderTransition()
     router.location = { pathname: '/workflows', search: '' }
     rerender(
@@ -79,7 +78,7 @@ describe('PageTransition', () => {
     expect(overlay(container)).not.toBeNull()
 
     act(() => {
-      vi.advanceTimersByTime(649)
+      vi.advanceTimersByTime(319)
     })
     expect(overlay(container)).not.toBeNull()
 
@@ -87,7 +86,6 @@ describe('PageTransition', () => {
       vi.advanceTimersByTime(1)
     })
     expect(overlay(container)).toBeNull()
-    expect(container.querySelector('.relative.z-10')).toHaveClass('opacity-100')
   })
 
   it('does not start a transition when only the search string changes', () => {

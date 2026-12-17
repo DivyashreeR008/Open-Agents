@@ -35,6 +35,8 @@ export function collectDistPrecacheAssets(distDir) {
       if (!entry.isFile()) continue
       const rel = `/${path.relative(distDir, fullPath).replace(/\\/g, '/')}`
       if (rel === '/sw.js' || rel.endsWith('.map')) continue
+      // Landing photos are decoration, so they are not part of the offline install.
+      if (/^\/assets\/(category|tools)-.*\.webp$/.test(rel)) continue
       const ext = path.extname(entry.name).toLowerCase()
       if (rel === '/index.html' || PRECACHE_EXTENSIONS.has(ext)) {
         assets.push(rel)
@@ -92,4 +94,22 @@ function pwaPrecachePlugin() {
 
 export default defineConfig({
   plugins: [react(), pwaPrecachePlugin()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // The registry loads every agent at startup. One chunk per definition
+        // meant hundreds of requests before the first agent could be shown, so
+        // they ship grouped. scripts/bundle-budgets.json tracks them as "agents".
+        codeSplitting: {
+          groups: [
+            {
+              name: 'agents',
+              test: /[\\/]src[\\/]agents[\\/]definitions[\\/]/,
+              maxSize: 150 * 1024,
+            },
+          ],
+        },
+      },
+    },
+  },
 })

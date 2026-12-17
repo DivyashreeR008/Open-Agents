@@ -53,4 +53,16 @@ describe('usePwaUpdate controller change', () => {
 
     expect(window.location.reload).toHaveBeenCalledTimes(1)
   })
+
+  it('does not reload when the first worker claims the page, only on a later update', async () => {
+    serviceWorker.controller = null
+    renderHook(() => usePwaUpdate())
+    await waitFor(() => expect(serviceWorker.register).toHaveBeenCalledWith('/sw.js'))
+
+    act(() => controllerChange())
+    expect(window.location.reload).not.toHaveBeenCalled()
+
+    act(() => controllerChange())
+    expect(window.location.reload).toHaveBeenCalledTimes(1)
+  })
 })

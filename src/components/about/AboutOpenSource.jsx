@@ -59,7 +59,7 @@ export default function AboutOpenSource() {
           href="https://github.com/DivyashreeR008/Open-Agents/blob/main/CONTRIBUTING.md"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 h-8 px-3 text-xs font-bold text-white bg-zinc-500 hover:bg-zinc-400 transition-colors shrink-0"
+          className="inline-flex items-center gap-2 h-8 px-3 text-xs font-bold text-white bg-accent hover:bg-accent-hover transition-colors shrink-0"
         >
           <GitPullRequest size={15} />
           <span>Read Full Contributing Guide</span>

@@ -1,6 +1,7 @@
 import { useState, Suspense, lazy } from 'react'
 import { Routes, Route, Outlet, Link, useLocation } from 'react-router-dom'
 import { Loader2, MessageSquare } from 'lucide-react'
+import BootReady from './components/BootReady'
 import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
 import CommandPalette from './components/CommandPalette'
@@ -51,7 +52,7 @@ export function PageLoader() {
     >
       <Loader2
         size={32}
-        className="animate-spin text-zinc-900 dark:text-white"
+        className="animate-spin text-accent dark:text-accent-ink"
         aria-hidden="true"
       />
       <p className="text-sm dark:text-text-secondary text-gray-500">Loading...</p>
@@ -71,19 +72,10 @@ export function MainLayout({ sidebarOpen, setSidebarOpen, onOpenCommandPalette, 
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <Link
         to="/feedback"
-        className="fixed bottom-5 right-5 z-50
-        inline-flex items-center gap-2
-        border border-black bg-white px-3.5 py-2.5
-        text-[13px] font-medium text-black
-        transition-colors
-        hover:bg-black hover:text-white
-        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black
-        dark:border-white dark:bg-white dark:text-black
-        dark:hover:bg-black dark:hover:text-white
-        dark:focus-visible:outline-white"
+        className="btn-secondary fixed bottom-5 right-5 z-50 bg-white max-sm:hidden dark:bg-surface-card"
         aria-label="Give feedback"
       >
-        <MessageSquare size={18} aria-hidden="true" />
+        <MessageSquare size={16} aria-hidden="true" />
         <span>Feedback</span>
       </Link>
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="pt-12 lg:pl-60 focus:outline-none">
@@ -117,12 +109,19 @@ export default function App() {
   return (
     <div className="min-h-screen transition-theme bg-white dark:bg-surface">
       <ScrollToTopButton />
-      <ScrollToBottom />
+      {/* Skipped on the landing page, and on small catalogue screens, where it would
+          cover the agent rows. */}
+      {location.pathname !== '/' && (
+        <div className={location.pathname === '/agents' ? 'max-lg:hidden' : undefined}>
+          <ScrollToBottom />
+        </div>
+      )}
       <RouteAnnouncer />
       <ScrollRestoration />
       <CommandPalette isOpen={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
       <ErrorBoundary resetKeys={[location.pathname]}>
         <Suspense fallback={<PageLoader />}>
+          <BootReady />
           <PageTransition>
             <Routes>
               <Route

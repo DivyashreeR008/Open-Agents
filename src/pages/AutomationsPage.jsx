@@ -210,7 +210,7 @@ export default function AutomationsPage() {
               setEditingAutomation(null)
               setIsCreateModalOpen(true)
             }}
-            className="h-8 px-3 text-xs font-bold text-white bg-zinc-500 hover:bg-zinc-400 shadow-panel transition-colors flex items-center gap-2"
+            className="h-8 px-3 text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-panel transition-colors flex items-center gap-2"
           >
             <Plus size={16} />
             Schedule New Agent

@@ -9,7 +9,6 @@ import {
   History,
   Swords,
   GitBranch,
-  Lightbulb,
   LayoutGrid,
   Rows3,
   ExternalLink,
@@ -29,15 +28,15 @@ import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
 import RecommendationWizardModal from '../components/recommendation/RecommendationWizardModal'
 import { getGlobalKeys } from '../lib/globalKeys'
 import Logo from '../components/Logo'
+import { CATEGORIES } from '../agents/categories'
+import {
+  buildSearchIndex,
+  countBy,
+  matchesFilters,
+  providerLabel,
+  providerOf,
+} from '../lib/agentSearch'
 import GitHubIcon from '../components/GitHubIcon'
-
-const providerLabels = {
-  any: 'Any Provider',
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  gemini: 'Gemini',
-  openrouter: 'OpenRouter',
-}
 
 const CATALOG_PAGE_SIZE = 60
 
@@ -64,18 +63,14 @@ function readBannerDismissed() {
   }
 }
 
-/** A filter is a word, not a pill: active options invert to a solid block. */
+/** One filter value. The active one is the solid red chip. */
 function RailOption({ selected, onClick, children }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`shrink-0 px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors ${
-        selected
-          ? 'bg-black text-white dark:bg-white dark:text-black'
-          : 'text-zinc-500 hover:text-black dark:text-text-muted dark:hover:text-white'
-      }`}
+      className={`chip ${selected ? 'chip-active' : ''}`}
     >
       {children}
     </button>
@@ -136,16 +131,12 @@ export default function HomePage() {
     setShowBanner(false)
   }
   const allCategories = useMemo(() => {
-    return [...new Set(agents.map((a) => a.category))].sort()
-  }, [agents])
+    // Known up front, so the chips are usable and do not jump in after loading.
+    if (agentsLoading) return [...CATEGORIES].sort((a, b) => a.localeCompare(b))
+    return [...new Set(agents.map((a) => a.category))].sort((a, b) => a.localeCompare(b))
+  }, [agents, agentsLoading])
 
-  const categoryCounts = useMemo(() => {
-    const counts = {}
-    agents.forEach((agent) => {
-      counts[agent.category] = (counts[agent.category] || 0) + 1
-    })
-    return counts
-  }, [agents])
+  const categoryCounts = useMemo(() => countBy(agents, (agent) => agent.category), [agents])
 
   const dropdownOptions = useMemo(() => {
     return [
@@ -159,26 +150,19 @@ export default function HomePage() {
   }, [allCategories, categoryCounts, agents.length])
 
   const allProviders = useMemo(() => {
-    return [...new Set(agents.map((agent) => agent.provider || 'any'))].sort((a, b) => {
-      return (providerLabels[a] || a).localeCompare(providerLabels[b] || b)
+    return [...new Set(agents.map(providerOf))].sort((a, b) => {
+      return providerLabel(a).localeCompare(providerLabel(b))
     })
   }, [agents])
 
-  const providerCounts = useMemo(() => {
-    const counts = {}
-    agents.forEach((agent) => {
-      const provider = agent.provider || 'any'
-      counts[provider] = (counts[provider] || 0) + 1
-    })
-    return counts
-  }, [agents])
+  const providerCounts = useMemo(() => countBy(agents, providerOf), [agents])
 
   const providerOptions = useMemo(() => {
     return [
       { value: null, label: 'All Providers', count: agents.length },
       ...allProviders.map((provider) => ({
         value: provider,
-        label: providerLabels[provider] || provider,
+        label: providerLabel(provider),
         count: providerCounts[provider] || 0,
       })),
     ]
@@ -224,63 +208,30 @@ export default function HomePage() {
   }, [favorites, agents])
 
   // Pre-index searchable agent text once per catalogue load so filtering 870+ agents stays fast.
-  const searchableByAgent = useMemo(() => {
-    const index = new Map()
-    for (const agent of agents) {
-      const provider = agent.provider || 'any'
-      index.set(
-        agent,
-        [
-          agent.name,
-          agent.description,
-          agent.category,
-          agent.id,
-          agent.model,
-          providerLabels[provider],
-          provider,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-      )
-    }
-    return index
-  }, [agents])
+  const searchIndex = useMemo(() => buildSearchIndex(agents), [agents])
 
   // Filter agents based on search + category
   const filteredAgents = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
+    const filters = { query: searchQuery, category: selectedCategory, provider: selectedProvider }
     // Judge membership by the collection's own list so a duplicated or
     // imported collection that shares agents with another still shows them.
     const activeCollection = collections.find((c) => c.id === activeCollectionId)
 
     return agents.filter((agent) => {
-      const matchesCategory = !selectedCategory || agent.category === selectedCategory
-      if (!matchesCategory) return false
+      if (!matchesFilters(agent, filters, searchIndex)) return false
 
-      const provider = agent.provider || 'any'
-      const matchesProvider = !selectedProvider || provider === selectedProvider
-      if (!matchesProvider) return false
-
-      const matchesCollection =
-        activeCollectionId === DEFAULT_COLLECTION_ID
-          ? true
-          : activeCollection
-            ? activeCollection.agentIds.includes(agent.id)
-            : getAgentCollectionId(agent.id) === activeCollectionId
-
-      if (!matchesCollection) return false
-
-      if (!q) return true
-
-      return (searchableByAgent.get(agent) || '').includes(q)
+      return activeCollectionId === DEFAULT_COLLECTION_ID
+        ? true
+        : activeCollection
+          ? activeCollection.agentIds.includes(agent.id)
+          : getAgentCollectionId(agent.id) === activeCollectionId
     })
   }, [
     activeCollectionId,
     agents,
     collections,
     getAgentCollectionId,
-    searchableByAgent,
+    searchIndex,
     searchQuery,
     selectedCategory,
     selectedProvider,
@@ -345,12 +296,7 @@ export default function HomePage() {
             ? `${filteredCount} ${filteredCount === 1 ? 'agent matches' : 'agents match'} the current filters.`
             : `${filteredCount} ${filteredCount === 1 ? 'agent is' : 'agents are'} in the catalogue.`
 
-  const ledger = [
-    { label: 'Agents', value: agents.length || catalogSize || 0 },
-    { label: 'Categories', value: allCategories.length },
-    { label: 'Providers', value: allProviders.length },
-    { label: 'Starred', value: favoriteAgents.length },
-  ]
+  const catalogueTotal = agents.length || catalogSize || 0
 
   const clearFilters = () => {
     setSearchParams(
@@ -371,7 +317,7 @@ export default function HomePage() {
 
   if (selectedCategory) narrowingFilters.push(`category ${selectedCategory}`)
   if (selectedProvider) {
-    narrowingFilters.push(`provider ${providerLabels[selectedProvider] || selectedProvider}`)
+    narrowingFilters.push(`provider ${providerLabel(selectedProvider)}`)
   }
 
   const hasLimitingScope =
@@ -402,17 +348,16 @@ export default function HomePage() {
 
       {/* ── Masthead ─────────────────────────────────────────────────── */}
       <header className="mb-6">
-        <div className="rule-head mb-3">Open Agents — Catalogue</div>
-
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.25rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
+            <h1 className="font-display text-[clamp(2.5rem,5vw,3.75rem)] font-extrabold leading-[0.95] tracking-[-0.035em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
               {activeCollectionId === DEFAULT_COLLECTION_ID
                 ? 'Agents'
                 : selectedCollection?.name || 'Collection'}
             </h1>
-            <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 dark:text-text-muted">
-              community-built · bring your own API key
+            <p className="mt-3 text-[15px] leading-relaxed text-zinc-600 dark:text-text-secondary">
+              {catalogueTotal} {catalogueTotal === 1 ? 'agent' : 'agents'} built by the community.
+              Run any of them with your own API key.
             </p>
           </div>
 
@@ -425,25 +370,14 @@ export default function HomePage() {
             />
             <button onClick={() => navigate('/battle')} className="btn-secondary">
               <Swords size={14} aria-hidden="true" />
-              Battle
+              Battle Mode
             </button>
           </div>
         </div>
 
-        <dl className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-2 border-y border-zinc-200 py-3 dark:border-border">
-          {ledger.map((item) => (
-            <div key={item.label} className="flex items-baseline gap-2">
-              <dt className="eyebrow">{item.label}</dt>
-              <dd className="font-mono text-[15px] font-medium tabular-nums text-zinc-900 dark:text-text-primary">
-                {item.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
         {/* First-time notice — a margin note, not a card */}
         {showBanner && (
-          <div className="mt-4 flex items-start justify-between gap-3 border-l-2 border-black pl-3 dark:border-white">
+          <div className="mt-5 flex items-center justify-between gap-3 border-l-[3px] border-accent py-1 pl-4">
             <p className="text-[13px] leading-relaxed text-zinc-600 dark:text-text-secondary">
               <strong className="text-zinc-900 dark:text-text-primary">First time here?</strong>{' '}
               Save your API keys once in Settings and use all agents instantly. No re-entering ever.
@@ -451,15 +385,11 @@ export default function HomePage() {
             <div className="flex shrink-0 items-center gap-2">
               <Link
                 to="/settings"
-                className="font-mono text-[11px] uppercase tracking-[0.1em] text-zinc-900 underline underline-offset-4 hover:no-underline dark:text-white"
+                className="text-[13px] font-semibold text-zinc-900 underline underline-offset-4 hover:text-accent dark:text-white dark:hover:text-accent-ink"
               >
-                Settings →
+                Add API keys
               </Link>
-              <button
-                onClick={dismissBanner}
-                className="text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
-                aria-label="Dismiss banner"
-              >
+              <button onClick={dismissBanner} className="btn-icon" aria-label="Dismiss banner">
                 <X size={14} />
               </button>
             </div>
@@ -509,139 +439,145 @@ export default function HomePage() {
       </header>
 
       {/* ── Filter bar ───────────────────────────────────────────────── */}
-      <div className="sticky top-12 z-30 -mx-1 mb-5 border-b border-zinc-200 bg-white/90 px-1 py-2.5 backdrop-blur-xl dark:border-border dark:bg-surface/90">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Search
-                size={14}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-text-muted"
+      <div className="sticky top-12 z-30 -mx-1 bg-white px-1 py-3 dark:bg-surface">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search
+              size={18}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 dark:text-text-muted"
+              aria-hidden="true"
+            />
+            <input
+              id="agent-search"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search agents by name or task…"
+              aria-label="Search agents"
+              className="field h-11 pl-11 pr-12 text-base sm:text-[15px]"
+            />
+            {searchQuery ? (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            ) : (
+              <span
+                className="kbd absolute right-2.5 top-1/2 hidden -translate-y-1/2 sm:inline-flex"
                 aria-hidden="true"
-              />
-              <input
-                id="agent-search"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search agents by name, description, or category…"
-                aria-label="Search agents"
-                className="field h-9 pl-8 pr-16"
-              />
-              {searchQuery ? (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute inset-y-0 right-2 flex items-center px-1 text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
-                  aria-label="Clear search"
-                >
-                  <X size={14} />
-                </button>
-              ) : (
-                <span
-                  className="kbd absolute right-2.5 top-1/2 hidden -translate-y-1/2 sm:inline-flex"
-                  aria-hidden="true"
-                >
-                  /
-                </span>
-              )}
-            </div>
+              >
+                /
+              </span>
+            )}
+          </div>
 
-            <div
-              className="flex shrink-0 items-center border border-zinc-200 dark:border-border"
-              role="group"
-              aria-label="View mode"
-            >
-              {[
-                { id: 'index', Icon: Rows3, label: 'Index view' },
-                { id: 'grid', Icon: LayoutGrid, label: 'Grid view' },
-              ].map(({ id, Icon, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setViewMode(id)}
-                  aria-pressed={viewMode === id}
-                  aria-label={label}
-                  title={label}
-                  className={`inline-flex h-8 w-8 items-center justify-center transition-colors ${
-                    viewMode === id
-                      ? 'bg-black text-white dark:bg-white dark:text-black'
-                      : 'text-zinc-400 hover:text-black dark:text-text-muted dark:hover:text-white'
-                  }`}
+          <div
+            className="flex shrink-0 items-center border border-zinc-200 dark:border-border"
+            role="group"
+            aria-label="View mode"
+          >
+            {[
+              { id: 'index', Icon: Rows3, label: 'Index view' },
+              { id: 'grid', Icon: LayoutGrid, label: 'Grid view' },
+            ].map(({ id, Icon, label }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setViewMode(id)}
+                aria-pressed={viewMode === id}
+                aria-label={label}
+                title={label}
+                className={`inline-flex h-[42px] w-[42px] items-center justify-center transition-colors ${
+                  viewMode === id
+                    ? 'bg-accent text-white'
+                    : 'text-zinc-500 hover:text-black dark:text-text-muted dark:hover:text-white'
+                }`}
+              >
+                <Icon size={16} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-8 border-b border-zinc-200 pb-4 pt-1 dark:border-border">
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-2">
+            <span className="eyebrow flex h-8 items-center pointer-coarse:h-10">Category</span>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar lg:flex-wrap lg:overflow-visible">
+              {dropdownOptions.map((option) => (
+                <RailOption
+                  key={option.value || 'all-categories'}
+                  selected={option.value === selectedCategory}
+                  onClick={() => setSelectedCategory(option.value)}
                 >
-                  <Icon size={14} />
-                </button>
+                  {option.value === null ? 'All' : option.label}
+                  {!agentsLoading && (
+                    <span className="text-xs tabular-nums opacity-80">{option.count}</span>
+                  )}
+                </RailOption>
               ))}
             </div>
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            <span className="eyebrow mr-1 shrink-0">Category</span>
-            {dropdownOptions.map((option) => (
-              <RailOption
-                key={option.value || 'all-categories'}
-                selected={option.value === selectedCategory}
-                onClick={() => setSelectedCategory(option.value)}
-              >
-                {option.value === null ? 'All' : option.label}
-                <span className="ml-1.5 tabular-nums opacity-55">{option.count}</span>
-              </RailOption>
-            ))}
-          </div>
+          <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-2">
+            <span className="eyebrow flex h-8 items-center pointer-coarse:h-10">Provider</span>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar lg:flex-wrap lg:overflow-visible">
+              {providerOptions.map((option) => (
+                <RailOption
+                  key={option.value || 'all-providers'}
+                  selected={option.value === selectedProvider}
+                  onClick={() => setSelectedProvider(option.value)}
+                >
+                  {option.value === null ? 'All' : option.label}
+                  {!agentsLoading && (
+                    <span className="text-xs tabular-nums opacity-80">{option.count}</span>
+                  )}
+                </RailOption>
+              ))}
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-            <span className="eyebrow mr-1 shrink-0">Provider</span>
-            {providerOptions.map((option) => (
-              <RailOption
-                key={option.value || 'all-providers'}
-                selected={option.value === selectedProvider}
-                onClick={() => setSelectedProvider(option.value)}
-              >
-                {option.value === null ? 'All' : option.label}
-                <span className="ml-1.5 tabular-nums opacity-55">{option.count}</span>
-              </RailOption>
-            ))}
-
-            {(selectedCategory ||
-              selectedProvider ||
-              searchQuery ||
-              activeCollectionId !== DEFAULT_COLLECTION_ID) && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="ml-2 shrink-0 font-mono text-[11px] uppercase tracking-[0.08em] text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
-              >
-                Reset
-              </button>
-            )}
+              {(selectedCategory ||
+                selectedProvider ||
+                searchQuery ||
+                activeCollectionId !== DEFAULT_COLLECTION_ID) && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="btn-ghost h-8 underline underline-offset-4"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
       {/* ── Results ──────────────────────────────────────────────────── */}
-      <div className="mb-10 flex flex-col gap-8 lg:flex-row">
+      <div className="mb-10 flex flex-col gap-8 xl:flex-row">
         <section
           className="min-w-0 flex-1"
           aria-labelledby="agent-results-heading"
           aria-busy={agentsLoading}
         >
-          <div className="mb-2 flex items-baseline justify-between gap-3 border-b border-zinc-900 pb-1.5 dark:border-white">
+          <div className="flex items-baseline justify-between gap-3 pb-3">
             <div className="flex min-w-0 items-baseline gap-2.5">
               <h2
                 id="agent-results-heading"
-                className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-500 dark:text-text-secondary"
+                className="font-display text-xl font-bold tracking-[-0.02em] text-zinc-900 dark:text-text-primary"
               >
-                {showingFiltered ? 'Matching entries' : 'All entries'}
+                {showingFiltered ? 'Matching agents' : 'All agents'}
               </h2>
-              <span className="font-mono text-[10px] tabular-nums text-zinc-400 dark:text-text-muted">
-                {filteredCount}
+              <span className="text-[13px] tabular-nums text-zinc-500 dark:text-text-muted">
+                {agentsLoading ? null : filteredCount}
               </span>
             </div>
 
             {activeCollectionId !== DEFAULT_COLLECTION_ID && (
-              <button
-                type="button"
-                onClick={() => setSearchParams({})}
-                className="shrink-0 font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
-              >
+              <button type="button" onClick={() => setSearchParams({})} className="btn-ghost">
                 Show all
               </button>
             )}
@@ -679,11 +615,7 @@ export default function HomePage() {
                 This is a loading problem, not an empty catalogue. Retry once; if it keeps failing,
                 check your connection and try again.
               </p>
-              <button
-                type="button"
-                onClick={reloadAgents}
-                className="btn-secondary mt-4 h-7 text-[11px]"
-              >
+              <button type="button" onClick={reloadAgents} className="btn-secondary mt-4">
                 Retry loading agents
               </button>
             </div>
@@ -704,7 +636,7 @@ export default function HomePage() {
               <div
                 role="list"
                 aria-label="Agent catalogue, index view"
-                className="border-t border-zinc-200 dark:border-border"
+                className="border-t border-zinc-900 dark:border-text-muted"
               >
                 {visibleAgents.map((agent, i) => (
                   <div role="listitem" key={agent.id}>
@@ -724,7 +656,7 @@ export default function HomePage() {
                 {trimmedSearchQuery
                   ? 'No matches'
                   : activeCollectionId === DEFAULT_COLLECTION_ID
-                    ? 'No entries'
+                    ? 'No agents'
                     : 'Empty collection'}
               </span>
               <h3 className="max-w-full font-display text-[20px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
@@ -757,7 +689,7 @@ export default function HomePage() {
                 <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
                   {activeCollectionId === DEFAULT_COLLECTION_ID
                     ? 'Try a different search term, or clear the category and provider filters.'
-                    : 'Switch back to all agents or drag an agent into it from the index.'}
+                    : 'Switch back to all agents or drag an agent into it from the list.'}
                 </p>
               )}
 
@@ -766,34 +698,26 @@ export default function HomePage() {
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="btn-secondary h-7 text-[11px]"
+                    className="btn-secondary"
                     aria-label="Clear search query from results"
                   >
                     Clear search
                   </button>
                 )}
                 {(selectedCategory || selectedProvider) && (
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="btn-secondary h-7 text-[11px]"
-                  >
+                  <button type="button" onClick={clearFilters} className="btn-secondary">
                     Clear filters
                   </button>
                 )}
                 {activeCollectionId !== DEFAULT_COLLECTION_ID && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchParams({})}
-                    className="btn-ghost h-7 text-[11px]"
-                  >
+                  <button type="button" onClick={() => setSearchParams({})} className="btn-ghost">
                     Show all agents
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={handleOpenRecommendationWizard}
-                  className="btn-primary h-7 text-[11px]"
+                  className="btn-primary"
                   aria-label="Open recommendation wizard for this search"
                 >
                   <SlidersHorizontal size={12} aria-hidden="true" />
@@ -818,12 +742,10 @@ export default function HomePage() {
                         aria-label={`Browse ${option.label} (${option.count} ${
                           option.count === 1 ? 'agent' : 'agents'
                         })`}
-                        className="inline-flex items-center gap-1.5 border border-zinc-200 px-2.5 py-1 text-[12px] text-zinc-600 transition-colors hover:border-black hover:text-black dark:border-border dark:text-text-secondary dark:hover:border-white dark:hover:text-white"
+                        className="chip"
                       >
                         {option.label}
-                        <span className="font-mono text-[10px] tabular-nums text-zinc-400 dark:text-text-muted">
-                          {option.count}
-                        </span>
+                        <span className="text-xs tabular-nums opacity-80">{option.count}</span>
                       </button>
                     ))}
                   </div>
@@ -833,12 +755,12 @@ export default function HomePage() {
           )}
 
           {!agentsLoading && filteredCount > 0 && (
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-border">
-              <span className="font-mono text-[10px] tabular-nums text-zinc-400 dark:text-text-muted">
+            <div className="mt-4 flex items-center justify-between gap-3">
+              <span className="text-[13px] tabular-nums text-zinc-600 dark:text-text-secondary">
                 Showing {visibleCount} of {filteredCount}
               </span>
               {hasMore && (
-                <button type="button" onClick={showMore} className="btn-secondary h-7 text-[11px]">
+                <button type="button" onClick={showMore} className="btn-secondary">
                   Load {Math.min(CATALOG_PAGE_SIZE, remaining)} more
                   <ChevronDown size={12} aria-hidden="true" />
                 </button>
@@ -847,7 +769,7 @@ export default function HomePage() {
           )}
         </section>
 
-        <aside className="w-full flex-shrink-0 lg:w-72">
+        <aside className="w-full flex-shrink-0 xl:w-72">
           <RecentRuns
             history={history}
             onRerun={handleRerun}
@@ -858,27 +780,31 @@ export default function HomePage() {
         </aside>
       </div>
 
-      {/* ── Colophon: workflows + agent request, side by side ────────── */}
+      {/* ── Workflows and agent requests ────────── */}
       {!showingFiltered && (
         <div className="grid gap-x-8 gap-y-8 border-t border-zinc-200 pt-6 md:grid-cols-2 dark:border-border">
           <section>
-            <div className="rule-head mb-3">01 — Workflows</div>
+            <h2 className="mb-2 font-display text-xl font-bold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+              Workflows
+            </h2>
             <p className="text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
               Chain agents together and automate a multi-step process end to end.
             </p>
             <div className="mt-4 flex items-center gap-2">
               <button onClick={() => navigate('/workflows')} className="btn-secondary">
                 <GitBranch size={13} aria-hidden="true" />
-                Explore
+                Explore workflows
               </button>
-              <button onClick={() => navigate('/workflows/build')} className="btn-primary">
+              <button onClick={() => navigate('/workflows/build')} className="btn-secondary">
                 Build a workflow
               </button>
             </div>
           </section>
 
           <section>
-            <div className="rule-head mb-3">02 — Request an agent</div>
+            <h2 className="mb-2 font-display text-xl font-bold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+              Request an agent
+            </h2>
             <p className="text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
               Missing something? Describe the agent you need and we&apos;ll build it.
             </p>
@@ -890,7 +816,7 @@ export default function HomePage() {
       )}
 
       {/* ── Footer ───────────────────────────────────────────────────── */}
-      <footer className="mt-12 border-t border-zinc-900 py-10 dark:border-white">
+      <footer className="mt-12 border-t border-zinc-200 py-10 dark:border-border">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
           <div className="col-span-2 flex flex-col gap-2.5 md:col-span-1">
             <Logo height={18} className="text-zinc-900 dark:text-text-primary" />
@@ -956,10 +882,10 @@ export default function HomePage() {
         </div>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-zinc-200 pt-4 sm:flex-row dark:border-border">
-          <span className="font-mono text-[11px] text-zinc-400 dark:text-text-muted">
+          <span className="text-xs text-zinc-500 dark:text-text-muted">
             © {new Date().getFullYear()} OpenAgents
           </span>
-          <span className="font-mono text-[11px] text-zinc-400 dark:text-text-muted">
+          <span className="text-xs text-zinc-500 dark:text-text-muted">
             Open source · MIT licensed
           </span>
         </div>
@@ -1006,10 +932,10 @@ ${description}
         onChange={(e) => setDescription(e.target.value)}
         placeholder="Describe what it should do — e.g. Takes a job description and rewrites my resume bullet points to match it"
         rows={3}
-        className="w-full resize-none border px-2.5 py-2 text-[13px] transition-colors border-zinc-200 bg-white text-zinc-900 placeholder:text-zinc-400 focus:border-black focus:outline-none dark:border-border dark:bg-surface-input dark:text-text-primary dark:placeholder:text-text-muted dark:focus:border-white"
+        className="w-full resize-none border px-2.5 py-2 text-[13px] transition-colors border-zinc-200 bg-white text-zinc-900 placeholder:text-zinc-400 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent dark:border-border-light dark:bg-surface-card dark:text-text-primary dark:placeholder:text-text-muted dark:focus:border-accent-ink dark:focus:ring-accent-ink"
       />
       <div className="flex items-center justify-between gap-3">
-        <p className="font-mono text-[10px] leading-relaxed text-zinc-400 dark:text-text-muted">
+        <p className="text-xs leading-relaxed text-zinc-500 dark:text-text-muted">
           Opens a pre-filled GitHub issue.
         </p>
         <button

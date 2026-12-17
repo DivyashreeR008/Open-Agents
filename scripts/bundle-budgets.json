@@ -2,13 +2,16 @@
   "tolerance": 0.05,
   "minGrowthKb": 1,
   "total": {
-    "rawKb": 4365.31,
-    "gzipKb": 1665.06
+    "rawKb": 3704.68,
+    "gzipKb": 1187.18
   },
   "untrackedMaxGzipKb": 11.7,
   "chunks": {
     "entry": {
-      "gzipKb": 329.79
+      "gzipKb": 149.22
+    },
+    "agents": {
+      "gzipKb": 583.92
     },
     "OutputRenderer": {
       "gzipKb": 221.69
@@ -24,9 +27,6 @@
     },
     "automationsService": {
       "gzipKb": 7.51
-    },
-    "cloud-cost-estimator": {
-      "gzipKb": 6.79
     },
     "AnalyticsPage": {
       "gzipKb": 6.79

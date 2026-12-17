@@ -12,7 +12,7 @@ afterEach(() => {
 })
 
 describe('PageTransition reduced motion', () => {
-  it('skips the overlay and dimming when reduced motion is requested', () => {
+  it('skips the bar when reduced motion is requested', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     router.location = { pathname: '/agents', search: '' }
 
@@ -31,6 +31,5 @@ describe('PageTransition reduced motion', () => {
 
     expect(container.querySelector('.page-transition-overlay-next')).toBeNull()
     expect(container.querySelector('.page-transition-overlay-prev')).toBeNull()
-    expect(container.querySelector('.relative.z-10')).toHaveClass('opacity-100')
   })
 })

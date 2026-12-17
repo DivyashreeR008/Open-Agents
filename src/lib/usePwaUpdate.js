@@ -20,7 +20,14 @@ export function usePwaUpdate() {
     }
 
     let refreshing = false
+    // On a first visit the new worker claims the page. That is not an update,
+    // and reloading would throw away whatever the visitor has started typing.
+    let hadController = Boolean(navigator.serviceWorker.controller)
     const handleControllerChange = () => {
+      if (!hadController) {
+        hadController = true
+        return
+      }
       if (!refreshing) {
         refreshing = true
         window.location.reload()

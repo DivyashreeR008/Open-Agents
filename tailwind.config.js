@@ -5,20 +5,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Strict monochrome. There is no brand hue — emphasis is expressed
-        // with luminance, weight and scale, the way a printed index works.
+        // Black and charcoal carry the interface; red is the only hue and is
+        // spent on primary actions, active states and the hovered row.
         surface: {
-          DEFAULT: '#000000',
-          card: '#0A0A0A',
-          input: '#111111',
-          hover: '#161616',
+          DEFAULT: '#0A0A0A',
+          card: '#141414',
+          input: '#1A1A1A',
+          hover: '#1F1F1F',
         },
-        // `accent` is white. Anything on a solid accent background must use
-        // black text; tints (bg-accent/10) are light overlays on dark.
+        // White text on `accent` is 4.9:1. Red text on dark surfaces must use
+        // `accent-ink`, which stays above 5:1 where the solid red does not.
         accent: {
-          DEFAULT: '#FFFFFF',
-          hover: '#D4D4D4',
-          muted: 'rgba(255, 255, 255, 0.08)',
+          DEFAULT: '#DB1420',
+          hover: '#B80F1A',
+          ink: '#FF5C60',
+          muted: 'rgba(219, 20, 32, 0.14)',
         },
         // Kept as a second neutral so existing markup still resolves.
         ember: {
@@ -26,18 +27,17 @@ export default {
           muted: 'rgba(163, 163, 163, 0.10)',
         },
         border: {
-          DEFAULT: '#1F1F1F',
-          light: '#2E2E2E',
+          DEFAULT: '#262626',
+          light: '#3A3A3A',
         },
         text: {
           primary: '#FAFAFA',
-          secondary: '#A1A1A1',
-          // Muted metadata stays readable on every dark surface:
-          // 6.1:1 on black, 5.7:1 on cards, 5.3:1 on hover rows.
-          muted: '#8A8A8A',
+          secondary: '#B4B4B4',
+          // Muted metadata stays above 4.5:1 on every dark surface.
+          muted: '#949494',
         },
-        // Semantic states are luminance-only; callsites pair them with icons
-        // and explicit labels so meaning never depends on hue.
+        // Semantic states stay neutral; callsites pair them with icons and
+        // explicit labels so a failure is never confused with a red action.
         success: '#A3A3A3',
         error: '#FAFAFA',
         warning: '#D4D4D4',

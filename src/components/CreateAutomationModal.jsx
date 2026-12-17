@@ -633,7 +633,7 @@ export default function CreateAutomationModal({
             <button
               type="submit"
               disabled={loading}
-              className="px-6 py-2.5 text-xs font-bold text-white bg-zinc-500 hover:bg-zinc-400 shadow-panel transition-colors flex items-center gap-2"
+              className="px-6 py-2.5 text-xs font-bold text-white bg-accent hover:bg-accent-hover shadow-panel transition-colors flex items-center gap-2"
             >
               {loading ? (
                 <span>Saving Automation...</span>

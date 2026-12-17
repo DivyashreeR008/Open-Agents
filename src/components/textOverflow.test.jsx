@@ -220,12 +220,11 @@ describe('Text overflow and wrapping regression tests (#348)', () => {
     expect(link).toHaveClass('min-w-0')
 
     const heading = screen.getByRole('heading', { level: 3 })
-    expect(heading).toHaveClass('truncate')
+    expect(heading).toHaveClass('break-words', 'line-clamp-2')
     expect(heading).toHaveAttribute('title', LONG_UNBROKEN)
-    expect(heading.parentElement).toHaveClass('min-w-0', 'flex-1')
 
     const description = screen.getByText(/Description with/)
-    expect(description).toHaveClass('break-words', 'line-clamp-2')
+    expect(description).toHaveClass('break-words', 'line-clamp-3')
 
     const copyBtn = screen.getByRole('button', { name: /Copy prompt/i })
     expect(copyBtn.parentElement).toHaveClass('shrink-0')
@@ -242,8 +241,9 @@ describe('Text overflow and wrapping regression tests (#348)', () => {
     expect(link).toHaveClass('min-w-0')
 
     const nameEl = screen.getByText(LONG_UNBROKEN).closest('span')
-    expect(nameEl).toHaveClass('min-w-0', 'flex-1', 'truncate')
+    expect(nameEl).toHaveClass('truncate')
     expect(nameEl).toHaveAttribute('title', LONG_UNBROKEN)
+    expect(nameEl.parentElement).toHaveClass('min-w-0', 'flex-1')
 
     const copyBtn = screen.getByRole('button', { name: /Copy prompt/i })
     expect(copyBtn.parentElement).toHaveClass('shrink-0')

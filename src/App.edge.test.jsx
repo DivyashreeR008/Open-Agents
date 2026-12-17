@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
+vi.mock('./components/BootReady', () => ({ default: () => null }))
 vi.mock('./components/Navbar', () => ({
   default: ({ sidebarOpen, setSidebarOpen, onOpenCommandPalette }) => (
     <nav aria-label="Test navigation">

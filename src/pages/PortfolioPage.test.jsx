@@ -7,9 +7,7 @@ vi.mock('../lib/useAgents', () => ({
   useAgents: () => ({ agents: [], catalogSize: 0, loading: false }),
 }))
 
-// jsdom has no layout, so this only guards the classes that keep the header
-// inside a 320px screen. The real check is done in a browser at 320/375/390/430.
-describe('PortfolioPage header', () => {
+describe('PortfolioPage structure', () => {
   const renderPage = () =>
     render(
       <MemoryRouter>
@@ -17,25 +15,17 @@ describe('PortfolioPage header', () => {
       </MemoryRouter>
     )
 
-  it('keeps Index and GitHub visible on phones and hides the two extra links below sm', () => {
+  it('has one page heading and leaves navigation to the app shell', () => {
     renderPage()
-    const header = screen.getByRole('banner')
-    const link = (name) =>
-      Array.from(header.querySelectorAll('nav a')).find((a) =>
-        a.textContent.trim().startsWith(name)
-      )
-
-    expect(link('Index').className).not.toMatch(/\bhidden\b/)
-    expect(link('GitHub').className).not.toMatch(/\bhidden\b/)
-    expect(link('Stack').className).toMatch(/\bhidden\b.*\bsm:inline\b/)
-    expect(link('License').className).toMatch(/\bhidden\b.*\bsm:inline\b/)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
-  it('gives the logo and nav room instead of letting them touch', () => {
+  it('still links every category before the agents have loaded', () => {
     renderPage()
-    const row = screen.getByRole('banner').firstElementChild
-    expect(row.className).toMatch(/\bgap-4\b/)
-    expect(row.className).toMatch(/\bpx-4\b/)
-    expect(screen.getByRole('link', { name: 'openagents_' }).className).toMatch(/\bshrink-0\b/)
+    expect(screen.getByRole('link', { name: 'Real Estate' })).toHaveAttribute(
+      'href',
+      '/agents?category=Real+Estate'
+    )
   })
 })

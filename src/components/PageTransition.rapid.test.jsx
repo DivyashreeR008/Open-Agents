@@ -36,6 +36,6 @@ describe('PageTransition rapid navigation', () => {
     expect(container.querySelector('.page-transition-overlay-prev')).not.toBeNull()
 
     act(() => vi.advanceTimersByTime(650))
-    expect(container.querySelector('.fixed.inset-0')).toBeNull()
+    expect(container.querySelector('.fixed')).toBeNull()
   })
 })

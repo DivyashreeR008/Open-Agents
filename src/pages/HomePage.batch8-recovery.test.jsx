@@ -78,7 +78,7 @@ describe('HomePage catalogue recovery', () => {
     renderPage()
 
     expect(screen.getByText('Alpha Agent')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'All entries' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'All agents' })).toBeInTheDocument()
   })
 
   it('shows a retryable error instead of an empty catalogue', () => {

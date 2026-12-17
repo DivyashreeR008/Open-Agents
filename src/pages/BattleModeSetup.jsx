@@ -630,7 +630,7 @@ export default function BattleModeSetup() {
                 text-sm font-bold transition-colors duration-200 border
                 ${
                   canSubmit
-                    ? 'bg-zinc-500 text-white hover:bg-zinc-400 border-zinc-400/20 shadow-panel '
+                    ? 'bg-accent text-white hover:bg-accent-hover border-transparent shadow-panel '
                     : 'bg-gray-800 text-gray-500 dark:text-text-muted border-gray-700 cursor-not-allowed'
                 }`}
             >

@@ -24,8 +24,8 @@ describe('PortfolioPage count grammar', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText(/Pick from 1 definition,/)).toBeInTheDocument()
-    expect(screen.getByText('1 agent, 22 categories')).toBeInTheDocument()
+    expect(screen.getByText(/^1 ready-made agent for specific jobs/)).toBeInTheDocument()
+    expect(screen.getByText(/^1 definition,/)).toBeInTheDocument()
   })
 
   it('keeps plural wording for a larger catalogue', () => {
@@ -36,7 +36,7 @@ describe('PortfolioPage count grammar', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByText(/Pick from 12 definitions,/)).toBeInTheDocument()
-    expect(screen.getByText('12 agents, 22 categories')).toBeInTheDocument()
+    expect(screen.getByText(/^12 ready-made agents for specific jobs/)).toBeInTheDocument()
+    expect(screen.getByText(/^12 definitions,/)).toBeInTheDocument()
   })
 })

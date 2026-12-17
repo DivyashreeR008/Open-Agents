@@ -54,8 +54,7 @@ describe('HomePage catalogue fallbacks', () => {
       </MemoryRouter>
     )
 
-    const ledger = screen.getByText('Agents', { selector: 'dt' }).parentElement
-    expect(ledger).toHaveTextContent('42')
+    expect(screen.getByText(/^42 agents built by the community/)).toBeInTheDocument()
   })
 
   it('falls back to zero when neither agents nor a catalogue size exist', () => {
@@ -66,8 +65,7 @@ describe('HomePage catalogue fallbacks', () => {
       </MemoryRouter>
     )
 
-    const ledger = screen.getByText('Agents', { selector: 'dt' }).parentElement
-    expect(ledger).toHaveTextContent('0')
+    expect(screen.getByText(/^0 agents built by the community/)).toBeInTheDocument()
   })
 
   it('falls back to a generic collection heading for an unknown collection id', () => {

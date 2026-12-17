@@ -9,7 +9,7 @@ export default function AgentCardSkeleton({ variant = 'grid' }) {
   if (variant === 'index') {
     return (
       <div
-        className="flex items-center gap-3 border-b border-zinc-200 px-1 py-3 dark:border-border"
+        className="flex items-center min-h-[66px] gap-4 border-b border-zinc-200 px-4 dark:border-border"
         aria-hidden="true"
       >
         <div className={`h-2.5 w-7 shrink-0 ${bar}`} />

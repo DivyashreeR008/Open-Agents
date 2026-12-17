@@ -1,243 +1,168 @@
-﻿import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ArrowUpRight, Mail } from 'lucide-react'
+import { ArrowRight, Mail } from 'lucide-react'
 
+import cockpit from '../assets/photos/tools-cockpit.webp'
+import cockpitSmall from '../assets/photos/tools-cockpit-small.webp'
 import GitHubIcon from '../components/GitHubIcon'
-import OfflineBanner from '../components/OfflineBanner'
+import AgentFinder from '../components/landing/AgentFinder'
+import CategoryDirectory from '../components/landing/CategoryDirectory'
+import WorkspaceTools from '../components/landing/WorkspaceTools'
 import { useAgents } from '../lib/useAgents'
-import { CATEGORIES } from '../agents/categories'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
+
+const REPO_URL = 'https://github.com/DivyashreeR008/Open-Agents'
+
+const sectionHeading =
+  'font-display text-[clamp(1.75rem,3.4vw,2.5rem)] font-bold leading-[1.05] tracking-[-0.025em] [word-spacing:0.04em] text-zinc-900 text-balance dark:text-text-primary'
 
 export default function PortfolioPage() {
   useDocumentTitle('OpenAgents')
 
-  const { agents, catalogSize } = useAgents()
-  const agentCount = agents.length || catalogSize
-
-  const index = [
-    {
-      n: '01',
-      title: 'Agent Catalogue',
-      note: `${agentCount} ${agentCount === 1 ? 'agent' : 'agents'}, ${CATEGORIES.length} categories`,
-      to: '/agents',
-    },
-    { n: '02', title: 'Battle Mode', note: 'Head-to-head model comparison', to: '/battle' },
-    {
-      n: '03',
-      title: 'Workflow Builder',
-      note: 'Chain agents into pipelines',
-      to: '/workflows/build',
-    },
-    { n: '04', title: 'Automations', note: 'Schedules, retries, batch runs', to: '/automations' },
-    { n: '05', title: 'Analytics', note: 'Usage, cost, run history', to: '/analytics' },
-  ]
+  const { agents, loading = false, error = null, reloadAgents, catalogSize } = useAgents()
+  const agentCount = agents.length || catalogSize || 0
 
   const stack = [
     ['Frontend', 'React 19, Vite 8, Tailwind CSS 4'],
     ['Routing', 'React Router 7, lazy-loaded routes'],
-    ['Backend', 'Supabase — Postgres, auth, storage'],
-    ['Agents', `${agentCount} file-based definitions, zero-config registry`],
+    ['Backend', 'Supabase for Postgres, auth and storage'],
+    [
+      'Agents',
+      `${agentCount} ${agentCount === 1 ? 'definition' : 'definitions'}, one file each, collected at build time`,
+    ],
     ['Testing', 'Vitest'],
   ]
 
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-white selection:text-black antialiased">
-      <header className="border-b border-white/10">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-          <Link to="/" className="font-mono text-sm tracking-tight shrink-0">
-            openagents_
-          </Link>
-          <nav className="flex items-center gap-4 sm:gap-6 font-mono text-xs text-neutral-400">
-            <a href="#index" className="hover:text-white transition-colors">
-              Index
-            </a>
-            <a href="#stack" className="hidden sm:inline hover:text-white transition-colors">
-              Stack
-            </a>
-            <a href="#license" className="hidden sm:inline hover:text-white transition-colors">
-              License
-            </a>
-            <a
-              href="https://github.com/DivyashreeR008/Open-Agents"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-white transition-colors inline-flex items-center gap-1"
-            >
-              GitHub <ArrowUpRight size={12} />
-            </a>
-          </nav>
+    <div className="mx-auto max-w-[1240px]">
+      <header className="grid gap-x-12 gap-y-6 pb-8 pt-4 sm:pt-6 xl:grid-cols-[auto_minmax(0,24rem)] xl:items-end xl:justify-between">
+        <h1 className="font-display text-[clamp(2.75rem,7.4vw,5.5rem)] font-extrabold leading-[0.96] tracking-[-0.04em] [word-spacing:0.06em] text-zinc-900 dark:text-text-primary">
+          <span className="hero-line">Find the agent.</span>{' '}
+          <span className="hero-line" style={{ '--i': 1 }}>
+            Give it the work.
+          </span>
+        </h1>
+        <div>
+          <p className="max-w-[46ch] text-base leading-relaxed text-zinc-600 text-pretty dark:text-text-secondary">
+            {agentCount} ready-made {agentCount === 1 ? 'agent' : 'agents'} for specific jobs. Open
+            one, fill in its form and run it from your browser with your own API key.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link to="/agents" className="btn-primary h-11 px-5 text-[15px]">
+              Browse agents
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            <Link to="/workflows/build" className="btn-secondary h-11 px-5 text-[15px]">
+              Build a workflow
+            </Link>
+          </div>
         </div>
       </header>
 
-      <div>
-        <div className="dark max-w-5xl mx-auto px-4 sm:px-6 pt-4">
-          <OfflineBanner />
+      <AgentFinder
+        agents={agents}
+        loading={loading}
+        error={error}
+        onRetry={reloadAgents}
+        catalogSize={catalogSize}
+      />
+
+      <section aria-labelledby="categories-heading" className="pt-20 sm:pt-28">
+        <h2 id="categories-heading" className={sectionHeading}>
+          Browse by category
+        </h2>
+        <div className="mt-6">
+          <CategoryDirectory agents={agents} />
         </div>
-        <section className="border-b border-white/10">
-          <div className="max-w-5xl mx-auto px-6 pt-20 pb-16 md:pt-28 md:pb-24">
-            <p className="font-mono text-xs text-neutral-500 mb-6">
-              OPEN-SOURCE AI AGENT WORKSPACE — MIT LICENSED
-            </p>
-            <h1 className="text-5xl md:text-7xl font-semibold tracking-tighter leading-[0.95]">
-              OpenAgents
-            </h1>
-            <p className="mt-6 max-w-xl text-base md:text-lg leading-relaxed text-neutral-400">
-              A self-hostable workspace for running AI agents. Pick from {agentCount}{' '}
-              {agentCount === 1 ? 'definition' : 'definitions'}, compare models side by side, chain
-              steps into workflows, and schedule recurring runs — without handing your data to a
-              black-box SaaS.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center gap-3">
-              <Link
-                to="/agents"
-                className="inline-flex items-center gap-2 bg-white text-black px-5 py-2.5 text-sm font-medium hover:bg-neutral-200 transition-colors"
-              >
-                Enter Agent Workspace <ArrowRight size={15} />
-              </Link>
-              <a
-                href="https://github.com/DivyashreeR008/Open-Agents"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 border border-white/25 px-5 py-2.5 text-sm font-medium hover:border-white hover:bg-white/5 transition-colors"
-              >
-                <GitHubIcon size={15} /> Source code
-              </a>
-            </div>
-            <dl className="mt-14 grid grid-cols-3 max-w-lg gap-6 border-t border-white/10 pt-6">
-              <div>
-                <dt className="font-mono text-[11px] text-neutral-500 uppercase tracking-widest">
-                  Agents
-                </dt>
-                <dd className="mt-1 text-2xl font-semibold tracking-tight">{agentCount}</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[11px] text-neutral-500 uppercase tracking-widest">
-                  Routes
-                </dt>
-                <dd className="mt-1 text-2xl font-semibold tracking-tight">20+</dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[11px] text-neutral-500 uppercase tracking-widest">
-                  License
-                </dt>
-                <dd className="mt-1 text-2xl font-semibold tracking-tight">MIT</dd>
-              </div>
-            </dl>
-          </div>
-        </section>
+      </section>
 
-        <section id="index" className="border-b border-white/10 scroll-mt-14">
-          <div className="max-w-5xl mx-auto px-6 py-16 md:py-20">
-            <div className="flex items-baseline justify-between mb-2">
-              <h2 className="font-mono text-xs text-neutral-500 uppercase tracking-widest">
-                Index
-              </h2>
-              <span className="font-mono text-xs text-neutral-600">05 sections</span>
-            </div>
-            <ul className="border-t border-white/10">
-              {index.map((item) => (
-                <li key={item.n} className="border-b border-white/10">
-                  <Link
-                    to={item.to}
-                    className="group flex items-baseline gap-5 md:gap-8 py-5 md:py-6 hover:bg-white/[0.03] transition-colors -mx-6 px-6"
-                  >
-                    <span className="font-mono text-xs text-neutral-600 w-6 shrink-0">
-                      {item.n}
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-xl md:text-2xl font-medium tracking-tight group-hover:underline underline-offset-4 decoration-white/40">
-                        {item.title}
-                      </span>
-                      <span className="block mt-1 text-sm text-neutral-500">{item.note}</span>
-                    </span>
-                    <ArrowUpRight
-                      size={18}
-                      className="shrink-0 text-neutral-600 group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
-                    />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+      <section id="tools" aria-labelledby="tools-heading" className="scroll-mt-16 pt-20 sm:pt-28">
+        <div className="relative flex h-56 items-end overflow-hidden bg-surface-card sm:h-80">
+          <picture>
+            <source media="(max-width: 639px)" srcSet={cockpitSmall} />
+            <img
+              src={cockpit}
+              alt=""
+              width="1600"
+              height="560"
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </picture>
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 bg-linear-to-tr from-black from-15% via-black/55 to-transparent"
+          />
+          <h2
+            id="tools-heading"
+            className="relative max-w-[14ch] p-5 font-display text-[clamp(1.75rem,4.4vw,3.25rem)] font-bold leading-[1.02] tracking-[-0.025em] text-white text-balance sm:p-8"
+          >
+            When one agent is not enough
+          </h2>
+        </div>
+        <div>
+          <WorkspaceTools />
+        </div>
+      </section>
 
-        <section className="border-b border-white/10">
-          <div className="max-w-5xl mx-auto px-6 py-16 md:py-20 grid md:grid-cols-2 gap-10">
-            <div>
-              <h2 className="font-mono text-xs text-neutral-500 uppercase tracking-widest mb-5">
-                Why open source
-              </h2>
-              <p className="text-neutral-300 leading-relaxed">
-                Most agent platforms are closed: your prompts, outputs, and usage data live on
-                someone else's servers. OpenAgents keeps the whole loop — definitions, runs, history
-                — in a codebase you can read, fork, and self-host.
-              </p>
-            </div>
-            <div>
-              <h2 className="font-mono text-xs text-neutral-500 uppercase tracking-widest mb-5">
-                What it is not
-              </h2>
-              <p className="text-neutral-300 leading-relaxed">
-                Not a model, not an API wrapper, not a demo. It is a workspace: versioned agent
-                definitions on disk, explicit run history, and pages for the jobs teams actually do
-                — compare, chain, schedule, measure.
-              </p>
-            </div>
+      <section
+        id="stack"
+        aria-labelledby="source-heading"
+        className="grid scroll-mt-16 gap-x-16 gap-y-10 pt-20 sm:pt-28 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+      >
+        <div>
+          <h2 id="source-heading" className={sectionHeading}>
+            Read the source, then run your own
+          </h2>
+          <p className="mt-5 max-w-[56ch] text-base leading-relaxed text-zinc-600 text-pretty dark:text-text-secondary">
+            OpenAgents is MIT licensed. Prompts go from your browser to the provider you choose, and
+            every agent is a plain file you can read, change or add to.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary h-11 px-4"
+            >
+              <GitHubIcon size={16} /> DivyashreeR008/Open-Agents
+              <span className="sr-only">(opens in new tab)</span>
+            </a>
+            <a href="mailto:hello@openagents.dev" className="btn-ghost h-11 px-4">
+              <Mail size={16} aria-hidden="true" /> hello@openagents.dev
+            </a>
           </div>
-        </section>
+        </div>
 
-        <section id="stack" className="border-b border-white/10 scroll-mt-14">
-          <div className="max-w-5xl mx-auto px-6 py-16 md:py-20">
-            <h2 className="font-mono text-xs text-neutral-500 uppercase tracking-widest mb-2">
-              Stack
-            </h2>
-            <dl className="border-t border-white/10">
-              {stack.map(([k, v]) => (
-                <div
-                  key={k}
-                  className="grid grid-cols-[140px_1fr] md:grid-cols-[200px_1fr] gap-4 py-4 border-b border-white/10"
-                >
-                  <dt className="font-mono text-xs text-neutral-500 pt-0.5">{k}</dt>
-                  <dd className="text-sm text-neutral-200">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-6 font-mono text-xs text-neutral-600">
-              No UI animation libraries. No component kits. Transitions are plain CSS.
-            </p>
-          </div>
-        </section>
-
-        <section id="license" className="scroll-mt-14">
-          <div className="max-w-5xl mx-auto px-6 py-16 md:py-20">
-            <h2 className="font-mono text-xs text-neutral-500 uppercase tracking-widest mb-5">
-              License & contact
-            </h2>
-            <p className="text-neutral-300 leading-relaxed max-w-2xl">
-              MIT licensed. Fork it, self-host it, ship client work on it — no permission needed.
-              Issues and pull requests are welcome on the repo.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3 font-mono text-xs">
-              <a
-                href="https://github.com/DivyashreeR008/Open-Agents"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 border border-white/25 px-4 py-2.5 hover:border-white hover:bg-white/5 transition-colors"
-              >
-                <GitHubIcon size={14} /> DivyashreeR008/Open-Agents
-              </a>
-              <a
-                href="mailto:hello@openagents.dev"
-                className="inline-flex items-center gap-2 border border-white/25 px-4 py-2.5 hover:border-white hover:bg-white/5 transition-colors"
-              >
-                <Mail size={14} /> hello@openagents.dev
-              </a>
+        <dl className="border-t border-zinc-200 dark:border-border">
+          {stack.map(([term, detail]) => (
+            <div
+              key={term}
+              className="grid grid-cols-[6rem_1fr] gap-4 border-b border-zinc-200 py-3.5 text-[15px] sm:grid-cols-[9rem_1fr] dark:border-border"
+            >
+              <dt className="text-zinc-500 dark:text-text-muted">{term}</dt>
+              <dd className="text-zinc-900 dark:text-text-primary">{detail}</dd>
             </div>
-            <p className="mt-14 font-mono text-[11px] text-neutral-600 uppercase tracking-widest">
-              (c) {new Date().getFullYear()} OpenAgents — MIT
-            </p>
-          </div>
-        </section>
-      </div>
+          ))}
+        </dl>
+      </section>
+
+      <footer className="mt-20 flex flex-wrap items-center gap-x-6 border-t border-zinc-200 pb-20 pt-3 text-[13px] text-zinc-600 sm:mt-28 dark:border-border dark:text-text-secondary">
+        <span className="mr-auto py-3">© {new Date().getFullYear()} OpenAgents</span>
+        {[
+          ['About', '/about'],
+          ['Privacy', '/privacy'],
+          ['Terms', '/terms'],
+        ].map(([label, to]) => (
+          <Link
+            key={to}
+            to={to}
+            className="inline-flex min-h-11 items-center underline-offset-4 hover:text-black hover:underline dark:hover:text-white"
+          >
+            {label}
+          </Link>
+        ))}
+      </footer>
     </div>
   )
 }

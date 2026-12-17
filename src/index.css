@@ -3,167 +3,210 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --focus-ring: #18181b;
+  --rule: #e4e4e7;
+  --ease-snap: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark {
+  --focus-ring: #ffffff;
+  --rule: #262626;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
 /* ==========================================================================
    Design system vocabulary
    Small, opinionated set of primitives. Every surface in the app composes
-   these instead of re-inventing Tailwind strings, which is what keeps the
-   product feeling consistent rather than assembled.
+   these instead of re-inventing Tailwind strings. Labels are sentence-case
+   sans, corners are square, and red marks the action or the active item.
    ========================================================================== */
 @layer components {
-  /* â”€â”€ Micro-labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* Labels */
   .eyebrow {
-    @apply font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-zinc-500 dark:text-text-muted;
+    @apply text-xs font-medium text-zinc-500 dark:text-text-muted;
   }
 
   .kbd {
-    @apply inline-flex h-[18px] min-w-[18px] items-center justify-center border px-1 font-mono text-[10px]
+    @apply inline-flex h-5 min-w-5 items-center justify-center border px-1.5 text-[11px] font-medium
       border-zinc-300 text-zinc-500
-      dark:border-border-light dark:text-text-secondary;
+      dark:border-border-light dark:text-text-muted;
   }
 
-  /* â”€â”€ Surfaces â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-  .panel {
-    @apply border border-zinc-200 dark:border-border;
-  }
-
+  /* Surfaces */
+  .panel,
   .panel-flush {
     @apply border border-zinc-200 dark:border-border;
   }
 
-  /* â”€â”€ Buttons â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-  .btn {
-    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 px-3
-      text-[13px] font-medium transition-colors duration-150
- focus-visible:outline-zinc-500
+  /* Buttons */
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost {
+    @apply inline-flex h-9 shrink-0 items-center justify-center gap-2 px-3.5 text-[13px] font-semibold
       disabled:pointer-events-none disabled:opacity-40;
   }
 
-  /* Primary = solid white with black ink (inverted). */
-  .btn-primary {
-    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 px-3
-      text-[13px] font-medium transition-colors duration-150
-
-      disabled:pointer-events-none disabled:opacity-40
-      bg-white text-black hover:bg-accent-hover
-      dark:bg-white dark:text-black;
+  .btn-icon {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center
+      text-zinc-500 hover:bg-zinc-100 hover:text-black
+      dark:text-text-secondary dark:hover:bg-surface-hover dark:hover:text-text-primary;
   }
 
-  /* Secondary = hairline outline that inverts to white on hover. */
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-icon {
+    transition:
+      transform 140ms var(--ease-snap),
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 120ms ease,
+      opacity 140ms ease;
+  }
+
+  .btn:active,
+  .btn-primary:active,
+  .btn-secondary:active,
+  .btn-ghost:active,
+  .btn-icon:active {
+    transform: scale(0.97);
+  }
+
+  .btn-primary {
+    @apply bg-accent text-white hover:bg-accent-hover;
+  }
+
   .btn-secondary {
-    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 px-3
-      text-[13px] font-medium transition-colors duration-150
-     
-      disabled:pointer-events-none disabled:opacity-40
-      border border-zinc-300 bg-transparent text-black hover:bg-black hover:text-white
-      dark:border-border-light dark:text-text-secondary
-      dark:hover:bg-white dark:hover:text-black;
+    @apply border border-zinc-300 bg-transparent text-zinc-900 hover:border-zinc-900 hover:bg-zinc-100
+      dark:border-border-light dark:text-text-primary
+      dark:hover:border-text-muted dark:hover:bg-surface-hover;
   }
 
   .btn-ghost {
-    @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 px-3
-      text-[13px] font-medium transition-colors duration-150
-
-      disabled:pointer-events-none disabled:opacity-40
-      text-zinc-600 hover:bg-zinc-100 hover:text-black
-      dark:text-text-secondary dark:hover:bg-white/[0.06] dark:hover:text-text-primary;
+    @apply text-zinc-600 hover:bg-zinc-100 hover:text-black
+      dark:text-text-secondary dark:hover:bg-surface-hover dark:hover:text-text-primary;
   }
 
-  .btn-icon {
-    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center transition-colors duration-150
-      
-      text-zinc-500 hover:bg-zinc-100 hover:text-black
-      dark:text-text-secondary dark:hover:bg-white/[0.06] dark:hover:text-text-primary;
-  }
-
-  /* â”€â”€ Inputs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* Inputs */
   .field {
-    @apply h-8 w-full border px-2.5 text-[13px] transition-colors
+    @apply h-9 w-full border px-3 text-sm
       border-zinc-300 bg-white text-black placeholder:text-zinc-500
-      focus:border-black focus:outline-none
-      dark:border-border dark:bg-surface-card dark:text-text-primary dark:placeholder:text-text-muted
-      dark:focus:border-white;
+      focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent
+      dark:border-border-light dark:bg-surface-card dark:text-text-primary dark:placeholder:text-text-muted
+      dark:focus:border-accent-ink dark:focus:ring-accent-ink;
   }
 
-  /* â”€â”€ Filter chip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* Filter chip: a filled word. The active filter is the red one. */
   .chip {
-    @apply inline-flex h-7 shrink-0 items-center gap-1.5 border px-2 font-mono text-[11px]
-      border-zinc-300 text-zinc-600 transition-colors
-      hover:border-black hover:text-black
-      dark:border-border dark:text-text-secondary
-      dark:hover:border-white dark:hover:text-white;
+    @apply inline-flex h-8 shrink-0 items-center gap-1.5 px-2.5 text-[13px] font-medium
+      bg-zinc-100 text-zinc-700 hover:bg-zinc-200 hover:text-black
+      dark:bg-surface-input dark:text-text-secondary
+      dark:hover:bg-border dark:hover:text-white;
   }
 
-  /* Active filter inverts: white block, black ink. */
   .chip-active {
-    @apply border-white bg-white text-black hover:bg-white hover:text-black
-      dark:border-white dark:bg-white dark:text-black;
+    @apply bg-accent text-white hover:bg-accent-hover hover:text-white
+      dark:bg-accent dark:text-white dark:hover:bg-accent-hover;
   }
 
-  /* â”€â”€ Badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .badge {
-    @apply inline-flex items-center border border-zinc-300 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none
-      text-zinc-600 dark:border-border dark:text-text-secondary;
+    @apply inline-flex items-center bg-zinc-100 px-1.5 py-1 text-[11px] font-medium leading-none
+      text-zinc-600 dark:bg-surface-hover dark:text-text-secondary;
   }
 
-  /* â”€â”€ Nav rows â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
-  .nav-row {
-    @apply relative flex h-8 items-center gap-2.5 px-2 text-[13px] transition-colors duration-150
-      text-zinc-600 hover:text-black
-      dark:text-text-secondary dark:hover:text-text-primary;
-  }
-
-  /* Active state is inverted rather than tinted. */
-  .nav-row-active {
-    @apply bg-black font-medium text-white dark:bg-white dark:text-black;
-  }
-
-  /* â”€â”€ Section rule â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   .section-rule {
     @apply border-t border-zinc-200 dark:border-border;
   }
 
-  /* â”€â”€ Editorial vocabulary â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-     The app is laid out like a printed index: hairlines do the work that
-     boxes used to, and every list is numbered so a row has a stable address. */
-
   /* A label followed by a hairline that fills the rest of the row. */
   .rule-head {
-    @apply flex items-center gap-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em]
-      text-zinc-500 dark:text-text-muted;
+    @apply flex items-center gap-3 text-xs font-medium text-zinc-500 dark:text-text-muted;
   }
 
   .rule-head::after {
     content: '';
-    @apply h-px flex-1 bg-zinc-200 dark:bg-border;
+    height: 1px;
+    flex: 1;
+    background: var(--rule);
   }
 
-  /* Chapter marker: the leading number in a section head. */
   .chap {
-    @apply font-mono text-[10px] tabular-nums text-zinc-500 dark:text-text-muted;
+    @apply text-xs tabular-nums text-zinc-500 dark:text-text-muted;
   }
 
-  /* The numeric address in front of every catalogue row. */
   .idx {
-    @apply w-7 shrink-0 font-mono text-[10px] tabular-nums text-zinc-500 transition-colors
-      group-hover:text-zinc-700 dark:text-text-muted dark:group-hover:text-text-secondary;
+    @apply w-7 shrink-0 text-xs tabular-nums text-zinc-500 dark:text-text-muted;
   }
 
-  /* A numbered line in the catalogue. */
+  /* One agent in a list. The red edge grows in to show which row is live. */
   .index-row {
-    @apply flex items-center gap-3 border-b border-zinc-200 px-1 py-2.5 transition-colors
-      hover:bg-zinc-50 dark:border-border dark:hover:bg-white/[0.04];
+    @apply relative border-b border-zinc-200 dark:border-border;
   }
 
-  /* Rail entry used by the sidebar's table of contents. */
+  .index-row::before,
+  .rail-link::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--color-accent, #db1420);
+    transform: scaleY(0);
+    transition: transform 160ms var(--ease-snap);
+  }
+
+  .index-row:focus-within::before,
+  .rail-link-active::before {
+    transform: scaleY(1);
+  }
+
+  @media (hover: hover) {
+    .index-row:hover {
+      @apply bg-zinc-50 dark:bg-surface-card;
+    }
+
+    .index-row:hover::before {
+      transform: scaleY(1);
+    }
+  }
+
+  /* Sidebar entry */
   .rail-link {
-    @apply flex items-center gap-2.5 border-b border-zinc-200/70 py-1.5 pl-0.5 pr-2 text-[13px] transition-colors
-      text-zinc-600 hover:text-black
-      dark:border-border/70 dark:text-text-secondary dark:hover:text-text-primary;
+    @apply relative flex min-h-9 items-center gap-2.5 px-3 py-1.5 text-[13px] font-medium
+      text-zinc-600 hover:bg-zinc-100 hover:text-black
+      dark:text-text-secondary dark:hover:bg-surface-card dark:hover:text-text-primary;
   }
 
-  /* Active row inverts to a solid block â€” position is never colour-coded. */
   .rail-link-active {
-    @apply border-black bg-black font-medium text-white dark:border-white dark:bg-white dark:text-black;
+    @apply bg-zinc-100 font-semibold text-black dark:bg-surface-hover dark:text-white;
+  }
+
+  /* Comfortable targets on touch screens without loosening the desktop UI. */
+  @media (pointer: coarse) {
+    .btn,
+    .btn-primary,
+    .btn-secondary,
+    .btn-ghost,
+    .field,
+    .rail-link {
+      min-height: 44px;
+    }
+
+    .btn-icon,
+    .chip {
+      min-height: 40px;
+    }
+
+    .btn-icon {
+      min-width: 40px;
+    }
   }
 }
 
@@ -203,29 +246,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Lock the page behind the entry preloader without changing scroll position. */
-html.preloader-active,
-html.preloader-active body {
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
-/* Reserve room for the Skip button on short landscape/square viewports so it
-   never covers the boot card or the reveal tagline. */
-@media (max-height: 360px) {
-  .preloader-card,
-  .preloader-reveal {
-    padding-bottom: 4rem;
-  }
-}
-
-/* Dark mode defaults â€” pure black canvas, pure white ink */
+/* Dark mode defaults */
 .dark body {
-  background-color: #000000;
+  background-color: #0a0a0a;
   color: #fafafa;
 }
 
-/* Light mode â€” the inverse of the above, no hue either way */
+/* Light mode defaults */
 html:not(.dark) body {
   background-color: #ffffff;
   color: #000000;
@@ -238,12 +265,12 @@ html:not(.dark) body {
 }
 
 .dark ::-webkit-scrollbar-track {
-  background: #000000;
+  background: #0a0a0a;
 }
 
 .dark ::-webkit-scrollbar-thumb {
   background: #2e2e2e;
-  border: 2px solid #000000;
+  border: 2px solid #0a0a0a;
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
@@ -257,31 +284,31 @@ html:not(.dark) ::-webkit-scrollbar-track {
 html:not(.dark) ::-webkit-scrollbar-thumb {
   background: #d4d4d4;
   border: 2px solid #fafafa;
-  border-radius: 6px;
 }
 
 /* ===== Selection ===== */
 ::selection {
-  background-color: #ffffff;
-  color: #000000;
+  background-color: #db1420;
+  color: #ffffff;
 }
 
-/* ===== Focus Ring ===== */
-/* ===== Global Keyboard Focus Ring ===== */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
+/* Focus ring and default colour transitions live in the base layer so a
+   component's own outline, ring or transition utilities can override them. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
 
-/* ===== Transitions ===== */
-*,
-*::before,
-*::after {
-  transition:
-    background-color 150ms ease,
-    color 120ms ease,
-    border-color 150ms ease,
-    fill 120ms ease;
+  *,
+  *::before,
+  *::after {
+    transition:
+      background-color 140ms ease,
+      color 120ms ease,
+      border-color 140ms ease,
+      fill 120ms ease;
+  }
 }
 
 .animate-fade-in,
@@ -390,8 +417,7 @@ html:not(.dark) .grid-bg {
 
 /* ===== Section reveal (kept for existing callers) ===== */
 .premium-section {
-  opacity: 0;
-  animation: premiumSectionIn 420ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation: premiumSectionIn 240ms var(--ease-snap) backwards;
 }
 
 @keyframes premiumSectionIn {
@@ -569,7 +595,7 @@ html:not(.dark) .light-text-secondary {
 @keyframes battleFadeIn {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(8px);
   }
 
   to {
@@ -581,37 +607,12 @@ html:not(.dark) .light-text-secondary {
 @keyframes battleStepIn {
   from {
     opacity: 0;
-    transform: translateX(-20px);
+    transform: translateX(-8px);
   }
 
   to {
     opacity: 1;
     transform: translateX(0);
-  }
-}
-
-@keyframes buttonPulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 currentColor;
-  }
-
-  50% {
-    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.1);
-  }
-}
-
-@keyframes buttonPress {
-  0% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(0.98);
-  }
-
-  100% {
-    transform: scale(1);
   }
 }
 
@@ -626,29 +627,23 @@ html:not(.dark) .light-text-secondary {
 }
 
 .battle-fade-in {
-  opacity: 0;
-  animation: battleFadeIn 0.5s ease-out forwards;
+  animation: battleFadeIn 0.26s var(--ease-snap) backwards;
+  animation-delay: 0ms !important;
 }
 
 .battle-step-in {
-  opacity: 0;
-  animation: battleStepIn 0.4s ease-out forwards;
+  animation: battleStepIn 0.26s var(--ease-snap) backwards;
+  animation-delay: 0ms !important;
 }
 
 .battle-page-transition {
   animation: pageTransitionFade 0.3s ease-out forwards;
 }
 
-.battle-glow-white {
-  box-shadow:
-    0 0 30px rgba(255, 255, 255, 0.15),
-    0 0 60px rgba(255, 255, 255, 0.05);
-}
-
 @keyframes slideInFromLeft {
   from {
     opacity: 0;
-    transform: translateX(-40px);
+    transform: translateX(-12px);
   }
 
   to {
@@ -660,7 +655,7 @@ html:not(.dark) .light-text-secondary {
 @keyframes slideInFromRight {
   from {
     opacity: 0;
-    transform: translateX(40px);
+    transform: translateX(12px);
   }
 
   to {
@@ -669,80 +664,44 @@ html:not(.dark) .light-text-secondary {
   }
 }
 
-@keyframes glowPulse {
-  0%,
-  100% {
-    box-shadow: 0 0 15px rgba(255, 255, 255, 0.4);
-  }
-
-  50% {
-    box-shadow:
-      0 0 35px rgba(255, 255, 255, 0.8),
-      0 0 60px rgba(255, 255, 255, 0.3);
-  }
-}
-
 .battle-slide-left {
-  opacity: 0;
-  animation: slideInFromLeft 0.6s ease-out forwards;
+  animation: slideInFromLeft 0.3s var(--ease-snap) backwards;
+  animation-delay: 0ms !important;
 }
 
 .battle-slide-right {
-  opacity: 0;
-  animation: slideInFromRight 0.6s ease-out forwards;
+  animation: slideInFromRight 0.3s var(--ease-snap) backwards;
+  animation-delay: 0ms !important;
 }
 
 .battle-slide-center {
-  opacity: 0;
-  animation: battleFadeIn 0.6s ease-out forwards;
+  animation: battleFadeIn 0.3s var(--ease-snap) backwards;
+  animation-delay: 0ms !important;
 }
 
 .battle-glow-pulse {
-  animation: glowPulse 2s ease-in-out infinite;
-}
-
-.battle-glow-white {
-  box-shadow:
-    0 0 30px rgba(255, 255, 255, 0.15),
-    0 0 60px rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 2px #db1420;
 }
 
 .battle-card-white {
-  border-color: rgb(255, 255, 255, 0.3);
-  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: border-color 160ms ease;
 }
 
 .battle-card-white:hover {
-  border-color: rgb(255, 255, 255, 0.6);
-  box-shadow:
-    0 0 30px rgba(255, 255, 255, 0.25),
-    0 0 60px rgba(255, 255, 255, 0.1),
-    0 15px 35px rgba(255, 255, 255, 0.1);
+  border-color: #db1420;
 }
 
-.battle-btn-primary {
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-  position: relative;
-}
-
-.battle-btn-primary:hover {
-  animation: buttonPulse 0.6s ease-out infinite;
-}
-
-.battle-btn-primary:active {
-  animation: buttonPress 0.15s ease-out forwards;
-}
-
+.battle-btn-primary,
 .battle-btn-secondary {
-  transition: all 0.2s ease-out;
-  border-width: 2px;
+  transition:
+    transform 140ms var(--ease-snap),
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
-.battle-btn-secondary:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-}
-
+.battle-btn-primary:active,
 .battle-btn-secondary:active {
+  transform: scale(0.97);
 }
 
 .battle-select-highlight {
@@ -756,67 +715,90 @@ html:not(.dark) .light-text-secondary {
 /* ===== Navigation Responsive Helpers ===== */
 
 @media (max-width: 768px) {
-  header {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
-
   body {
     overflow-x: hidden;
   }
 }
 
-/* ===== Page Transitions â€” Black & White Slanted Slide ===== */
+/* ===== Route change indicator =====
+   A thin red bar confirms navigation. The page itself is never covered. */
+@keyframes routeBar {
+  from {
+    transform: scaleX(0.15);
+  }
 
-@keyframes slide-slant-next {
-  0% {
-    clip-path: polygon(-20% 0, 10% 0, 0% 100%, -30% 100%);
-    transform: translateX(-100%) skewX(-12deg);
+  70% {
+    transform: scaleX(1);
+    opacity: 1;
   }
-  50% {
-    clip-path: polygon(40% 0, 70% 0, 60% 100%, 30% 100%);
-    transform: translateX(0%) skewX(-12deg);
-  }
-  100% {
-    clip-path: polygon(110% 0, 140% 0, 130% 100%, 100% 100%);
-    transform: translateX(100%) skewX(-12deg);
-  }
-}
 
-@keyframes slide-slant-prev {
-  0% {
-    clip-path: polygon(130% 0, 160% 0, 150% 100%, 120% 100%);
-    transform: translateX(100%) skewX(12deg);
+  to {
+    transform: scaleX(1);
+    opacity: 0;
   }
-  50% {
-    clip-path: polygon(40% 0, 70% 0, 60% 100%, 30% 100%);
-    transform: translateX(0%) skewX(12deg);
-  }
-  100% {
-    clip-path: polygon(-30% 0, 0% 0, -10% 100%, -40% 100%);
-    transform: translateX(-100%) skewX(12deg);
-  }
-}
-
-.scanline {
-  background: linear-gradient(rgba(18, 18, 18, 0.6) 50%, transparent 50%);
 }
 
 .page-transition-overlay-next,
 .page-transition-overlay-prev {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  background: black;
-  pointer-events: none;
-}
-
-.page-transition-overlay-next {
-  animation: slide-slant-next 0.65s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  transform-origin: left;
+  animation: routeBar 320ms var(--ease-snap) both;
 }
 
 .page-transition-overlay-prev {
-  animation: slide-slant-prev 0.65s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+  transform-origin: right;
+}
+
+/* ===== Landing entrance =====
+   Text starts partly revealed and settles in half a second, so it can be read
+   from the first frame. Fill mode is backwards only: no clip remains after. */
+@keyframes heroLine {
+  from {
+    transform: translateY(0.3em);
+    clip-path: inset(0 0 45% 0);
+  }
+
+  to {
+    transform: none;
+    clip-path: inset(0 0 -0.25em 0);
+  }
+}
+
+@keyframes heroSlab {
+  from {
+    clip-path: inset(0 60% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.hero-line {
+  display: block;
+  animation: heroLine 520ms var(--ease-snap) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+.hero-slab {
+  animation: heroSlab 480ms var(--ease-snap) 90ms backwards;
+}
+
+/* Tool schematics: the live part of each drawing turns red with its row. */
+.tool-glyph [data-live] {
+  transition:
+    stroke 160ms ease,
+    fill 160ms ease,
+    transform 220ms var(--ease-snap);
+}
+
+@media (hover: hover) {
+  .group:hover .tool-glyph [data-live='stroke'] {
+    stroke: #ff5c60;
+  }
+
+  .group:hover .tool-glyph [data-live='fill'] {
+    fill: #ff5c60;
+  }
 }
 
 /* Accessibility: respect the user's reduced-motion preference */
@@ -860,4 +842,18 @@ input::placeholder,
 textarea::placeholder {
   color: var(--text-placeholder) !important;
   opacity: 1;
+}
+
+/* Category photos sit back in grey and come forward in colour when chosen.
+     Touch screens have no hover, so they always show the colour. */
+@media (hover: hover) {
+  .category-photo {
+    filter: grayscale(1);
+    transition: filter 200ms ease;
+  }
+
+  .group:hover > .category-photo,
+  .group:focus-visible > .category-photo {
+    filter: none;
+  }
 }

@@ -23,7 +23,7 @@ export default function HighlightedText({ text, query }) {
     parts.push(
       <mark
         key={`match-${matchNumber}`}
-        className="bg-zinc-200 text-zinc-950 dark:bg-zinc-700 dark:text-white"
+        className="bg-accent/15 text-zinc-950 dark:bg-accent/45 dark:text-white"
       >
         {value.slice(start, end)}
       </mark>
