@@ -28,6 +28,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Added
 
+- The catalogue can now be sorted by name, recency (newest first), or local usage, in addition to the default order. The selected sort is shown in the filter bar, kept in the URL `sort` parameter, combines with search/category/provider/collection filters, and resets with Reset (#75).
 - A running workflow can be stopped: **Stop workflow** aborts the step in progress, nothing after it runs, finished steps keep their output (copy and export still work), and the run is shown as stopped rather than failed. Leaving the page also stops it (#80).
 - A Compare page (`/compare`) shows two or three agents side by side on the same attributes, in the order they were added, reachable from the compare button on catalogue cards and from each agent page (#257).
 - Per-agent activity joins retained manual and scheduled outputs with visible trigger types and original run IDs, including conservative matching of older scheduler records (#299).
