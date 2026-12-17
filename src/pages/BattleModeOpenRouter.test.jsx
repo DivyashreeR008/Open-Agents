@@ -6,6 +6,7 @@ vi.mock('../lib/llmAdapter', () => ({
   runAgent: vi.fn(() => new Promise(() => {})),
 }))
 
+import { BATTLE_MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import BattleModeArena, { PROVIDERS } from './BattleModeArena'
 
 const agent = {
@@ -70,7 +71,6 @@ describe('BattleMode openrouter column', () => {
       </MemoryRouter>
     )
     expect(screen.getByText('GPT-4o is generating...')).toBeInTheDocument()
-    expect(screen.getByText(/API key for Claude Sonnet is not configured/)).toBeInTheDocument()
-    expect(screen.getByText(/API key for OpenRouter is not configured/)).toBeInTheDocument()
+    expect(screen.getAllByText(BATTLE_MISSING_API_KEY_MESSAGE)).toHaveLength(3)
   })
 })

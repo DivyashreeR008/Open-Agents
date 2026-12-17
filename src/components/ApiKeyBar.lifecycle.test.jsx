@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import ApiKeyBar from './ApiKeyBar'
 
 const mocks = vi.hoisted(() => ({
@@ -166,12 +167,12 @@ describe('ApiKeyBar key field', () => {
     render(<Harness />)
     const save = screen.getByRole('checkbox', { name: 'Save for session' })
     expect(save).toBeDisabled()
-    expect(screen.getByText('Enter an API key to run this agent.')).toBeInTheDocument()
+    expect(screen.getByText(MISSING_API_KEY_MESSAGE)).toBeInTheDocument()
 
     fireEvent.change(keyInput(), { target: { value: 'abc' } })
     fireEvent.click(save)
     expect(save).toBeChecked()
-    expect(screen.queryByText('Enter an API key to run this agent.')).not.toBeInTheDocument()
+    expect(screen.queryByText(MISSING_API_KEY_MESSAGE)).not.toBeInTheDocument()
 
     fireEvent.change(keyInput(), { target: { value: '  ' } })
     expect(save).not.toBeChecked()

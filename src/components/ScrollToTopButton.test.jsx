@@ -51,7 +51,7 @@ describe('ScrollToTopButton', () => {
     render(<ScrollToTopButton />)
     const button = document.querySelector('button')
 
-    setScrollY(301)
+    setScrollY(601)
     fireEvent.scroll(window)
 
     await waitFor(() => expect(button).toHaveAttribute('aria-hidden', 'false'))
@@ -63,7 +63,7 @@ describe('ScrollToTopButton', () => {
     render(<ScrollToTopButton />)
     const button = document.querySelector('button')
 
-    setScrollY(300)
+    setScrollY(600)
     fireEvent.scroll(window)
 
     await waitFor(() => expect(button).toHaveAttribute('aria-hidden', 'true'))
@@ -72,7 +72,7 @@ describe('ScrollToTopButton', () => {
   it('scrolls to the top with smooth behaviour and hides itself', async () => {
     render(<ScrollToTopButton />)
     const button = document.querySelector('button')
-    setScrollY(500)
+    setScrollY(800)
     fireEvent.scroll(window)
     await waitFor(() => expect(button).toHaveAttribute('aria-hidden', 'false'))
 
@@ -80,6 +80,32 @@ describe('ScrollToTopButton', () => {
 
     expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
     expect(button).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it.each([
+    ['activating it', (button) => fireEvent.click(button)],
+    [
+      'scrolling back up',
+      () => {
+        setScrollY(0)
+        fireEvent.scroll(window)
+      },
+    ],
+  ])('moves focus to the main content when %s hides the focused button', (_, hide) => {
+    render(
+      <>
+        <main id="main-content" tabIndex={-1} />
+        <ScrollToTopButton />
+      </>
+    )
+    setScrollY(800)
+    fireEvent.scroll(window)
+    const button = screen.getByRole('button', { name: 'Back to top' })
+    button.focus()
+
+    hide(button)
+
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 
   it('uses instant scrolling when reduced motion is requested', () => {

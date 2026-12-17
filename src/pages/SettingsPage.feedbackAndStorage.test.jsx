@@ -254,15 +254,97 @@ describe('Settings feedback and storage handling', () => {
 
     const openaiInput = screen.getByLabelText('OpenAI API key')
     const anthropicInput = screen.getByLabelText('Anthropic API key')
+    const openaiToggle = screen.getByRole('button', { name: 'Show OpenAI API key' })
 
+    expect(openaiInput).toHaveValue('sk-openai-saved')
     expect(openaiInput).toHaveAttribute('type', 'password')
     expect(openaiInput).toHaveAttribute('placeholder', '••••••••••••••••••••••••')
     expect(anthropicInput).toHaveAttribute('type', 'password')
     expect(anthropicInput).toHaveAttribute('placeholder', 'sk-ant-...')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show OpenAI API key' }))
+    fireEvent.click(openaiToggle)
 
     expect(openaiInput).toHaveAttribute('type', 'text')
+    expect(openaiToggle).toHaveAttribute('aria-pressed', 'true')
     expect(anthropicInput).toHaveAttribute('type', 'password')
+
+    fireEvent.click(openaiToggle)
+
+    expect(openaiInput).toHaveAttribute('type', 'password')
+    expect(openaiToggle).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('keeps an unrelated default provider when clearing a different provider key', async () => {
+    mocks.actualSaveGlobalKeys({
+      openai: 'sk-openai',
+      anthropic: 'sk-anthropic',
+      defaultProvider: 'anthropic',
+    })
+    renderSettings()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear OpenAI key' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, clear OpenAI key' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Key cleared.'))
+    expect(screen.getByLabelText('Default provider')).toHaveValue('anthropic')
+    expect(getGlobalKeys()).toMatchObject({
+      openai: '',
+      anthropic: 'sk-anthropic',
+      defaultProvider: 'anthropic',
+    })
+  })
+
+  it('reverts default provider to empty when saving the first preference fails', () => {
+    mocks.actualSaveGlobalKeys({ openai: 'sk-openai' })
+    renderSettings()
+
+    const defaultSelect = screen.getByLabelText('Default provider')
+    expect(defaultSelect).toHaveValue('')
+
+    const originalSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      if (this === localStorage) {
+        throw new Error('QuotaExceededError')
+      }
+      return originalSetItem.call(this, key, value)
+    })
+
+    fireEvent.change(defaultSelect, { target: { value: 'openai' } })
+
+    expect(defaultSelect).toHaveValue('')
+    expect(getGlobalKeys().defaultProvider).toBe('')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The default provider preference could not be saved because browser storage is unavailable or full.'
+    )
+  })
+
+  it('handles an empty or undefined return from saveGlobalKeys safely', () => {
+    mocks.saveGlobalKeys.mockReturnValue(undefined)
+    renderSettings()
+
+    fireEvent.change(screen.getByLabelText('OpenAI API key'), {
+      target: { value: 'sk-openai' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Keys' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'No keys were saved. Enter a key for at least one provider.'
+    )
+  })
+
+  it('keeps the clear-all confirmation open for non-Escape keys and cleans up pending timer on unmount', () => {
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+    mocks.actualSaveGlobalKeys({ openai: 'sk-openai' })
+    const { unmount } = renderSettings()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Keys' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear All Keys' }))
+
+    const confirm = screen.getByRole('button', { name: 'Yes, clear all' })
+    fireEvent.keyDown(confirm, { key: 'Enter' })
+    expect(screen.getByRole('button', { name: 'Yes, clear all' })).toBeInTheDocument()
+
+    unmount()
+    expect(clearSpy).toHaveBeenCalled()
   })
 })

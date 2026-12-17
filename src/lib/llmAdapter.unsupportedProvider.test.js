@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import { runAgent, streamAgent } from './llmAdapter'
 
 afterEach(() => {
@@ -48,7 +49,7 @@ describe('provider and key validation', () => {
         systemPrompt: 'sys',
         userMessage: 'hi',
       })
-    ).rejects.toThrow('Please provide an API key to run this agent.')
+    ).rejects.toThrow(MISSING_API_KEY_MESSAGE)
   })
 
   it('rejects a missing streaming key', async () => {
@@ -61,6 +62,6 @@ describe('provider and key validation', () => {
         userMessage: 'hi',
         onChunk: () => {},
       })
-    ).rejects.toThrow('Please provide an API key to run this agent.')
+    ).rejects.toThrow(MISSING_API_KEY_MESSAGE)
   })
 })

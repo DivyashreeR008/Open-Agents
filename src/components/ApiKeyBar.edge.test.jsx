@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createRef, useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import ApiKeyBar from './ApiKeyBar'
 import { MODELS } from '../lib/resolveAgentModel'
 import { saveGlobalKeys } from '../lib/globalKeys'
@@ -74,7 +75,7 @@ describe('ApiKeyBar key visibility and session policy', () => {
 
     const input = screen.getByLabelText('API key')
     expect(input).toHaveAttribute('type', 'password')
-    expect(screen.queryByText('Enter an API key to run this agent.')).toBeNull()
+    expect(screen.queryByText(MISSING_API_KEY_MESSAGE)).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Show key' }))
     expect(input).toHaveAttribute('type', 'text')
@@ -90,7 +91,7 @@ describe('ApiKeyBar key visibility and session policy', () => {
     expect(input).toHaveValue('')
     expect(save).not.toBeChecked()
     expect(save).toBeDisabled()
-    expect(screen.getByText('Enter an API key to run this agent.')).toBeInTheDocument()
+    expect(screen.getByText(MISSING_API_KEY_MESSAGE)).toBeInTheDocument()
   })
 })
 
