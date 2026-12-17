@@ -44,6 +44,7 @@ There are four storage surfaces:
 | `oa_theme`                           | Theme helper                       | `light` or `dark`. The key is absent when the system theme is followed.                                     | Choose the system theme, or clear site data.                                 |
 | `sidebar-category-collapsed-state`   | Sidebar                            | Which catalogue categories are collapsed.                                                                   | Clear site data.                                                             |
 | `open-agents-workflows`              | Workflows hook                     | Locally saved custom workflows used when Supabase is not configured.                                        | Clear site data.                                                             |
+| `oa_search_history_v1`               | Catalogue and command palette      | Up to 10 remembered or submitted searches, including catalogue filters and view.                            | Remove one search or clear all in Recent searches, or clear site data.       |
 
 `oa_analytics_update` and `oa_activity_update` are browser event names, and `open-agents-automation-scheduler` is a cross-tab `BroadcastChannel` name, not stored keys.
 
