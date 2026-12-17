@@ -88,6 +88,7 @@ const API_KEY_FIELDS = [
 ]
 
 function InputField({ input, value, onChange }) {
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const validation = validateInput(input, value)
   const baseClass =
     'w-full dark:bg-surface-input bg-gray-50 border border-gray-700 px-3 py-2 text-sm dark:text-text-primary text-gray-900 placeholder-gray-500 outline-none focus:border-gray-500 transition-colors duration-200 resize-none'
@@ -131,8 +132,12 @@ function InputField({ input, value, onChange }) {
   if (input.type === 'multiselect') {
     const selected = Array.isArray(value) ? value : (input.defaultValue ?? [])
     const toggle = (opt) => {
-      const next = selected.includes(opt) ? selected.filter((s) => s !== opt) : [...selected, opt]
+      const willSelect = !selected.includes(opt)
+      const next = willSelect ? [...selected, opt] : selected.filter((s) => s !== opt)
       onChange(input.id, next)
+      setSelectionAnnouncement(
+        `${opt} ${willSelect ? 'selected' : 'deselected'} for ${input.label}.`
+      )
     }
     return (
       <div>
@@ -157,6 +162,9 @@ function InputField({ input, value, onChange }) {
             )
           })}
         </div>
+        <p aria-live="polite" aria-atomic="true" className="sr-only">
+          {selectionAnnouncement}
+        </p>
         {!validation.valid && (
           <div className="flex items-center gap-2 mt-1 text-xs text-zinc-400">
             <AlertCircle size={12} />
@@ -242,6 +250,7 @@ export default function BattleModeSetup() {
     openrouter: false,
   })
   const [executionMode, setExecutionMode] = useState(() => getBattleExecutionMode())
+  const [modeAnnouncement, setModeAnnouncement] = useState('')
   const [step, setStep] = useState(1) // 1 = pick agent, 2 = fill inputs + keys
 
   const filteredAgents = agents.filter((a) => {
@@ -318,6 +327,9 @@ export default function BattleModeSetup() {
   const handleExecutionModeChange = (mode) => {
     setExecutionMode(mode)
     setBattleExecutionMode(mode)
+    setModeAnnouncement(
+      `Execution mode set to ${mode === EXECUTION_MODES.SEQUENTIAL ? 'Sequential' : 'Parallel'}.`
+    )
   }
 
   const handleStartBattle = () => {
@@ -619,6 +631,9 @@ export default function BattleModeSetup() {
                   </div>
                 </button>
               </div>
+              <p aria-live="polite" aria-atomic="true" className="sr-only">
+                {modeAnnouncement}
+              </p>
             </div>
 
             {/* Submit */}

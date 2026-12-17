@@ -282,6 +282,7 @@ export default function Sidebar({ open, onClose }) {
                 key={entry.key}
                 to={entry.to}
                 onClick={onClose}
+                aria-current={isActive ? 'page' : undefined}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={
                   entry.collectionId
@@ -384,6 +385,7 @@ export default function Sidebar({ open, onClose }) {
                     onClick={() => toggleCategory(category)}
                     aria-expanded={isCategoryExpanded}
                     aria-controls={`sidebar-category-panel-${index}`}
+                    aria-current={isActiveCategory ? 'true' : undefined}
                     className={`rail-link w-full ${
                       isActiveCategory ? 'text-black dark:text-white' : ''
                     }`}
