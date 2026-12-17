@@ -1,3 +1,4 @@
+import { MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import { fetchGeminiModels } from '../lib/llmAdapter'
 import { useState, useEffect, useRef } from 'react'
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
@@ -12,6 +13,7 @@ import openrouterLogo from '../assets/openrouter.svg'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { getGlobalKeys, getAvailableProviders } from '../lib/globalKeys'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
+import { readSessionKeyExpiryInfo, validateApiKeyFormat } from '../lib/useApiKey'
 
 const PROVIDERS = [
   { value: 'openai', label: 'OpenAI' },
@@ -42,6 +44,8 @@ function ProviderIcon({ provider, label }) {
       <img
         src={logo}
         alt={`${label} logo`}
+        width="16"
+        height="16"
         className={
           provider === 'openrouter'
             ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
@@ -74,6 +78,15 @@ export default function ApiKeyBar({
   const [geminiModels, setGeminiModels] = useState([])
   const [geminiLoading, setGeminiLoading] = useState(false)
   const [geminiError, setGeminiError] = useState(null)
+  const [expiryInfo, setExpiryInfo] = useState(() => readSessionKeyExpiryInfo(provider))
+  const keyFormatError = validateApiKeyFormat(provider, apiKey)
+
+  useEffect(() => {
+    const updateExpiry = () => setExpiryInfo(readSessionKeyExpiryInfo(provider))
+    updateExpiry()
+    const timer = setInterval(updateExpiry, 30_000)
+    return () => clearInterval(timer)
+  }, [provider, apiKey, saveForSession])
 
   // ── Auto-fill from globally saved keys on mount and provider change
   useEffect(() => {
@@ -107,21 +120,29 @@ export default function ApiKeyBar({
       setGeminiError(null)
       return
     }
+    // A reply for an earlier provider or key must not replace the current choice.
+    let stale = false
     const timer = setTimeout(async () => {
       setGeminiLoading(true)
       setGeminiError(null)
       try {
         const models = await fetchGeminiModels(apiKey)
+        if (stale) return
         setGeminiModels(models)
         if (models.length > 0) setModel(models[0].value)
       } catch {
+        if (stale) return
         setGeminiError('Could not load Gemini models. Check your API key.')
         setGeminiModels([])
       } finally {
-        setGeminiLoading(false)
+        if (!stale) setGeminiLoading(false)
       }
     }, 400)
-    return () => clearTimeout(timer)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+      setGeminiLoading(false)
+    }
   }, [provider, apiKey])
 
   // Filter providers if agent requires a specific one
@@ -193,6 +214,8 @@ export default function ApiKeyBar({
             aria-label="API key"
             type={showKey ? 'text' : 'password'}
             {...apiKeyFieldProps(`api-key-${provider}`)}
+            aria-invalid={keyFormatError ? 'true' : undefined}
+            aria-describedby={keyFormatError ? 'api-key-format-error' : undefined}
             value={apiKey}
             onChange={(e) => {
               const newKey = e.target.value
@@ -237,6 +260,35 @@ export default function ApiKeyBar({
         </label>
       </div>
 
+      {keyFormatError && (
+        <div className="mt-2 border border-red-600/30 bg-red-500/10 px-2.5 py-1.5">
+          <p
+            id="api-key-format-error"
+            role="alert"
+            className="text-[11px] font-medium text-red-800 dark:text-red-300"
+          >
+            {keyFormatError}
+          </p>
+        </div>
+      )}
+
+      {!keyFormatError && expiryInfo && (
+        <div className="mt-2 border border-zinc-500/20 bg-zinc-500/10 px-2.5 py-1.5">
+          <p
+            role="status"
+            className={`text-[11px] font-medium ${
+              expiryInfo.expired
+                ? 'text-zinc-800 dark:text-zinc-200'
+                : 'text-zinc-600 dark:text-zinc-300'
+            }`}
+          >
+            {expiryInfo.expired
+              ? `The saved session key expired at ${new Date(expiryInfo.expiresAt).toLocaleString()}. Enter it again to continue.`
+              : `Saved session key expires at ${new Date(expiryInfo.expiresAt).toLocaleString()}.`}
+          </p>
+        </div>
+      )}
+
       {/* Disclaimer */}
       <div className="flex items-center justify-between mt-2">
         <div className="flex items-center gap-1.5">
@@ -257,7 +309,7 @@ export default function ApiKeyBar({
       {!apiKey && (
         <div className="mt-2 px-2.5 py-1.5 bg-zinc-500/10 border border-zinc-500/20">
           <span className="text-[11px] text-zinc-600 dark:text-zinc-300 font-medium">
-            Enter an API key to run this agent.
+            {MISSING_API_KEY_MESSAGE}
           </span>
         </div>
       )}

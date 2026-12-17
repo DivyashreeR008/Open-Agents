@@ -1,7 +1,6 @@
 import { useTimedState } from '../lib/useTimedState'
 import { Copy, Check, FileText, Download } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import OutputMarkdown from './OutputMarkdown'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import ScorecardOutput from './ScorecardOutput'
 import VoiceOutput from './VoiceOutput'
@@ -72,7 +71,7 @@ const monoPrism = {
 
 /**
  * XSS Protection:
- * - ReactMarkdown v9 by default does NOT render raw HTML or script tags
+ * - OutputMarkdown disables raw HTML and requires per-image consent
  * - Markdown input is safely escaped; only safe markdown syntax is rendered
  * - Agent prompts cannot inject <script> or HTML attributes via output
  * - Code blocks are syntax-highlighted but never evaluated
@@ -243,9 +242,9 @@ ${stringContent}
   return (
     <div className="animate-fade-in">
       {/* Toolbar */}
-      <div className="flex items-center justify-between mb-3">
-        <span className="eyebrow">Output</span>
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span className="eyebrow shrink-0">Output</span>
+        <div className="flex flex-wrap items-center gap-2">
           {/* VoiceOutput — reads the response aloud */}
           <VoiceOutput text={stringContent} />
 
@@ -297,9 +296,7 @@ ${stringContent}
           <ScorecardOutput data={content} />
         ) : outputType === 'markdown' ? (
           <div className="markdown-output text-sm dark:text-text-primary text-gray-900">
-            <ReactMarkdown
-              skipHtml={true}
-              remarkPlugins={[remarkGfm]}
+            <OutputMarkdown
               components={{
                 // Fenced blocks supply their own pre element through the
                 // highlighter. Drop the default wrapper so the scroll region
@@ -339,11 +336,11 @@ ${stringContent}
               }}
             >
               {stringContent}
-            </ReactMarkdown>
+            </OutputMarkdown>
           </div>
         ) : (
           /* text output */
-          <pre className="text-sm whitespace-pre-wrap font-sans dark:text-text-primary text-gray-900 leading-relaxed">
+          <pre className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere] font-sans dark:text-text-primary text-gray-900 leading-relaxed">
             {stringContent}
           </pre>
         )}

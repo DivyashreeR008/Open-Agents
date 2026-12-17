@@ -65,6 +65,7 @@ export default function SpendBreakdown({ runs, totalSpend, summary, onReset }) {
           )
         })}
       </ul>
+      {runs.length > 10 && <p className="mb-2 text-xs">Showing newest 10 of {runs.length} runs</p>}
       <button onClick={onReset} className="text-xs underline">
         Reset
       </button>

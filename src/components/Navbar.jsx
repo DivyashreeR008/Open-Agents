@@ -19,6 +19,7 @@ import KeyboardShortcutsModal from './KeyboardShortcutsModal'
 import SpendBreakdown from './SpendBreakdown'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useSessionSpend } from '../lib/useSessionSpend'
+import { describeEstimatedRuns } from '../lib/tokenUsageSource'
 import { formatCost } from '../lib/formatting'
 import {
   applyResolvedTheme,
@@ -56,8 +57,13 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [showSpendPopup, setShowSpendPopup] = useState(false)
+  const [themeAnnouncement, setThemeAnnouncement] = useState('')
   const themeMenuRef = useRef(null)
-  const { totalSpend, runs, costSummary, clearSession } = useSessionSpend()
+  const spendMenuRef = useRef(null)
+  const spendToggleRef = useRef(null)
+  const { totalSpend, retainedSpend, runs, startedAt, costSummary, clearSession } =
+    useSessionSpend()
+  const spendEstimateNote = describeEstimatedRuns(runs)
   const navigate = useNavigate()
 
   const resolvedTheme = resolveThemeMode(themeMode, systemDark)
@@ -91,6 +97,26 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
   }, [themeMode])
 
   useEffect(() => {
+    if (!showSpendPopup) return undefined
+
+    const handlePointerDown = (event) => {
+      if (!spendMenuRef.current?.contains(event.target)) setShowSpendPopup(false)
+    }
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      setShowSpendPopup(false)
+      spendToggleRef.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [showSpendPopup])
+
+  useEffect(() => {
     if (!showThemeMenu) return undefined
 
     const handlePointerDown = (event) => {
@@ -115,6 +141,8 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
     setThemeMode(mode)
     writeThemeMode(mode)
     setShowThemeMenu(false)
+    const option = THEME_OPTIONS.find((item) => item.value === mode)
+    setThemeAnnouncement(`Theme set to ${option?.label || mode}.`)
   }
 
   const handleSearchClick = () => {
@@ -206,14 +234,18 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
               <HelpCircle size={16} />
             </button>
 
-            {runs.length > 0 && (
-              <div className="relative">
+            {(totalSpend > 0 || runs.length > 0) && (
+              <div className="relative" ref={spendMenuRef}>
                 <button
+                  ref={spendToggleRef}
+                  id="nav-spend-toggle"
+                  type="button"
                   onClick={() => setShowSpendPopup((p) => !p)}
                   className="inline-flex h-8 items-center gap-1 border px-2 font-mono text-[11px] font-medium tabular-nums transition-colors border-zinc-500/25 bg-zinc-500/10 text-zinc-600 hover:bg-zinc-500/20 dark:text-zinc-400"
                   aria-label="Session spend"
+                  aria-haspopup="dialog"
                   aria-expanded={showSpendPopup}
-                  aria-controls="session-spend-breakdown"
+                  aria-controls="nav-spend-details"
                 >
                   <DollarSign size={11} />
                   {costSummary.estimatedComponents > 0 ? '≈' : ''}
@@ -224,12 +256,27 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
 
                 {showSpendPopup && (
                   <div
-                    id="session-spend-breakdown"
+                    id="nav-spend-details"
+                    role="dialog"
+                    aria-label="Session spend details"
                     className="fixed inset-x-3 top-14 z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto border border-zinc-200 bg-white p-3 shadow-pop sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72 dark:border-border dark:bg-surface-card"
                   >
+                    <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
+                      {startedAt
+                        ? `Tracked since ${new Date(startedAt).toLocaleString()} · persists across reloads`
+                        : 'Persists across reloads'}
+                    </p>
+                    {formatCost(totalSpend) !== formatCost(retainedSpend) && (
+                      <p className="mb-2 text-xs">Tracked session total {formatCost(totalSpend)}</p>
+                    )}
+                    {spendEstimateNote && (
+                      <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
+                        {spendEstimateNote}
+                      </p>
+                    )}
                     <SpendBreakdown
                       runs={runs}
-                      totalSpend={totalSpend}
+                      totalSpend={retainedSpend}
                       summary={costSummary}
                       onReset={() => {
                         clearSession()
@@ -361,6 +408,9 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
       </header>
 
       <KeyboardShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {themeAnnouncement}
+      </p>
     </>
   )
 }
