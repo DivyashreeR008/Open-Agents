@@ -27,6 +27,17 @@ below reduce persistence and limit accidental copies; they do not make a browser
 safe against XSS, a malicious extension, or another person using an unlocked
 profile.
 
+## Images in generated output
+
+Markdown images in agent output, saved runs, and battle results are blocked until
+the reader chooses to load each image. The placeholder shows the destination and
+description first. Loading contacts that server (including any redirects) and
+shares the reader's network address; the image request sends no referrer.
+Only HTTP(S) destinations without embedded credentials are allowed. Consent is
+held only in the current output view, resets when the output changes, and is not
+saved with run history. Reopening saved output requires consent again. Failed
+images require an explicit retry. Raw HTML remains disabled.
+
 ## Where credentials are stored
 
 | Storage          | Key                                                       | Contents                                                                                     | Lifetime                                                                    |
@@ -60,16 +71,16 @@ window rather than preventing access.
 
 | Storage        | Key                           | Contents                                                                                                                          | Retention                                                                                                    |
 | -------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `localStorage` | `OpenAgents_history`          | The inputs and output of recent interactive runs                                                                                  | Ten most recent runs; individual entries can be deleted or all history cleared                               |
+| `localStorage` | `OpenAgents_history`          | The inputs, output, and token counts of recent interactive runs                                                                   | Ten most recent runs; individual entries can be deleted or all history cleared                               |
 | `localStorage` | `oa_scheduler_results`        | Scheduled job output and error text                                                                                               | Fifty most recent results; deleted with the job or individually                                              |
 | `localStorage` | `oa_automation_runs_v2`       | Automation run records, including output and error text                                                                           | Retained until the run or automation is deleted, or site data is cleared                                     |
 | `localStorage` | `oa_automations_v2`           | Automation definitions, including saved input values, system prompt, schedule, and notification address                           | Retained until the automation is deleted or site data is cleared                                             |
 | `localStorage` | `oa_automation_email_logs_v2` | Email delivery metadata: recipient, subject, status, and a short output preview                                                   | Fifty most recent entries                                                                                    |
 | `localStorage` | `oa_execution_traces`         | Workflow trace records with step inputs, step outputs, and final output                                                           | Twenty most recent traces; each payload is truncated to 8,000 characters by the trace module                 |
-| `localStorage` | `oa_search_history_v1`        | Explicitly remembered or submitted search queries, surface, and catalogue category/provider/collection/readiness filters and view | Ten most recent distinct searches across both surfaces; individual removal or clear all from Recent searches |
 | `localStorage` | `oa_prompt_history`           | Prompts you explicitly save, plus an optional agent name                                                                          | One hundred most recent prompts; individual entries or the whole list can be deleted                         |
 | `localStorage` | `oa_analytics`                | Run metadata: agent, provider, model, duration, and timestamp. No prompt or output text.                                          | Five hundred most recent events; can be cleared from Analytics                                               |
-| `localStorage` | `oa_session_spend`            | Token counts and estimated cost for recent runs                                                                                   | Two hundred most recent runs; can be cleared from the spend panel                                            |
+| `localStorage` | `oa_session_spend`            | Token counts (reported by the provider or estimated) and estimated cost for recent runs                                           | Two hundred most recent runs; can be cleared from the spend panel                                            |
+| `localStorage` | `oa_search_history_v1`        | Explicitly remembered or submitted search queries, surface, and catalogue category/provider/collection/readiness filters and view | Ten most recent distinct searches across both surfaces; individual removal or clear all from Recent searches |
 
 Search history stays on this device and is not sent to providers or analytics. Typing alone does not save a query. Catalogue Enter/Remember search and global result selection/Remember search do save it, so avoid submitting secrets as search queries.
 

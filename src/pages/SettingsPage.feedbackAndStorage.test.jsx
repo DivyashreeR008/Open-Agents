@@ -178,4 +178,173 @@ describe('Settings feedback and storage handling', () => {
       )
     )
   })
+
+  it('warns on mount when localStorage is unavailable while sessionStorage works', () => {
+    const originalSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      if (this === localStorage) {
+        throw new Error('localStorage disabled')
+      }
+      return originalSetItem.call(this, key, value)
+    })
+
+    renderSettings()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'API keys can be saved for this tab, but the default provider preference cannot be saved because local storage is unavailable or full.'
+    )
+  })
+
+  it('reports partial failure when keys save to sessionStorage but defaultProvider fails localStorage write', () => {
+    mocks.actualSaveGlobalKeys({ openai: 'sk-openai', defaultProvider: 'openai' })
+    const originalSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      if (this === localStorage && key === 'OpenAgents_default_provider') {
+        throw new Error('QuotaExceededError')
+      }
+      return originalSetItem.call(this, key, value)
+    })
+
+    renderSettings()
+
+    fireEvent.change(screen.getByLabelText('Anthropic API key'), {
+      target: { value: 'sk-ant-new' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Keys' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Saved keys for OpenAI, Anthropic. The default provider preference could not be saved. Skipped empty fields: Google Gemini, OpenRouter. Allow site data for this page or free up space, then try again.'
+    )
+  })
+
+  it('reverts default provider selection and shows an error when saving the preference fails', () => {
+    mocks.actualSaveGlobalKeys({
+      openai: 'sk-openai',
+      anthropic: 'sk-ant',
+      defaultProvider: 'openai',
+    })
+    renderSettings()
+
+    const defaultSelect = screen.getByLabelText('Default provider')
+    expect(defaultSelect).toHaveValue('openai')
+
+    const originalSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      if (this === localStorage) {
+        throw new Error('QuotaExceededError')
+      }
+      return originalSetItem.call(this, key, value)
+    })
+
+    fireEvent.change(defaultSelect, { target: { value: 'anthropic' } })
+
+    expect(defaultSelect).toHaveValue('openai')
+    expect(getGlobalKeys().defaultProvider).toBe('openai')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The default provider preference could not be saved because browser storage is unavailable or full. Allow site data for this page or free up space, then try again.'
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'API keys can be saved for this tab, but the default provider preference cannot be saved because local storage is unavailable or full.'
+    )
+  })
+
+  it('masks saved keys with a saved placeholder and toggles visibility per provider independently', () => {
+    mocks.actualSaveGlobalKeys({ openai: 'sk-openai-saved' })
+    renderSettings()
+
+    const openaiInput = screen.getByLabelText('OpenAI API key')
+    const anthropicInput = screen.getByLabelText('Anthropic API key')
+    const openaiToggle = screen.getByRole('button', { name: 'Show OpenAI API key' })
+
+    expect(openaiInput).toHaveValue('sk-openai-saved')
+    expect(openaiInput).toHaveAttribute('type', 'password')
+    expect(openaiInput).toHaveAttribute('placeholder', '••••••••••••••••••••••••')
+    expect(anthropicInput).toHaveAttribute('type', 'password')
+    expect(anthropicInput).toHaveAttribute('placeholder', 'sk-ant-...')
+
+    fireEvent.click(openaiToggle)
+
+    expect(openaiInput).toHaveAttribute('type', 'text')
+    expect(openaiToggle).toHaveAttribute('aria-pressed', 'true')
+    expect(anthropicInput).toHaveAttribute('type', 'password')
+
+    fireEvent.click(openaiToggle)
+
+    expect(openaiInput).toHaveAttribute('type', 'password')
+    expect(openaiToggle).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('keeps an unrelated default provider when clearing a different provider key', async () => {
+    mocks.actualSaveGlobalKeys({
+      openai: 'sk-openai',
+      anthropic: 'sk-anthropic',
+      defaultProvider: 'anthropic',
+    })
+    renderSettings()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear OpenAI key' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, clear OpenAI key' }))
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Key cleared.'))
+    expect(screen.getByLabelText('Default provider')).toHaveValue('anthropic')
+    expect(getGlobalKeys()).toMatchObject({
+      openai: '',
+      anthropic: 'sk-anthropic',
+      defaultProvider: 'anthropic',
+    })
+  })
+
+  it('reverts default provider to empty when saving the first preference fails', () => {
+    mocks.actualSaveGlobalKeys({ openai: 'sk-openai' })
+    renderSettings()
+
+    const defaultSelect = screen.getByLabelText('Default provider')
+    expect(defaultSelect).toHaveValue('')
+
+    const originalSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+      if (this === localStorage) {
+        throw new Error('QuotaExceededError')
+      }
+      return originalSetItem.call(this, key, value)
+    })
+
+    fireEvent.change(defaultSelect, { target: { value: 'openai' } })
+
+    expect(defaultSelect).toHaveValue('')
+    expect(getGlobalKeys().defaultProvider).toBe('')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The default provider preference could not be saved because browser storage is unavailable or full.'
+    )
+  })
+
+  it('handles an empty or undefined return from saveGlobalKeys safely', () => {
+    mocks.saveGlobalKeys.mockReturnValue(undefined)
+    renderSettings()
+
+    fireEvent.change(screen.getByLabelText('OpenAI API key'), {
+      target: { value: 'sk-openai' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Keys' }))
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'No keys were saved. Enter a key for at least one provider.'
+    )
+  })
+
+  it('keeps the clear-all confirmation open for non-Escape keys and cleans up pending timer on unmount', () => {
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
+    mocks.actualSaveGlobalKeys({ openai: 'sk-openai' })
+    const { unmount } = renderSettings()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Keys' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear All Keys' }))
+
+    const confirm = screen.getByRole('button', { name: 'Yes, clear all' })
+    fireEvent.keyDown(confirm, { key: 'Enter' })
+    expect(screen.getByRole('button', { name: 'Yes, clear all' })).toBeInTheDocument()
+
+    unmount()
+    expect(clearSpy).toHaveBeenCalled()
+  })
 })
