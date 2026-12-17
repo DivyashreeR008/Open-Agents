@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Tag,
   PackageOpen,
+  Flag,
 } from 'lucide-react'
 import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
@@ -32,6 +33,8 @@ import {
   filterListings,
   sortListings,
 } from '../lib/marketplace'
+import ReportListingModal from '../components/ReportListingModal'
+import { getReportReasonLabel, loadReports, submitListingReport } from '../lib/marketplaceReports'
 
 const publishedDateFormatter = new Intl.DateTimeFormat('en', {
   year: 'numeric',
@@ -560,7 +563,7 @@ function PublishModal({ agents, onClose, onPublished }) {
   )
 }
 
-function ListingCard({ listing, onImport, onRate, imported, userVote }) {
+function ListingCard({ listing, onImport, onRate, onReport, imported, userVote, userReport }) {
   return (
     <div className="min-w-0 border p-4 flex flex-col gap-2.5 transition-colors dark:bg-surface-card dark:border-border dark:hover:border-zinc-400 bg-white border-gray-200 hover:border-zinc-400">
       <div className="flex items-start justify-between gap-2">
@@ -607,6 +610,15 @@ function ListingCard({ listing, onImport, onRate, imported, userVote }) {
         </div>
       )}
 
+      {(listing.reportCount ?? 0) > 0 && (
+        <p className="flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300">
+          <Flag size={10} aria-hidden="true" />
+          <span>
+            {listing.reportCount} report{listing.reportCount === 1 ? '' : 's'}
+          </span>
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-1">
         <StarRating listing={listing} userVote={userVote} onRate={onRate} />
         <div className="flex items-center gap-2">
@@ -629,6 +641,28 @@ function ListingCard({ listing, onImport, onRate, imported, userVote }) {
               View draft
             </Link>
           )}
+          <button
+            type="button"
+            onClick={() => onReport(listing)}
+            aria-label={
+              userReport
+                ? `Reported ${listing.name}: ${getReportReasonLabel(userReport.reason)}`
+                : `Report ${listing.name}`
+            }
+            title={
+              userReport
+                ? `Reported: ${getReportReasonLabel(userReport.reason)}`
+                : `Report a concern about ${listing.name}`
+            }
+            className={`flex items-center gap-1 px-2 py-1 text-[11px] font-semibold transition-colors ${
+              userReport
+                ? 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200 dark:hover:bg-amber-900/40'
+                : 'text-zinc-600 hover:bg-zinc-500/10 hover:text-zinc-900 dark:text-text-secondary dark:hover:text-white'
+            }`}
+          >
+            <Flag size={11} aria-hidden="true" />
+            {userReport ? 'Reported' : 'Report'}
+          </button>
         </div>
       </div>
     </div>
@@ -641,10 +675,12 @@ export default function MarketplacePage() {
   const { agents } = useAgents()
   const [listings, setListings] = useState([])
   const [userVotes, setUserVotes] = useState(loadUserVotes)
+  const [userReports, setUserReports] = useState(loadReports)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [sortOrder, setSortOrder] = useState('newest')
   const [showPublish, setShowPublish] = useState(false)
+  const [reportingListing, setReportingListing] = useState(null)
   const [importedIds, setImportedIds] = useState(getImportedListingIds)
   const [draftCount, setDraftCount] = useState(() => loadDrafts().length)
   const { notice, flash } = useFlashNotice()
@@ -652,6 +688,7 @@ export default function MarketplacePage() {
   useEffect(() => {
     setListings(loadListings())
     setUserVotes(loadUserVotes())
+    setUserReports(loadReports())
   }, [])
 
   const visible = useMemo(
@@ -733,6 +770,28 @@ export default function MarketplacePage() {
     setListings(loadListings())
     setUserVotes(loadUserVotes())
     flash(`Published "${listing.name}" to the marketplace.`)
+  }
+
+  const handleSubmitReport = (payload) => {
+    if (!reportingListing) return { ok: false, error: 'A listing is required.' }
+    const target = reportingListing
+    const result = submitListingReport(target.id, payload)
+    setListings(loadListings())
+    setUserReports(loadReports())
+
+    if (!result.ok) {
+      return result
+    }
+
+    setReportingListing(null)
+    if (result.alreadyReported) {
+      flash(`You already reported "${target.name}". Repeat reports are not counted again.`)
+    } else {
+      flash(
+        `Report submitted for "${target.name}" (${getReportReasonLabel(result.report.reason)}). Thank you for flagging this listing.`
+      )
+    }
+    return result
   }
 
   const inputClass = `h-8 px-3 border text-sm transition-all
@@ -853,8 +912,10 @@ export default function MarketplacePage() {
               listing={listing}
               onImport={handleImport}
               onRate={handleRate}
+              onReport={setReportingListing}
               imported={importedIds.has(listing.id)}
               userVote={userVotes[listing.id] ?? null}
+              userReport={userReports[listing.id] ?? null}
             />
           ))}
         </div>
@@ -877,6 +938,15 @@ export default function MarketplacePage() {
           agents={agents}
           onClose={() => setShowPublish(false)}
           onPublished={handlePublished}
+        />
+      )}
+
+      {reportingListing && (
+        <ReportListingModal
+          listing={reportingListing}
+          existingReport={userReports[reportingListing.id] ?? null}
+          onClose={() => setReportingListing(null)}
+          onSubmit={handleSubmitReport}
         />
       )}
     </div>
