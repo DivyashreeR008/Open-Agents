@@ -1,3 +1,4 @@
+import { MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import { fetchGeminiModels } from '../lib/llmAdapter'
 import { useState, useEffect, useRef } from 'react'
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
@@ -40,17 +41,17 @@ function ProviderIcon({ provider, label }) {
 
   if (logo) {
     return (
-    <img
-  src={logo}
-  alt={`${label} logo`}
-  width="16"
-  height="16"
-  className={
-    provider === 'openrouter'
-      ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
-      : 'w-4 h-4 flex-shrink-0'
-  }
-/>
+      <img
+        src={logo}
+        alt={`${label} logo`}
+        width="16"
+        height="16"
+        className={
+          provider === 'openrouter'
+            ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
+            : 'w-4 h-4 flex-shrink-0'
+        }
+      />
     )
   }
 
@@ -308,7 +309,7 @@ export default function ApiKeyBar({
       {!apiKey && (
         <div className="mt-2 px-2.5 py-1.5 bg-zinc-500/10 border border-zinc-500/20">
           <span className="text-[11px] text-zinc-600 dark:text-zinc-300 font-medium">
-            Enter an API key to run this agent.
+            {MISSING_API_KEY_MESSAGE}
           </span>
         </div>
       )}

@@ -80,6 +80,9 @@ describe('BattleModeSetup saved credentials', () => {
 
     expect(screen.getByText('OpenAI API Key')).not.toHaveTextContent('*')
     expect(screen.getByRole('button', { name: 'Add one provider key to start' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'An API key is missing. Add a key in one of the provider fields below.'
+    )
 
     fireEvent.change(screen.getByLabelText('OpenAI API Key'), {
       target: { value: 'sk-ant-mismatched' },
@@ -89,5 +92,9 @@ describe('BattleModeSetup saved credentials', () => {
       'OpenAI API Key: This looks like an Anthropic key'
     )
     expect(screen.getByRole('button', { name: 'Fix provider key errors' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Fix provider key errors to continue.')
+    expect(screen.getByRole('status')).not.toHaveTextContent(
+      'An API key is missing. Add a key in one of the provider fields below.'
+    )
   })
 })
