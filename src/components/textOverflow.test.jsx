@@ -133,7 +133,9 @@ vi.mock('../lib/useHistory', () => ({
   }),
 }))
 
-vi.mock('../lib/useApiKey', () => ({
+vi.mock('../lib/useApiKey', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useSavedProviders: () => [],
   useApiKey: () => ({
     provider: 'openai',
     setProvider: vi.fn(),
@@ -241,9 +243,10 @@ describe('Text overflow and wrapping regression tests (#348)', () => {
     const link = screen.getByRole('link')
     expect(link).toHaveClass('min-w-0')
 
-    const nameEl = screen.getByText(LONG_UNBROKEN).closest('span')
-    expect(nameEl).toHaveClass('min-w-0', 'flex-1', 'truncate')
-    expect(nameEl).toHaveAttribute('title', LONG_UNBROKEN)
+    const nameEl = screen.getByText(LONG_UNBROKEN)
+    expect(nameEl).toHaveClass('truncate')
+    expect(nameEl.parentElement).toHaveClass('min-w-0', 'flex-1')
+    expect(nameEl.parentElement).toHaveAttribute('title', LONG_UNBROKEN)
 
     const copyBtn = screen.getByRole('button', { name: /Copy prompt/i })
     expect(copyBtn.parentElement).toHaveClass('shrink-0')
