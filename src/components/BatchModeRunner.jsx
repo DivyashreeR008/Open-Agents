@@ -21,6 +21,7 @@ const STATUS_COLORS = {
   running: 'text-zinc-900 dark:text-white',
   done: 'text-zinc-400',
   failed: 'text-zinc-400',
+  cancelled: 'text-amber-600 dark:text-amber-300',
 }
 
 function StatusIcon({ status }) {
@@ -29,6 +30,7 @@ function StatusIcon({ status }) {
     return <Loader2 size={13} className="text-zinc-900 dark:text-white animate-spin" />
   if (status === 'done') return <CheckCircle2 size={13} className={STATUS_COLORS.done} />
   if (status === 'failed') return <XCircle size={13} className={STATUS_COLORS.failed} />
+  if (status === 'cancelled') return <StopCircle size={13} className={STATUS_COLORS.cancelled} />
   return null
 }
 
@@ -51,6 +53,7 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
   const [results, setResults] = useState([]) // [{input, status, output, error}]
   const [running, setRunning] = useState(false)
   const [hasRun, setHasRun] = useState(false)
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const fileInputRef = useRef(null)
   const abortControllerRef = useRef(null)
 
@@ -135,16 +138,32 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
       })
   }
 
-  const handleRun = async () => {
+  const startBatch = async (indexes, sourceItems, { reset = false } = {}) => {
+    if (indexes.length === 0) return
+
     setRunning(true)
     setHasRun(true)
-    setResults(items.map((item) => ({ input: item, status: 'waiting' })))
+
+    if (reset) {
+      setResults(sourceItems.map((item) => ({ input: item, status: 'waiting' })))
+    } else {
+      setResults((prev) =>
+        prev.map((row, index) =>
+          indexes.includes(index)
+            ? { ...row, status: 'waiting', output: undefined, error: undefined }
+            : row
+        )
+      )
+    }
 
     const controller = new AbortController()
     abortControllerRef.current = controller
 
-    const onItemUpdate = (index, patch) => {
-      setResults((prev) => prev.map((r, i) => (i === index ? { ...r, ...patch } : r)))
+    const onItemUpdate = (localIndex, patch) => {
+      const targetIndex = indexes[localIndex]
+      setResults((prev) =>
+        prev.map((row, index) => (index === targetIndex ? { ...row, ...patch } : row))
+      )
     }
 
     // Include resolved defaults for any fixed field the user never touched,
@@ -155,7 +174,7 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
 
     try {
       await runBatch({
-        items,
+        items: indexes.map((index) => sourceItems[index]),
         agent,
         fixedInputs: mergedFixedInputs,
         batchFieldId,
@@ -173,6 +192,24 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
     }
   }
 
+  const handleRun = () =>
+    startBatch(
+      items.map((_, index) => index),
+      items,
+      { reset: true }
+    )
+
+  const retryIndexes = results
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => row.status !== 'done' && row.status !== 'running')
+    .map(({ index }) => index)
+
+  const handleRetry = () =>
+    startBatch(
+      retryIndexes,
+      results.map((row) => row.input)
+    )
+
   const handleStop = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort()
@@ -182,7 +219,6 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
   }
 
   const completedCount = results.filter((r) => r.status === 'done' || r.status === 'failed').length
-  const allDone = hasRun && !running && completedCount === results.length && results.length > 0
 
   return (
     <div className="space-y-4">
@@ -225,7 +261,7 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
                   triggerClassName="h-9"
                 />
               ) : input.type === 'multiselect' ? (
-                <div className="flex flex-wrap gap-2">
+                <div role="group" aria-label={input.label} className="flex flex-wrap gap-2">
                   {input.options?.map((opt) => {
                     const selected = (fixedInputs[input.id] || input.defaultValue || []).includes(
                       opt
@@ -234,13 +270,16 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
                       <button
                         key={opt}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => {
                           const current = fixedInputs[input.id] || input.defaultValue || []
+                          const willSelect = !current.includes(opt)
                           updateFixedInput(
                             input.id,
-                            current.includes(opt)
-                              ? current.filter((o) => o !== opt)
-                              : [...current, opt]
+                            willSelect ? [...current, opt] : current.filter((o) => o !== opt)
+                          )
+                          setSelectionAnnouncement(
+                            `${opt} ${willSelect ? 'selected' : 'deselected'} for ${input.label}.`
                           )
                         }}
                         className={`px-3 py-1.5 text-xs font-medium transition-colors border
@@ -286,6 +325,9 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
       )}
 
       {/* Batch input: paste or upload */}
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
       <div>
         <label className="block text-xs font-medium dark:text-text-secondary text-gray-600 mb-1.5">
           Batch items — one per line, or upload a .csv / .txt file
@@ -367,7 +409,7 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
       </div>
 
       {/* Run / Stop / Progress */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {running ? (
           <button
             onClick={handleStop}
@@ -387,13 +429,23 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
           </button>
         )}
 
+        {hasRun && !running && retryIndexes.length > 0 && (
+          <button
+            onClick={handleRetry}
+            disabled={!canRun()}
+            className="flex items-center gap-2 px-4 py-2 text-sm font-semibold border border-amber-500/50 text-amber-700 hover:bg-amber-50 dark:text-amber-200 dark:hover:bg-amber-500/10 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Retry unfinished ({retryIndexes.length})
+          </button>
+        )}
+
         {hasRun && (
           <span className="text-xs dark:text-text-secondary text-gray-500">
             {completedCount} of {results.length} complete
           </span>
         )}
 
-        {allDone && (
+        {hasRun && !running && completedCount > 0 && (
           <div className="flex items-center gap-2 ml-auto">
             <button
               onClick={() => exportBatchAsCSV(agent.name, results)}
@@ -425,7 +477,10 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
                 <span className="flex items-center justify-center w-5 h-5 bg-zinc-500/10 text-[10px] font-bold text-zinc-600 dark:text-zinc-300 flex-shrink-0">
                   {i + 1}
                 </span>
-                <span className="text-xs dark:text-text-primary text-gray-900 truncate flex-1">
+                <span
+                  title={r.input}
+                  className="min-w-0 flex-1 truncate text-xs dark:text-text-primary text-gray-900"
+                >
                   {r.input}
                 </span>
                 <StatusIcon status={r.status} />
@@ -440,13 +495,20 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
                   role="region"
                   tabIndex={0}
                   aria-label={`Batch result ${i + 1} output, scrollable`}
-                  className="px-3 py-2 text-xs dark:text-text-secondary text-gray-600 whitespace-pre-wrap max-h-32 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
+                  className="px-3 py-2 text-xs dark:text-text-secondary text-gray-600 whitespace-pre-wrap [overflow-wrap:anywhere] max-h-32 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
                 >
                   {r.output}
                 </div>
               )}
               {r.status === 'failed' && r.error && (
-                <div className="px-3 py-2 text-xs text-zinc-400">{r.error}</div>
+                <div className="px-3 py-2 text-xs text-zinc-400 [overflow-wrap:anywhere]">
+                  {r.error}
+                </div>
+              )}
+              {r.status === 'cancelled' && (
+                <div className="px-3 py-2 text-xs text-amber-700 dark:text-amber-200">
+                  Stopped before completing. Use Retry unfinished to finish this row.
+                </div>
               )}
             </div>
           ))}

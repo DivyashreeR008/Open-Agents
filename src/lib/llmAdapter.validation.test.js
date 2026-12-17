@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import { runAgent, streamAgent } from './llmAdapter'
 
 const base = {
@@ -9,6 +10,8 @@ const base = {
   userMessage: 'hi',
 }
 
+afterEach(() => vi.unstubAllGlobals())
+
 describe('provider and key validation', () => {
   it('rejects an unknown provider for both one-shot and streaming calls', async () => {
     await expect(runAgent(base)).rejects.toThrow('Unsupported provider: unknown-provider')
@@ -17,11 +20,17 @@ describe('provider and key validation', () => {
     )
   })
 
-  it('rejects a blank key for both call styles before any request starts', async () => {
-    const provider = { ...base, provider: 'openai', apiKey: '   ' }
-    await expect(runAgent(provider)).rejects.toThrow('Please provide an API key to run this agent.')
-    await expect(streamAgent({ ...provider, onChunk: () => {} })).rejects.toThrow(
-      'Please provide an API key to run this agent.'
-    )
-  })
+  it.each(['openai', 'anthropic', 'gemini', 'openrouter'])(
+    'rejects a blank %s key with shared guidance before either call style sends a request',
+    async (provider) => {
+      const fetch = vi.fn()
+      vi.stubGlobal('fetch', fetch)
+      const request = { ...base, provider, apiKey: '   ' }
+      await expect(runAgent(request)).rejects.toThrow(MISSING_API_KEY_MESSAGE)
+      await expect(streamAgent({ ...request, onChunk: () => {} })).rejects.toThrow(
+        MISSING_API_KEY_MESSAGE
+      )
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  )
 })

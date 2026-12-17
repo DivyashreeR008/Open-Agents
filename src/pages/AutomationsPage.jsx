@@ -34,6 +34,7 @@ import {
   initAutomationEngine,
 } from '../lib/automationsService'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useOnlineStatus } from '../lib/useOnlineStatus'
 import CreateAutomationModal from '../components/CreateAutomationModal'
 import { isUnexecutedRun, summarizeHistory } from '../lib/missedRuns'
 
@@ -51,6 +52,7 @@ function readDismissedAt() {
 export default function AutomationsPage() {
   useDocumentTitle('Scheduled Automations')
   const navigate = useNavigate()
+  const { isOffline } = useOnlineStatus()
 
   const [automations, setAutomations] = useState([])
   const [runs, setRuns] = useState([])
@@ -62,6 +64,7 @@ export default function AutomationsPage() {
   const [editingAutomation, setEditingAutomation] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [missedDismissedAt, setMissedDismissedAt] = useState(readDismissedAt)
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const [notificationBanner, setNotificationBanner] = useState(
     'Notification' in window ? Notification.permission : 'unsupported'
   )
@@ -79,8 +82,12 @@ export default function AutomationsPage() {
   }, [])
 
   const handleToggle = async (id) => {
+    const target = automations.find((item) => item.id === id)
     await toggleAutomation(id)
     reloadData()
+    if (target) {
+      setSelectionAnnouncement(`${target.name} ${target.enabled ? 'paused' : 'resumed'}.`)
+    }
   }
 
   const handleDelete = async (id) => {
@@ -114,7 +121,8 @@ export default function AutomationsPage() {
   // Missed and skipped windows did not run, so they are not counted as runs here.
   const totalRunsCount = runs.filter((r) => !isUnexecutedRun(r)).length
   const successfulRuns = runs.filter((r) => r.status === 'success').length
-  const successRate = totalRunsCount > 0 ? Math.round((successfulRuns / totalRunsCount) * 100) : 100
+  const successRate =
+    totalRunsCount > 0 ? Math.round((successfulRuns / totalRunsCount) * 100) : null
 
   // Runs that did not happen since the banner was last dismissed (looking back at most a week)
   const bannerSince = Math.max(missedDismissedAt, Date.now() - MISSED_BANNER_WINDOW_MS)
@@ -171,6 +179,9 @@ export default function AutomationsPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-8 animate-fade-in pb-16">
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -250,6 +261,16 @@ export default function AutomationsPage() {
         </div>
       </div>
 
+      {isOffline && (
+        <div
+          role="status"
+          className="p-4 border border-amber-500/40 bg-amber-500/10 text-xs text-amber-950 dark:text-amber-100"
+        >
+          You are offline — scheduled automations pause while offline and only execute while this
+          app is open and connected to the internet.
+        </div>
+      )}
+
       {recentUnexecuted.length > 0 && (
         <div
           id="missed-runs-banner"
@@ -327,10 +348,12 @@ export default function AutomationsPage() {
             <CheckCircle2 size={16} className="text-zinc-500" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-zinc-500 tabular-nums">
-            {successRate}%
+            {successRate === null ? 'No runs' : `${successRate}%`}
           </div>
           <p className="text-[11px] text-gray-400 mt-1">
-            {successfulRuns} of {totalRunsCount} completed
+            {successRate === null
+              ? 'No executed runs recorded yet'
+              : `All executed runs · ${successfulRuns} of ${totalRunsCount} succeeded`}
           </p>
         </div>
       </div>
@@ -422,7 +445,7 @@ export default function AutomationsPage() {
             return (
               <div
                 key={auto.id}
-                className={` border p-5 transition-all duration-200 relative group flex flex-col justify-between
+                className={`min-w-0 border p-5 transition-all duration-200 relative group flex flex-col justify-between
                   dark:bg-surface-card dark:border-border/80 bg-white border-gray-200 
                   ${!auto.enabled ? 'opacity-75 bg-gray-50/50 dark:bg-surface/50' : ''}`}
               >
@@ -455,7 +478,10 @@ export default function AutomationsPage() {
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => handleToggle(auto.id)}
+                      aria-label={auto.enabled ? 'Pause Autopilot' : 'Resume Autopilot'}
+                      aria-pressed={Boolean(auto.enabled)}
                       className={`transition-colors ${auto.enabled ? 'text-zinc-900 dark:text-white' : 'text-gray-300 dark:text-gray-600'}`}
                       title={auto.enabled ? 'Pause Autopilot' : 'Resume Autopilot'}
                     >
@@ -473,12 +499,12 @@ export default function AutomationsPage() {
                     </h3>
                   </Link>
 
-                  <div className="flex items-center gap-2 mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    <span className="font-medium text-gray-700 dark:text-gray-300">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <span className="min-w-0 [overflow-wrap:anywhere] font-medium text-gray-700 dark:text-gray-300">
                       {auto.agentName}
                     </span>
-                    <span>•</span>
-                    <span className="font-mono text-[11px]">
+                    <span aria-hidden="true">•</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere] font-mono text-[11px]">
                       {auto.provider} ({auto.model})
                     </span>
                   </div>
@@ -503,7 +529,7 @@ export default function AutomationsPage() {
                 </div>
 
                 {/* Bottom Actions Toolbar */}
-                <div className="flex items-center justify-between gap-2 mt-5 pt-4 border-t dark:border-border/60 border-gray-100">
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-5 pt-4 border-t dark:border-border/60 border-gray-100">
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => handleRunNow(auto.id)}

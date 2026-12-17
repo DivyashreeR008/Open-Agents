@@ -24,6 +24,7 @@ import RecentRuns from '../components/RecentRuns'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useAgents } from '../lib/useAgents'
+import { CATEGORIES } from '../agents/categories'
 import { useProgressiveList } from '../lib/useProgressiveList'
 import RecommendationWizardEntry from '../components/recommendation/RecommendationWizardEntry'
 import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
@@ -48,6 +49,23 @@ function formatFilterList(items) {
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
 }
 
+function readRecentAgentIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('recentAgents') || '[]')
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function readBannerDismissed() {
+  try {
+    return localStorage.getItem('OpenAgents_banner_dismissed') === 'true'
+  } catch {
+    return false
+  }
+}
+
 /** A filter is a word, not a pill: active options invert to a solid block. */
 function RailOption({ selected, onClick, children }) {
   return (
@@ -69,11 +87,18 @@ function RailOption({ selected, onClick, children }) {
 export default function HomePage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { agents, loading: agentsLoading, catalogSize } = useAgents()
+  const {
+    agents,
+    loading: agentsLoading,
+    error: agentsError,
+    reloadAgents,
+    catalogSize,
+  } = useAgents()
   const [isRecommendationWizardOpen, setIsRecommendationWizardOpen] = useState(false)
   const recommendationWizardHeroTriggerRef = useRef(null)
   const recommendationWizardReturnFocusRef = useRef(null)
   const [viewMode, setViewMode] = useState('index')
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const { collections, getAgentCollectionId } = useCollections()
   const nameContexts = useMemo(() => buildAgentNameContext(agents), [agents])
@@ -96,42 +121,53 @@ export default function HomePage() {
   }
 
   const setSearchQuery = (value) => updateFilter('q', value)
-  const setSelectedCategory = (value) => updateFilter('category', value)
-  const setSelectedProvider = (value) => updateFilter('provider', value)
+  const setSelectedCategory = (value) => {
+    updateFilter('category', value)
+    setSelectionAnnouncement(
+      value ? `Filtered by category ${value}.` : 'Category filter cleared, showing all.'
+    )
+  }
+  const setSelectedProvider = (value) => {
+    updateFilter('provider', value)
+    setSelectionAnnouncement(
+      value
+        ? `Filtered by provider ${providerLabels[value] || value}.`
+        : 'Provider filter cleared, showing all.'
+    )
+  }
 
   // ── First-time banner: show only if no global keys saved and not dismissed
   const [showBanner, setShowBanner] = useState(() => {
-    if (localStorage.getItem('OpenAgents_banner_dismissed') === 'true') return false
+    if (readBannerDismissed()) return false
     const keys = getGlobalKeys()
     return !keys.openai && !keys.anthropic && !keys.gemini && !keys.openrouter
   })
 
   const dismissBanner = () => {
-    localStorage.setItem('OpenAgents_banner_dismissed', 'true')
+    try {
+      localStorage.setItem('OpenAgents_banner_dismissed', 'true')
+    } catch {
+      // The banner can still be dismissed for this visit when storage is unavailable.
+    }
     setShowBanner(false)
   }
-  const allCategories = useMemo(() => {
-    return [...new Set(agents.map((a) => a.category))].sort()
-  }, [agents])
+  const usesCanonicalTaxonomy = useMemo(
+    () => agents.length === 0 || agents.some((agent) => CATEGORIES.includes(agent.category)),
+    [agents]
+  )
 
-  const categoryCounts = useMemo(() => {
+  const allCategories = useMemo(() => {
+    const base = usesCanonicalTaxonomy ? CATEGORIES : []
+    return [...new Set([...base, ...agents.map((a) => a.category).filter(Boolean)])].sort()
+  }, [agents, usesCanonicalTaxonomy])
+
+  const globalCategoryCounts = useMemo(() => {
     const counts = {}
     agents.forEach((agent) => {
       counts[agent.category] = (counts[agent.category] || 0) + 1
     })
     return counts
   }, [agents])
-
-  const dropdownOptions = useMemo(() => {
-    return [
-      { value: null, label: 'All Categories', count: agents.length },
-      ...allCategories.map((cat) => ({
-        value: cat,
-        label: cat,
-        count: categoryCounts[cat] || 0,
-      })),
-    ]
-  }, [allCategories, categoryCounts, agents.length])
 
   const allProviders = useMemo(() => {
     return [...new Set(agents.map((agent) => agent.provider || 'any'))].sort((a, b) => {
@@ -160,11 +196,16 @@ export default function HomePage() {
   }, [allProviders, providerCounts, agents.length])
 
   const suggestedCategories = useMemo(() => {
-    return dropdownOptions
-      .filter((option) => option.value && option.value !== selectedCategory)
+    return allCategories
+      .filter((cat) => cat !== selectedCategory && (globalCategoryCounts[cat] || 0) > 0)
+      .map((cat) => ({
+        value: cat,
+        label: cat,
+        count: globalCategoryCounts[cat] || 0,
+      }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
       .slice(0, 3)
-  }, [dropdownOptions, selectedCategory])
+  }, [allCategories, globalCategoryCounts, selectedCategory])
 
   useDocumentTitle()
 
@@ -188,7 +229,7 @@ export default function HomePage() {
   const selectedCollection = collections.find((collection) => collection.id === activeCollectionId)
 
   const recentAgents = useMemo(() => {
-    const recentIds = JSON.parse(localStorage.getItem('recentAgents') || '[]')
+    const recentIds = readRecentAgentIds()
 
     return recentIds.map((id) => agents.find((a) => a.id === id)).filter(Boolean)
   }, [agents])
@@ -198,17 +239,36 @@ export default function HomePage() {
     return favorites.map((id) => agents.find((a) => a.id === id)).filter(Boolean)
   }, [favorites, agents])
 
-  // Filter agents based on search + category
-  const filteredAgents = useMemo(() => {
+  // Pre-index searchable agent text once per catalogue load so filtering 870+ agents stays fast.
+  const searchableByAgent = useMemo(() => {
+    const index = new Map()
+    for (const agent of agents) {
+      const provider = agent.provider || 'any'
+      index.set(
+        agent,
+        [
+          agent.name,
+          agent.description,
+          agent.category,
+          agent.id,
+          agent.model,
+          providerLabels[provider],
+          provider,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+      )
+    }
+    return index
+  }, [agents])
+
+  // Agents matching active search, provider, and collection (before category filter)
+  const agentsMatchingNonCategoryFilters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    // Judge membership by the collection's own list so a duplicated or
-    // imported collection that shares agents with another still shows them.
     const activeCollection = collections.find((c) => c.id === activeCollectionId)
 
     return agents.filter((agent) => {
-      const matchesCategory = !selectedCategory || agent.category === selectedCategory
-      if (!matchesCategory) return false
-
       const provider = agent.provider || 'any'
       const matchesProvider = !selectedProvider || provider === selectedProvider
       if (!matchesProvider) return false
@@ -224,30 +284,42 @@ export default function HomePage() {
 
       if (!q) return true
 
-      const searchableText = [
-        agent.name,
-        agent.description,
-        agent.category,
-        agent.id,
-        agent.model,
-        providerLabels[provider],
-        provider,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-
-      return searchableText.includes(q)
+      return (searchableByAgent.get(agent) || '').includes(q)
     })
   }, [
     activeCollectionId,
     agents,
     collections,
     getAgentCollectionId,
+    searchableByAgent,
     searchQuery,
-    selectedCategory,
     selectedProvider,
   ])
+
+  const categoryCounts = useMemo(() => {
+    const counts = {}
+    agentsMatchingNonCategoryFilters.forEach((agent) => {
+      counts[agent.category] = (counts[agent.category] || 0) + 1
+    })
+    return counts
+  }, [agentsMatchingNonCategoryFilters])
+
+  const dropdownOptions = useMemo(() => {
+    return [
+      { value: null, label: 'All Categories', count: agentsMatchingNonCategoryFilters.length },
+      ...allCategories.map((cat) => ({
+        value: cat,
+        label: cat,
+        count: categoryCounts[cat] || 0,
+      })),
+    ]
+  }, [allCategories, categoryCounts, agentsMatchingNonCategoryFilters.length])
+
+  // Filter agents based on search + category
+  const filteredAgents = useMemo(() => {
+    if (!selectedCategory) return agentsMatchingNonCategoryFilters
+    return agentsMatchingNonCategoryFilters.filter((agent) => agent.category === selectedCategory)
+  }, [agentsMatchingNonCategoryFilters, selectedCategory])
 
   const {
     visibleItems: visibleAgents,
@@ -298,13 +370,15 @@ export default function HomePage() {
 
   const resultsStatus = agentsLoading
     ? 'Loading agents.'
-    : filteredCount === 0
-      ? 'No agents match the current search and filters.'
-      : visibleCount < filteredCount
-        ? `Showing ${visibleCount} of ${filteredCount} agents.`
-        : showingFiltered
-          ? `${filteredCount} ${filteredCount === 1 ? 'agent matches' : 'agents match'} the current filters.`
-          : `${filteredCount} ${filteredCount === 1 ? 'agent is' : 'agents are'} in the catalogue.`
+    : agentsError
+      ? 'Agent catalogue could not be loaded.'
+      : filteredCount === 0
+        ? 'No agents match the current search and filters.'
+        : visibleCount < filteredCount
+          ? `Showing ${visibleCount} of ${filteredCount} agents.`
+          : showingFiltered
+            ? `${filteredCount} ${filteredCount === 1 ? 'agent matches' : 'agents match'} the current filters.`
+            : `${filteredCount} ${filteredCount === 1 ? 'agent is' : 'agents are'} in the catalogue.`
 
   const ledger = [
     { label: 'Agents', value: agents.length || catalogSize || 0 },
@@ -320,10 +394,12 @@ export default function HomePage() {
         next.delete('q')
         next.delete('category')
         next.delete('provider')
+        next.delete('collection')
         return next
       },
       { replace: true }
     )
+    setSelectionAnnouncement('All filters cleared.')
   }
 
   const trimmedSearchQuery = searchQuery.trim()
@@ -366,7 +442,7 @@ export default function HomePage() {
 
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="min-w-0">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.25rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-zinc-900 dark:text-text-primary">
+            <h1 className="font-display text-[clamp(2.25rem,5vw,3.25rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
               {activeCollectionId === DEFAULT_COLLECTION_ID
                 ? 'Agents'
                 : selectedCollection?.name || 'Collection'}
@@ -517,7 +593,10 @@ export default function HomePage() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setViewMode(id)}
+                  onClick={() => {
+                    setViewMode(id)
+                    setSelectionAnnouncement(`Switched to ${id} view.`)
+                  }}
                   aria-pressed={viewMode === id}
                   aria-label={label}
                   title={label}
@@ -533,7 +612,11 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div
+            role="group"
+            aria-label="Filter by category"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
             <span className="eyebrow mr-1 shrink-0">Category</span>
             {dropdownOptions.map((option) => (
               <RailOption
@@ -547,7 +630,11 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div
+            role="group"
+            aria-label="Filter by provider"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
             <span className="eyebrow mr-1 shrink-0">Provider</span>
             {providerOptions.map((option) => (
               <RailOption
@@ -560,7 +647,10 @@ export default function HomePage() {
               </RailOption>
             ))}
 
-            {(selectedCategory || selectedProvider || searchQuery) && (
+            {(selectedCategory ||
+              selectedProvider ||
+              searchQuery ||
+              activeCollectionId !== DEFAULT_COLLECTION_ID) && (
               <button
                 type="button"
                 onClick={clearFilters}
@@ -613,6 +703,9 @@ export default function HomePage() {
           >
             {resultsStatus}
           </p>
+          <p aria-live="polite" aria-atomic="true" className="sr-only">
+            {selectionAnnouncement}
+          </p>
 
           {agentsLoading ? (
             <div
@@ -626,6 +719,24 @@ export default function HomePage() {
                 <AgentCardSkeleton key={idx} variant={viewMode === 'grid' ? 'grid' : 'index'} />
               ))}
             </div>
+          ) : agentsError ? (
+            <div className="flex flex-col items-start py-14" role="alert">
+              <span className="eyebrow mb-2">Catalogue unavailable</span>
+              <h3 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+                The agent catalogue could not be loaded
+              </h3>
+              <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
+                This is a loading problem, not an empty catalogue. Retry once; if it keeps failing,
+                check your connection and try again.
+              </p>
+              <button
+                type="button"
+                onClick={reloadAgents}
+                className="btn-secondary mt-4 h-7 text-[11px]"
+              >
+                Retry loading agents
+              </button>
+            </div>
           ) : filteredCount > 0 ? (
             viewMode === 'grid' ? (
               <div
@@ -634,7 +745,7 @@ export default function HomePage() {
                 className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3"
               >
                 {visibleAgents.map((agent) => (
-                  <div role="listitem" key={agent.id}>
+                  <div role="listitem" key={agent.id} className="min-w-0">
                     <AgentCard
                       agent={agent}
                       nameContext={nameContexts.get(agent.id)}
@@ -672,7 +783,7 @@ export default function HomePage() {
                     ? 'No entries'
                     : 'Empty collection'}
               </span>
-              <h3 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary">
+              <h3 className="max-w-full font-display text-[20px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
                 {trimmedSearchQuery
                   ? `No agents match "${trimmedSearchQuery}"`
                   : activeCollectionId === DEFAULT_COLLECTION_ID
@@ -682,7 +793,7 @@ export default function HomePage() {
 
               {trimmedSearchQuery ? (
                 <>
-                  <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
+                  <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary [overflow-wrap:anywhere]">
                     Nothing in{' '}
                     {activeCollectionId === DEFAULT_COLLECTION_ID
                       ? 'the catalogue'

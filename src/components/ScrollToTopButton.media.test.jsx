@@ -37,9 +37,9 @@ describe('ScrollToTopButton live motion preference', () => {
     render(<ScrollToTopButton />)
     act(() => changeHandler({ matches: true }))
 
-    setScrollY(500)
+    setScrollY(800)
     fireEvent.scroll(window)
-    const button = screen.getByRole('button', { name: 'Scroll to top' })
+    const button = screen.getByRole('button', { name: 'Back to top' })
     await waitFor(() => expect(button).toHaveAttribute('aria-hidden', 'false'))
 
     fireEvent.click(button)

@@ -10,4 +10,11 @@ describe('agent display text whitespace', () => {
       expect(agent.description, agent.id).not.toMatch(/\s{2,}/)
     }
   })
+
+  it('does not have leading or trailing whitespace', () => {
+    for (const agent of agents) {
+      expect(agent.name, agent.id).toBe(agent.name.trim())
+      expect(agent.description, agent.id).toBe(agent.description.trim())
+    }
+  })
 })
