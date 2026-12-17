@@ -18,6 +18,7 @@ import CollectionPicker from './CollectionPicker'
 import HighlightedText from './HighlightedText'
 import { resolveAgentIcon } from '../lib/agentIcons'
 import { compareUrl } from '../lib/agentCompare'
+import { getMatchedSearchFields } from '../lib/agentSearch'
 
 const providerMeta = {
   openai: { label: 'OpenAI', dot: 'bg-zinc-500' },
@@ -54,30 +55,8 @@ export default function AgentCard({ agent, variant = 'grid', index = null, searc
   const description = agent?.description || 'No description provided.'
   const matchDescriptionId = useId()
   const query = String(searchQuery ?? '').trim()
-  const normalizedQuery = query.toLowerCase()
   const hasQuery = query.length > 0
-  const matchedFields = []
-
-  if (hasQuery) {
-    if (agent?.name && String(agent.name).toLowerCase().includes(normalizedQuery)) {
-      matchedFields.push('name')
-    }
-    if (agent?.description && String(agent.description).toLowerCase().includes(normalizedQuery)) {
-      matchedFields.push('description')
-    }
-    if (agent?.category && String(agent.category).toLowerCase().includes(normalizedQuery)) {
-      matchedFields.push('category')
-    }
-    if (provider.label.toLowerCase().includes(normalizedQuery)) {
-      matchedFields.push('provider')
-    }
-    if (agent?.id && String(agent.id).toLowerCase().includes(normalizedQuery)) {
-      matchedFields.push('agent ID')
-    }
-    if (agent?.model && String(agent.model).toLowerCase().includes(normalizedQuery)) {
-      matchedFields.push('model')
-    }
-  }
+  const matchedFields = hasQuery ? getMatchedSearchFields(agent, query) : []
 
   const showMatchDescription = hasQuery && matchedFields.length > 0
   const matchDescription = showMatchDescription

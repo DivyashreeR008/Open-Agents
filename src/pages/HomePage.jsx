@@ -30,6 +30,7 @@ import RecommendationWizardModal from '../components/recommendation/Recommendati
 import { getGlobalKeys } from '../lib/globalKeys'
 import Logo from '../components/Logo'
 import GitHubIcon from '../components/GitHubIcon'
+import { buildSearchIndex, normalizeSearchQuery, scoreAgentSearch } from '../lib/agentSearch'
 
 const providerLabels = {
   any: 'Any Provider',
@@ -224,43 +225,24 @@ export default function HomePage() {
   }, [favorites, agents])
 
   // Pre-index searchable agent text once per catalogue load so filtering 870+ agents stays fast.
-  const searchableByAgent = useMemo(() => {
-    const index = new Map()
-    for (const agent of agents) {
-      const provider = agent.provider || 'any'
-      index.set(
-        agent,
-        [
-          agent.name,
-          agent.description,
-          agent.category,
-          agent.id,
-          agent.model,
-          providerLabels[provider],
-          provider,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-      )
-    }
-    return index
-  }, [agents])
+  const searchableByAgent = useMemo(() => buildSearchIndex(agents), [agents])
 
-  // Filter agents based on search + category
+  // Filter agents based on search + category, then rank matches by the most
+  // specific field they hit while keeping catalogue order for ties.
   const filteredAgents = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
+    const q = normalizeSearchQuery(searchQuery)
     // Judge membership by the collection's own list so a duplicated or
     // imported collection that shares agents with another still shows them.
     const activeCollection = collections.find((c) => c.id === activeCollectionId)
+    const matches = []
 
-    return agents.filter((agent) => {
+    agents.forEach((agent, order) => {
       const matchesCategory = !selectedCategory || agent.category === selectedCategory
-      if (!matchesCategory) return false
+      if (!matchesCategory) return
 
       const provider = agent.provider || 'any'
       const matchesProvider = !selectedProvider || provider === selectedProvider
-      if (!matchesProvider) return false
+      if (!matchesProvider) return
 
       const matchesCollection =
         activeCollectionId === DEFAULT_COLLECTION_ID
@@ -269,12 +251,20 @@ export default function HomePage() {
             ? activeCollection.agentIds.includes(agent.id)
             : getAgentCollectionId(agent.id) === activeCollectionId
 
-      if (!matchesCollection) return false
+      if (!matchesCollection) return
 
-      if (!q) return true
+      if (!q) {
+        matches.push(agent)
+        return
+      }
 
-      return (searchableByAgent.get(agent) || '').includes(q)
+      const { score } = scoreAgentSearch(searchableByAgent.get(agent), q)
+      if (score > 0) matches.push({ agent, order, score })
     })
+
+    if (!q) return matches
+
+    return matches.sort((a, b) => b.score - a.score || a.order - b.order).map(({ agent }) => agent)
   }, [
     activeCollectionId,
     agents,
