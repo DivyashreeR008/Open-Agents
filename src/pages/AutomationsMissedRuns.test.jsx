@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { AUTOMATION_MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import AutomationDetailPage from './AutomationDetailPage'
 import AutomationsPage from './AutomationsPage'
 import AutomationRunDrawer from '../components/AutomationRunDrawer'
@@ -199,7 +200,9 @@ describe('run drawer', () => {
   it('explains skipped runs with the reason', () => {
     render(<AutomationRunDrawer run={skippedRecord} isOpen onClose={() => {}} />)
     expect(screen.getByRole('dialog', { name: /Scheduled Run Details/i })).toBeInTheDocument()
-    expect(screen.getByText(/no API key is stored/)).toBeInTheDocument()
+    expect(
+      screen.getByText((text) => text.includes(AUTOMATION_MISSING_API_KEY_MESSAGE))
+    ).toBeInTheDocument()
   })
 })
 
