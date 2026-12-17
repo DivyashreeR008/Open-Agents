@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { BATTLE_MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import { useTimedState } from '../lib/useTimedState'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
@@ -141,7 +142,7 @@ function buildInitialResults(apiKeys, mode) {
             status: 'failed',
             loading: false,
             content: null,
-            error: `API key for ${prov.label} is not configured. Add it on the setup page to include this provider.`,
+            error: BATTLE_MISSING_API_KEY_MESSAGE,
             duration: null,
           },
         ]
@@ -233,7 +234,7 @@ export default function BattleModeArena() {
               status: 'failed',
               loading: false,
               content: null,
-              error: `API key for ${prov.label} is not configured. Add it on the setup page to include this provider.`,
+              error: BATTLE_MISSING_API_KEY_MESSAGE,
               duration: null,
             },
           }))

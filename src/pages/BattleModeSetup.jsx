@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Swords, ArrowLeft, Key, Eye, EyeOff, ChevronDown, Search, AlertCircle } from 'lucide-react'
+import { BATTLE_SETUP_MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
@@ -503,7 +504,9 @@ export default function BattleModeSetup() {
                   ? `Ready to run: ${readyProviders
                       .map((field) => field.label.replace(' API Key', ''))
                       .join(', ')}`
-                  : 'No provider is ready yet. Add a key below or save one in Settings.'}
+                  : hasInvalidKey
+                    ? 'Fix provider key errors to continue.'
+                    : BATTLE_SETUP_MISSING_API_KEY_MESSAGE}
               </p>
               <div className="space-y-4">
                 {API_KEY_FIELDS.map((field) => {

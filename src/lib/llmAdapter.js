@@ -4,6 +4,7 @@
  *
  * Supports both one-shot (`runAgent`) and streaming (`streamAgent`) modes.
  */
+import { MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 
 /**
  * Pull a readable message out of a provider error object that arrives as an
@@ -594,7 +595,7 @@ export async function runAgent(
   }
 
   if (!apiKey || apiKey.trim() === '') {
-    throw new Error('Please provide an API key to run this agent.')
+    throw new Error(MISSING_API_KEY_MESSAGE)
   }
 
   if (isBrowserOffline()) {
@@ -675,7 +676,7 @@ export async function streamAgent({
   }
 
   if (!apiKey || apiKey.trim() === '') {
-    throw new Error('Please provide an API key to run this agent.')
+    throw new Error(MISSING_API_KEY_MESSAGE)
   }
 
   if (isBrowserOffline()) {

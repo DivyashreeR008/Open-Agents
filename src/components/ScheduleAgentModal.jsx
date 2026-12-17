@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { X, Clock, Zap, AlertCircle, ShieldCheck, Mail, Lock } from 'lucide-react'
+import { missingModalApiKeyMessage } from '../lib/apiKeyMessages'
 import { SCHEDULE_PRESETS, createAutomation } from '../lib/automationsService'
 import { MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
@@ -62,7 +63,7 @@ export default function ScheduleAgentModal({
       return
     }
     if (!keyOverride.trim()) {
-      setError('An API key is required to run scheduled jobs.')
+      setError(missingModalApiKeyMessage(provider))
       return
     }
     if (!optInConsent) {

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import { recordAnalyticsRun } from '../lib/useAnalytics'
 import { useNavigate, Link } from 'react-router-dom'
 import CustomSelect from './CustomSelect'
@@ -1039,7 +1040,7 @@ export default function AgentRunner({ agent }) {
                   <div className="px-4 pb-4 animate-fade-in">
                     {!apiKey && (
                       <p className="text-xs dark:text-text-muted text-gray-400 mb-3">
-                        Add an API key above to analyse models.
+                        {MISSING_API_KEY_MESSAGE}
                       </p>
                     )}
                     {apiKey && !modelRecommendation && !analyserLoading && (
