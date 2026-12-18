@@ -51,6 +51,16 @@ describe('workspace export document', () => {
     expect(doc.totalEntries).toBe(3)
   })
 
+  it('exports the missed-runs banner dismissal preference under its live key', () => {
+    localStorage.setItem('oa_missed_runs_banner_dismissed_at', '1765866000000')
+
+    const doc = collectWorkspaceExport({ now: EXPORTED_AT })
+
+    expect(doc.data.preferences).toEqual({
+      oa_missed_runs_banner_dismissed_at: 1765866000000,
+    })
+  })
+
   it('returns an empty workspace without inventing sections', () => {
     const doc = collectWorkspaceExport({ now: EXPORTED_AT })
 

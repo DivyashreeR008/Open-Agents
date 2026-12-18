@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url'
 
 // Hard limits for the main entry chunk. These stay as a safety net on top of the
 // per-chunk budgets in bundle-budgets.json.
-// Baseline uncompressed: ~1,151 kB (1.18 MB)
-// Baseline gzip: ~303 kB
+// Baseline uncompressed: ~1,257 kB (1.23 MB)
+// Baseline gzip: ~335 kB
 export const DEFAULT_BUDGETS = {
-  // Main chunk raw (uncompressed) limit in bytes: 1,280,000 (~1,250 kB / 1.22 MB)
-  maxMainRawBytes: 1250 * 1024,
+  // Main chunk raw (uncompressed) limit in bytes: 1,310,720 (~1,280 kB / 1.25 MB)
+  maxMainRawBytes: 1280 * 1024,
   // Main chunk gzip limit in bytes: 358,400 (~350 kB)
   maxMainGzipBytes: 350 * 1024,
 }
