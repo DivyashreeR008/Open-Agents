@@ -54,7 +54,7 @@ export const WORKSPACE_SECTIONS = [
       'oa_theme',
       'OpenAgents_default_provider',
       'OpenAgents_banner_dismissed',
-      'OpenAgents_missed_runs_banner_dismissed_at',
+      'oa_missed_runs_banner_dismissed_at',
       'OpenAgents_battle_execution_mode',
     ],
   },
