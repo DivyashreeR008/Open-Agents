@@ -19,6 +19,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- Prompt History now explains that saved prompts live unencrypted in this browser, reminds users on paste that prompts are only saved on request, and flags recognizable secrets or email addresses before saving with options to redact them, save as entered, or leave the prompt out of history. Existing saved entries show sensitive-data warnings and can be redacted after the fact, and users can remove every saved prompt including favorites (#308).
 - With the app open in more than one tab, a scheduled automation runs once: only one tab checks the schedule at a time (Web Locks API, with a renewed localStorage lease where it is missing), and each automation is read again from storage just before it is checked, so a run or an edit made in another tab is respected (#107).
 - The create/edit automation dialog is now a labelled modal dialog: focus moves in when it opens, stays inside, Escape closes it and focus returns to the control that opened it; its email toggle now has a name. Tests cover both scheduling dialogs (#97).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).

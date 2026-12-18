@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
+import { redactPromptSensitiveText } from './promptPrivacy'
 
 export const PROMPT_HISTORY_STORAGE_KEY = 'oa_prompt_history'
 export const MAX_PROMPTS = 100
@@ -159,7 +160,9 @@ function notify() {
  * and the library may briefly exceed the limits. A newly saved long
  * prompt may temporarily exceed the byte budget so it does not evict a
  * shelf of short prompts; it becomes the first entry removed on the next
- * save.
+ * save. Saved prompts live unencrypted in this browser and can be deleted,
+ * redacted after the fact, cleared while keeping favorites, or removed
+ * entirely when treated as a sensitive log.
  */
 export function usePromptHistory() {
   const [prompts, setPrompts] = useState(loadPrompts)
@@ -183,15 +186,18 @@ export function usePromptHistory() {
    * @param {string} params.text - The prompt text
    * @param {string} [params.agentId] - Agent it was used/saved from
    * @param {string} [params.agentName] - Display name of that agent
+   * @param {boolean} [params.redactSecrets] - Store a copy with recognized sensitive values redacted
    */
-  const savePrompt = useCallback(({ text, agentId, agentName }) => {
+  const savePrompt = useCallback(({ text, agentId, agentName, redactSecrets = false }) => {
     const trimmed = (text || '').trim()
     if (!trimmed) return null
 
+    const storedText = redactSecrets ? redactPromptSensitiveText(trimmed) : trimmed
+    const wasRedacted = storedText !== trimmed
     const current = loadPrompts()
 
     // Avoid saving an exact duplicate of the most recent entry
-    if (current[0]?.text === trimmed) return current[0]
+    if (current[0]?.text === storedText) return current[0]
 
     const baseId = `prompt_${Date.now()}`
     let id = baseId
@@ -203,11 +209,12 @@ export function usePromptHistory() {
 
     const entry = {
       id,
-      text: trimmed,
+      text: storedText,
       agentId: agentId || null,
       agentName: agentName || null,
       favorite: false,
       createdAt: Date.now(),
+      ...(wasRedacted ? { redacted: true } : {}),
     }
 
     const updated = applyRetentionLimits([entry, ...current], entry.id)
@@ -225,11 +232,34 @@ export function usePromptHistory() {
     notify()
   }, [])
 
+  const redactPrompt = useCallback((id) => {
+    const current = loadPrompts()
+    const existing = current.find((prompt) => prompt.id === id)
+    if (!existing) return null
+
+    const redactedText = redactPromptSensitiveText(existing.text)
+    if (redactedText === existing.text) return existing
+
+    const updatedEntry = { ...existing, text: redactedText, redacted: true }
+    const updated = current.map((prompt) => (prompt.id === id ? updatedEntry : prompt))
+    savePrompts(updated)
+    setPrompts(updated)
+    notify()
+    return updatedEntry
+  }, [])
+
   const clearHistory = useCallback(() => {
     // Preserve favorites when clearing history
     const favoritesOnly = loadPrompts().filter((p) => p.favorite)
     savePrompts(favoritesOnly)
     setPrompts(favoritesOnly)
+    notify()
+  }, [])
+
+  const clearAllPrompts = useCallback(() => {
+    // Explicit removal of every saved prompt, including favorites.
+    savePrompts([])
+    setPrompts([])
     notify()
   }, [])
 
@@ -260,7 +290,9 @@ export function usePromptHistory() {
     favorites,
     savePrompt,
     deletePrompt,
+    redactPrompt,
     clearHistory,
+    clearAllPrompts,
     toggleFavorite,
     searchPrompts,
     usage,

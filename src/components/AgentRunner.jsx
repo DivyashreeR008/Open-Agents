@@ -38,6 +38,7 @@ import ErrorBoundary from './ErrorBoundary'
 import AgentPreviewPanel from './AgentPreviewPanel'
 import PromptHistoryPanel from './PromptHistoryPanel'
 import { usePromptHistory } from '../lib/usePromptHistory'
+import { detectPromptSensitivity, PROMPT_HISTORY_PRIVACY_NOTE } from '../lib/promptPrivacy'
 import ScheduleAgentModal from './ScheduleAgentModal'
 import { useScheduler } from '../lib/useScheduler'
 import { useApiKey } from '../lib/useApiKey'
@@ -106,6 +107,9 @@ export default function AgentRunner({ agent }) {
   const [showModelSwitcher, setShowModelSwitcher] = useState(false)
   const [historyPanelOpen, setHistoryPanelOpen] = useState(false)
   const [historyNotice, setHistoryNotice] = useState(null)
+  const [pasteNotice, setPasteNotice] = useState('')
+  const [promptSaveStatus, setPromptSaveStatus] = useState('')
+  const [sensitiveSave, setSensitiveSave] = useState(null)
   const [viewMode, setViewMode] = useState('code')
   const { savePrompt } = usePromptHistory()
   const { addJob } = useScheduler({ autoRun: false })
@@ -172,6 +176,9 @@ export default function AgentRunner({ agent }) {
     setCustomPrompt(agent.systemPrompt)
     setPlaygroundOpen(false)
     setBatchMode(false)
+    setPasteNotice('')
+    setPromptSaveStatus('')
+    setSensitiveSave(null)
 
     const defaults = {}
     agent.inputs.forEach((input) => {
@@ -212,14 +219,72 @@ export default function AgentRunner({ agent }) {
     )
   }
 
+  const handlePromptPaste = () => {
+    setPasteNotice(
+      'Pasted text stays in this input. Prompt History only records it if you click Save Prompt, and saved prompts remain in this browser until you delete or clear them.'
+    )
+  }
+
   const handleSavePrompt = () => {
     const primary = getPrimaryPromptInput()
     if (!primary) return
+    const text = inputs[primary.id]
+    const sensitivity = detectPromptSensitivity(text)
+    setPasteNotice('')
+    if (sensitivity.sensitive) {
+      setSensitiveSave({ findings: sensitivity.findings })
+      setPromptSaveStatus('')
+      return
+    }
+    setSensitiveSave(null)
+    savePrompt({
+      text,
+      agentId: agent.id,
+      agentName: agent.name,
+    })
+    setPromptSaveStatus('Prompt saved to Prompt History in this browser.')
+  }
+
+  const handleSaveRedactedPrompt = () => {
+    const primary = getPrimaryPromptInput()
+    if (!primary) {
+      setSensitiveSave(null)
+      return
+    }
+    const saved = savePrompt({
+      text: inputs[primary.id],
+      agentId: agent.id,
+      agentName: agent.name,
+      redactSecrets: true,
+    })
+    setSensitiveSave(null)
+    setPromptSaveStatus(
+      saved?.redacted
+        ? 'Saved to Prompt History with recognized sensitive values redacted.'
+        : 'Saved to Prompt History.'
+    )
+  }
+
+  const handleSaveSensitiveAnyway = () => {
+    const primary = getPrimaryPromptInput()
+    if (!primary) {
+      setSensitiveSave(null)
+      return
+    }
     savePrompt({
       text: inputs[primary.id],
       agentId: agent.id,
       agentName: agent.name,
     })
+    setSensitiveSave(null)
+    setPromptSaveStatus(
+      'Saved to Prompt History as entered, including the possible sensitive data.'
+    )
+  }
+
+  const handleCancelSensitiveSave = () => {
+    setSensitiveSave(null)
+    setPromptSaveStatus('Prompt was not added to Prompt History.')
   }
 
   const handleUsePrompt = (text) => {
@@ -310,6 +375,17 @@ export default function AgentRunner({ agent }) {
     setLastRunId(null)
     setMsgIndex(0)
     setHistoryNotice(null)
+
+    const sensitiveInput = agent.inputs.find(
+      (input) =>
+        ['textarea', 'text', 'code'].includes(input.type) &&
+        detectPromptSensitivity(inputs[input.id]).sensitive
+    )
+    if (sensitiveInput) {
+      setPromptSaveStatus(
+        'Possible sensitive data was detected in this prompt. Prompts are not added to Prompt History automatically; if you save it, you can redact recognized values or leave it out of history.'
+      )
+    }
 
     setVersionHistory((prevHistory) => [
       {
@@ -688,6 +764,7 @@ export default function AgentRunner({ agent }) {
                           type="text"
                           value={inputs[input.id] || ''}
                           onChange={(e) => updateInput(input.id, e.target.value)}
+                          onPaste={handlePromptPaste}
                           placeholder={input.placeholder}
                           className="w-full h-9 pl-3 pr-10 text-sm transition-colors dark:bg-surface-input dark:border-border dark:text-text-primary dark:placeholder:text-text-muted bg-gray-50 border border-gray-200 text-gray-900 placeholder:dark:text-text-muted text-gray-500 focus:ring-1 focus:ring-zinc-500/40 focus:border-zinc-500 outline-none"
                         />
@@ -715,6 +792,7 @@ export default function AgentRunner({ agent }) {
                               e.target.style.height = `${e.target.scrollHeight}px`
                             }
                           }}
+                          onPaste={handlePromptPaste}
                           placeholder={input.placeholder}
                           rows={4}
                           maxLength={MAX_CHAR_LIMIT}
@@ -767,6 +845,7 @@ export default function AgentRunner({ agent }) {
                               updateInput(input.id, e.target.value)
                             }
                           }}
+                          onPaste={handlePromptPaste}
                           placeholder={input.placeholder}
                           rows={8}
                           maxLength={MAX_CHAR_LIMIT}
@@ -857,6 +936,73 @@ export default function AgentRunner({ agent }) {
                   </span>
                 )}
               </div>
+
+              <p className="mb-4 text-[11px] leading-relaxed dark:text-text-muted text-gray-500">
+                {PROMPT_HISTORY_PRIVACY_NOTE}
+              </p>
+
+              {pasteNotice && (
+                <p
+                  role="status"
+                  className="mb-4 border border-zinc-300 bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-700 dark:border-border dark:bg-surface-card dark:text-text-secondary"
+                >
+                  {pasteNotice}
+                </p>
+              )}
+
+              {promptSaveStatus && (
+                <p
+                  role="status"
+                  className="mb-4 border border-zinc-300 bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-700 dark:border-border dark:bg-surface-card dark:text-text-secondary"
+                >
+                  {promptSaveStatus}
+                </p>
+              )}
+
+              {sensitiveSave && (
+                <div
+                  role="alert"
+                  aria-labelledby="prompt-sensitive-title"
+                  className="mb-4 border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-950 dark:text-amber-100"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <h3 id="prompt-sensitive-title" className="text-xs font-bold">
+                        This prompt may contain sensitive data
+                      </h3>
+                      <p>
+                        Detected: {sensitiveSave.findings.join(', ')}. Saving would keep it in
+                        Prompt History in this browser. Redact recognized values first or leave this
+                        prompt out of history.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSaveRedactedPrompt}
+                          className="h-8 px-3 text-xs font-semibold bg-zinc-700 text-white hover:bg-zinc-600 transition-colors"
+                        >
+                          Redact and save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveSensitiveAnyway}
+                          className="h-8 px-3 text-xs font-semibold border border-amber-600/40 hover:bg-amber-500/10 transition-colors"
+                        >
+                          Save without redacting
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCancelSensitiveSave}
+                          className="h-8 px-3 text-xs font-semibold border border-gray-300 dark:border-border hover:bg-gray-100 dark:hover:bg-surface-hover transition-colors"
+                        >
+                          Don&apos;t save to history
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Prompt Playground */}
               <div className="mb-4 border transition-colors duration-200 dark:bg-surface-card dark:border-border bg-white border-gray-200">
@@ -950,6 +1096,7 @@ export default function AgentRunner({ agent }) {
                             setCustomPrompt(e.target.value)
                           }
                         }}
+                        onPaste={handlePromptPaste}
                         rows={10}
                         maxLength={MAX_CHAR_LIMIT}
                         spellCheck={false}
@@ -1058,7 +1205,9 @@ export default function AgentRunner({ agent }) {
                   <button
                     onClick={handleRun}
                     disabled={!canRun() || isOffline}
-                    title={isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined}
+                    title={
+                      isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined
+                    }
                     className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
                   >
                     <Zap size={16} />
