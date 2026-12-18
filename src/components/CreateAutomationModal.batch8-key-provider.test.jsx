@@ -44,7 +44,11 @@ describe('CreateAutomationModal provider key ownership', () => {
     fireEvent.change(screen.getByLabelText('Model provider'), { target: { value: 'anthropic' } })
 
     expect(screen.getByLabelText('anthropic API key')).toHaveValue('')
-    expect(screen.getByText(/No Anthropic key is available/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'An API key for Anthropic is missing. Enter it in the API key field in this dialog.'
+      )
+    ).toBeInTheDocument()
     expect(getGlobalKeys().openai).toBe('sk-openai-only')
 
     fireEvent.change(screen.getByLabelText('Automation name'), {
@@ -52,9 +56,9 @@ describe('CreateAutomationModal provider key ownership', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /Activate Autopilot/i }))
 
-    expect(
-      await screen.findByText('Enter a Anthropic API key to run background automations.')
-    ).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'An API key for Anthropic is missing. Enter it in the API key field in this dialog.'
+    )
     expect(service.createAutomation).not.toHaveBeenCalled()
   })
 

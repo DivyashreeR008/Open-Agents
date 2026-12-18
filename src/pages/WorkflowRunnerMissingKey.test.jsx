@@ -75,7 +75,9 @@ describe('WorkflowRunner missing provider key', () => {
     fireEvent.click(screen.getByRole('button', { name: /Run Workflow/i }))
 
     expect(
-      await screen.findByText('API key for provider "anthropic" is not configured.')
+      await screen.findByText(
+        'An API key for Anthropic is missing. Add it in Settings and retry the workflow.'
+      )
     ).toBeInTheDocument()
 
     // only the first (openai) step actually called the model

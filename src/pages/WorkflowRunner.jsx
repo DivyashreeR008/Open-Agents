@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { missingApiKeyMessage } from '../lib/apiKeyMessages'
 import { useTimedState } from '../lib/useTimedState'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -388,7 +389,10 @@ export default function WorkflowRunner() {
         execSteps[i] = {
           ...execSteps[i],
           status: 'failed',
-          error: `API key for provider "${actualProvider}" is not configured.`,
+          error: missingApiKeyMessage({
+            provider: actualProvider,
+            nextStep: 'Add it in Settings and retry the workflow.',
+          }),
         }
         syncSteps()
         failed = true
