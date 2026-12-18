@@ -81,7 +81,11 @@ describe('ScheduleAgentModal validation and activation', () => {
       />
     )
     await user.click(screen.getByRole('button', { name: /Activate Autopilot/i }))
-    expect(screen.getByText('An API key is required to run scheduled jobs.')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'An API key for OpenAI is missing. Enter it in the API key field in this dialog.'
+      )
+    ).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Provider API key'), 'sk-live')
     await user.click(

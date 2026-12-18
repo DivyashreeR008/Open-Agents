@@ -21,6 +21,7 @@ vi.mock('./AgentPreviewPanel', () => ({ default: () => null }))
 vi.mock('./PromptHistoryPanel', () => ({ default: () => null }))
 vi.mock('./ScheduleAgentModal', () => ({ default: () => null }))
 
+import { MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import AgentRunner from './AgentRunner'
 
 const agent = {
@@ -79,7 +80,7 @@ describe('AgentRunner model analyser', () => {
 
     await user.click(screen.getByRole('button', { name: /model analyser/i }))
 
-    expect(screen.getByText('Add an API key above to analyse models.')).toBeInTheDocument()
+    expect(screen.getByText(MISSING_API_KEY_MESSAGE)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /analyse models/i })).toBeNull()
     expect(analyser.analyseModels).not.toHaveBeenCalled()
   })

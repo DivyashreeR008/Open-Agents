@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import { fetchGeminiModels, runAgent } from './llmAdapter'
 
 const ask = (overrides = {}, options) =>
@@ -39,9 +40,9 @@ afterEach(() => {
 describe('runAgent guards', () => {
   it.each([
     [{ provider: 'nobody' }, 'Unsupported provider: nobody'],
-    [{ apiKey: undefined }, 'Please provide an API key'],
-    [{ apiKey: '' }, 'Please provide an API key'],
-    [{ apiKey: '   ' }, 'Please provide an API key'],
+    [{ apiKey: undefined }, MISSING_API_KEY_MESSAGE],
+    [{ apiKey: '' }, MISSING_API_KEY_MESSAGE],
+    [{ apiKey: '   ' }, MISSING_API_KEY_MESSAGE],
   ])('rejects %o before any request', async (overrides, message) => {
     const fetch = stub(reply({}))
     await expect(ask(overrides)).rejects.toThrow(message)

@@ -1,8 +1,12 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { MAIN_CONTENT_ID } from './SkipToMainContentLink'
+
+const SHOW_AFTER_PX = 600
 
 export default function ScrollToTopButton() {
   const [visible, setVisible] = useState(false)
   const [reduceMotion, setReduceMotion] = useState(false)
+  const buttonRef = useRef(null)
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -17,11 +21,18 @@ export default function ScrollToTopButton() {
   }, [])
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 300)
+    const onScroll = () => setVisible(window.scrollY > SHOW_AFTER_PX)
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  // A hidden button must not keep keyboard focus, so hand it to the page content.
+  // preventScroll stops the focus call from cutting the smooth scroll short.
+  useEffect(() => {
+    if (visible || document.activeElement !== buttonRef.current) return
+    document.getElementById(MAIN_CONTENT_ID)?.focus({ preventScroll: true })
+  }, [visible])
 
   const handleClick = () => {
     setVisible(false)
@@ -37,19 +48,20 @@ export default function ScrollToTopButton() {
 
   return (
     <button
+      ref={buttonRef}
       type="button"
-      aria-label="Scroll to top"
+      aria-label="Back to top"
       aria-hidden={!visible}
       onClick={handleClick}
       tabIndex={visible ? 0 : -1}
-      className={`fixed bottom-36 right-5 z-50 w-10 h-10 border border-gray-200 dark:border-gray-700 bg-white dark:bg-surface hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-zinc-500 dark:focus:ring-offset-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-500 dark:focus-visible:ring-offset-gray-900 ${transitionClasses} ${visibilityClasses}`}
+      className={`fixed bottom-36 right-5 z-50 w-10 h-10 border border-zinc-300 dark:border-border-light bg-white dark:bg-surface hover:bg-zinc-100 dark:hover:bg-surface-hover flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-zinc-500 dark:focus:ring-offset-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-500 dark:focus-visible:ring-offset-surface ${transitionClasses} ${visibilityClasses}`}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 20 20"
         fill="currentColor"
         aria-hidden="true"
-        className="w-4 h-4 text-gray-700 dark:text-text-primary text-gray-900"
+        className="w-4 h-4 text-zinc-900 dark:text-text-primary"
       >
         <path
           fillRule="evenodd"
