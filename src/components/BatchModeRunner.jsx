@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react'
+import { useState, useRef, useMemo, useEffect } from 'react'
 import {
   Loader2,
   CheckCircle2,
@@ -9,10 +9,12 @@ import {
   StopCircle,
   Zap,
   FileText,
+  Trash2,
 } from 'lucide-react'
 import CustomSelect from './CustomSelect'
 import { runBatch, parsePastedLines, parseCSV } from '../lib/batchRunner'
 import { exportBatchAsCSV, exportBatchAsMarkdown } from '../lib/exportBatch'
+import { loadBatchState, saveBatchState, clearBatchState } from '../lib/batchPersistence'
 
 const MAX_BATCH_SIZE = 25
 
@@ -43,19 +45,77 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
     [agent]
   )
 
-  const [batchFieldId, setBatchFieldId] = useState(batchableFields[0]?.id || '')
-  const [fixedInputs, setFixedInputs] = useState({})
-  const [rawPaste, setRawPaste] = useState('')
-  const [items, setItems] = useState([]) // string[]
+  const [storedBatch] = useState(() => loadBatchState(agent.id))
+  const defaultBatchFieldId = batchableFields[0]?.id || ''
+  const restoredBatchFieldId =
+    storedBatch?.batchFieldId &&
+    batchableFields.some((field) => field.id === storedBatch.batchFieldId)
+      ? storedBatch.batchFieldId
+      : defaultBatchFieldId
+
+  const [batchFieldId, setBatchFieldId] = useState(restoredBatchFieldId)
+  const [fixedInputs, setFixedInputs] = useState(() => storedBatch?.fixedInputs || {})
+  const [rawPaste, setRawPaste] = useState(() => storedBatch?.rawPaste || '')
+  const [items, setItems] = useState(() => storedBatch?.items || []) // string[]
   const [csvRawRows, setCsvRawRows] = useState(null) // string[][] from parseCSV, before header decision
   const [csvHasHeader, setCsvHasHeader] = useState(false)
   const [csvColumnIndex, setCsvColumnIndex] = useState(0)
-  const [results, setResults] = useState([]) // [{input, status, output, error}]
+  const [results, setResults] = useState(() =>
+    (storedBatch?.results || []).map((row) =>
+      // A request cannot still be in flight after a reload; make it retryable.
+      row.status === 'running' ? { ...row, status: 'cancelled' } : row
+    )
+  ) // [{input, status, output, error}]
   const [running, setRunning] = useState(false)
-  const [hasRun, setHasRun] = useState(false)
+  const [persistenceError, setPersistenceError] = useState('')
+  const [hasRun, setHasRun] = useState(() => (storedBatch?.results?.length || 0) > 0)
   const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const fileInputRef = useRef(null)
   const abortControllerRef = useRef(null)
+  const mountedRef = useRef(true)
+  const runTokenRef = useRef(0)
+  const stateRef = useRef(null)
+
+  stateRef.current = { batchFieldId, rawPaste, fixedInputs, items, results }
+
+  useEffect(() => {
+    const saved = saveBatchState(agent.id, { batchFieldId, rawPaste, fixedInputs, items, results })
+    setPersistenceError(
+      saved.ok
+        ? ''
+        : 'Batch progress could not be saved in this browser. Free up storage space or clear an older saved batch before leaving this page.'
+    )
+  }, [agent.id, batchFieldId, rawPaste, fixedInputs, items, results])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      runTokenRef.current += 1
+      const controller = abortControllerRef.current
+      if (controller) {
+        abortControllerRef.current = null
+        controller.abort()
+        const latest = stateRef.current
+        if (latest) {
+          const cancelledResults = latest.results.map((row) =>
+            row.status === 'running' ? { ...row, status: 'cancelled' } : row
+          )
+          saveBatchState(agent.id, { ...latest, results: cancelledResults })
+        }
+      }
+    }
+  }, [agent.id])
+
+  useEffect(() => {
+    if (!running) return undefined
+    const handleBeforeUnload = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [running])
 
   const otherFields = agent.inputs.filter((i) => i.id !== batchFieldId)
 
@@ -156,10 +216,13 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
       )
     }
 
+    const runToken = runTokenRef.current + 1
+    runTokenRef.current = runToken
     const controller = new AbortController()
     abortControllerRef.current = controller
 
     const onItemUpdate = (localIndex, patch) => {
+      if (!mountedRef.current || runTokenRef.current !== runToken) return
       const targetIndex = indexes[localIndex]
       setResults((prev) =>
         prev.map((row, index) => (index === targetIndex ? { ...row, ...patch } : row))
@@ -187,8 +250,10 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
         signal: controller.signal,
       })
     } finally {
-      setRunning(false)
-      abortControllerRef.current = null
+      if (runTokenRef.current === runToken) {
+        if (mountedRef.current) setRunning(false)
+        if (abortControllerRef.current === controller) abortControllerRef.current = null
+      }
     }
   }
 
@@ -211,17 +276,49 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
     )
 
   const handleStop = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort()
-      abortControllerRef.current = null
-    }
+    const controller = abortControllerRef.current
+    abortControllerRef.current = null
+    if (controller) controller.abort()
+    setResults((prev) =>
+      prev.map((row) => (row.status === 'running' ? { ...row, status: 'cancelled' } : row))
+    )
     setRunning(false)
+  }
+
+  const hasBatchContents =
+    rawPaste.trim() !== '' ||
+    items.length > 0 ||
+    results.length > 0 ||
+    Object.keys(fixedInputs).length > 0
+
+  const handleClear = () => {
+    if (running) return
+    clearBatchState(agent.id)
+    setBatchFieldId(defaultBatchFieldId)
+    setFixedInputs({})
+    setRawPaste('')
+    setItems([])
+    setCsvRawRows(null)
+    setCsvHasHeader(false)
+    setCsvColumnIndex(0)
+    setResults([])
+    setHasRun(false)
+    if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   const completedCount = results.filter((r) => r.status === 'done' || r.status === 'failed').length
 
   return (
     <div className="space-y-4">
+      {persistenceError && (
+        <p
+          role="alert"
+          className="border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+        >
+          {persistenceError}
+        </p>
+      )}
+
       {/* Batch field selector (only shown if there's a choice to make) */}
       {batchableFields.length > 1 && (
         <div>
@@ -426,6 +523,18 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
           >
             <Zap size={16} />
             Run Batch ({items.length})
+          </button>
+        )}
+
+        {!running && hasBatchContents && (
+          <button
+            type="button"
+            onClick={handleClear}
+            title="Remove this agent's saved batch items and results"
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium dark:bg-surface-input dark:text-text-secondary dark:border-border bg-white border border-gray-200 text-gray-600 hover:text-gray-900"
+          >
+            <Trash2 size={13} />
+            Clear batch
           </button>
         )}
 

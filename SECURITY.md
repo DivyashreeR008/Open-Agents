@@ -69,26 +69,30 @@ window rather than preventing access.
 
 ## Where run and prompt data are stored
 
-| Storage        | Key                           | Contents                                                                                                | Retention                                                                                    |
-| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `localStorage` | `OpenAgents_history`          | The inputs, output, and token counts of recent interactive runs                                         | Ten most recent runs; individual entries can be deleted or all history cleared               |
-| `localStorage` | `oa_scheduler_results`        | Scheduled job output and error text                                                                     | Fifty most recent results; deleted with the job or individually                              |
-| `localStorage` | `oa_automation_runs_v2`       | Automation run records, including output and error text                                                 | Retained until the run or automation is deleted, or site data is cleared                     |
-| `localStorage` | `oa_automations_v2`           | Automation definitions, including saved input values, system prompt, schedule, and notification address | Retained until the automation is deleted or site data is cleared                             |
-| `localStorage` | `oa_automation_email_logs_v2` | Email delivery metadata: recipient, subject, status, and a short output preview                         | Fifty most recent entries                                                                    |
-| `localStorage` | `oa_execution_traces`         | Workflow trace records with step inputs, step outputs, and final output                                 | Twenty most recent traces; each payload is truncated to 8,000 characters by the trace module |
-| `localStorage` | `oa_prompt_history`           | Prompts you explicitly save, plus an optional agent name                                                | One hundred most recent prompts; individual entries or the whole list can be deleted         |
-| `localStorage` | `oa_analytics`                | Run metadata: agent, provider, model, duration, and timestamp. No prompt or output text.                | Five hundred most recent events; can be cleared from Analytics                               |
-| `localStorage` | `oa_session_spend`            | Token counts (reported by the provider or estimated) and estimated cost for recent runs                 | Two hundred most recent runs; can be cleared from the spend panel                            |
+| Storage        | Key                           | Contents                                                                                                | Retention                                                                                            |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `localStorage` | `OpenAgents_history`          | The inputs, output, and token counts of recent interactive runs                                         | Ten most recent runs; individual entries can be deleted or all history cleared                       |
+| `localStorage` | `oa_scheduler_results`        | Scheduled job output and error text                                                                     | Fifty most recent results; deleted with the job or individually                                      |
+| `localStorage` | `oa_batch_state_v1_<agentId>` | Batch items, fixed inputs, per-item states, outputs, and errors for one agent                           | Up to 25 items/results; outputs capped near 20,000 characters; cleared with Clear batch or site data |
+| `localStorage` | `oa_automation_runs_v2`       | Automation run records, including output and error text                                                 | Retained until the run or automation is deleted, or site data is cleared                             |
+| `localStorage` | `oa_automations_v2`           | Automation definitions, including saved input values, system prompt, schedule, and notification address | Retained until the automation is deleted or site data is cleared                                     |
+| `localStorage` | `oa_automation_email_logs_v2` | Email delivery metadata: recipient, subject, status, and a short output preview                         | Fifty most recent entries                                                                            |
+| `localStorage` | `oa_execution_traces`         | Workflow trace records with step inputs, step outputs, and final output                                 | Twenty most recent traces; each payload is truncated to 8,000 characters by the trace module         |
+| `localStorage` | `oa_prompt_history`           | Prompts you explicitly save, plus an optional agent name                                                | One hundred most recent prompts; individual entries or the whole list can be deleted                 |
+| `localStorage` | `oa_analytics`                | Run metadata: agent, provider, model, duration, and timestamp. No prompt or output text.                | Five hundred most recent events; can be cleared from Analytics                                       |
+| `localStorage` | `oa_session_spend`            | Token counts (reported by the provider or estimated) and estimated cost for recent runs                 | Two hundred most recent runs; can be cleared from the spend panel                                    |
 
 The app also stores non-secret preferences and workflow content, such as theme,
 favorites, collections, sidebar state, marketplace data, and dismissed banners.
 Those are not credentials or run transcripts and are outside the table above.
 
-Workflow execution and batch mode currently keep their active state in page
-memory. Leaving the page discards that state. The trace module can persist
-workflow traces if a caller records them, but the app does not route every
-workflow or batch run into that store automatically.
+Workflow execution keeps its active state in page memory; leaving the page
+discards that state. Batch mode saves its items, fixed inputs, per-item states,
+and results under `oa_batch_state_v1_<agentId>` after stripping credential
+fields and redacting secret-shaped values, so a reload or navigation can
+restore the batch. The trace module can persist workflow traces if a caller
+records them, but the app does not route every workflow run into that store
+automatically.
 
 ## Optional cloud and email paths
 
