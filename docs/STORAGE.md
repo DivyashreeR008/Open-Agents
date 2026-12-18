@@ -13,6 +13,8 @@ There are four storage surfaces:
 
 | Key                                  | Written by                         | What it contains                                                                                                                                | How to clear it                                                              |
 | ------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `oa_storage_schema_version`          | Storage cleanup helper             | Schema version marker (`2`) indicating obsolete entries from earlier builds have been swept.                                                    | Clear site data.                                                             |
+| `oa_automation_scheduler_lease_v1`   | Automations service                | Short-lived tab lease preventing duplicate background scheduler runs across open tabs.                                                          | Expires automatically or clear site data.                                    |
 | `OpenAgents_history`                 | Run history and recent-agent hooks | Completed agent runs, newest first.                                                                                                             | Clear History in the app, or clear site data.                                |
 | `recentAgents`                       | Home and agent pages               | A short list of recently opened agent ids.                                                                                                      | Clear site data.                                                             |
 | `OpenAgents_banner_dismissed`        | Home page                          | Whether the welcome banner was dismissed.                                                                                                       | Clear site data.                                                             |
@@ -44,7 +46,7 @@ There are four storage surfaces:
 | `sidebar-category-collapsed-state`   | Sidebar                            | Which catalogue categories are collapsed.                                                                                                       | Clear site data.                                                             |
 | `open-agents-workflows`              | Workflows hook                     | Locally saved custom workflows used when Supabase is not configured.                                                                            | Clear site data.                                                             |
 
-`oa_analytics_update` and `oa_activity_update` are browser event names, not stored keys.
+`oa_analytics_update` and `oa_activity_update` are browser event names, and `open-agents-automation-scheduler` is a cross-tab `BroadcastChannel` name, not stored keys.
 
 ## `sessionStorage` keys
 
@@ -90,3 +92,11 @@ Before sharing a diagnostic export or a marketplace listing, remove pasted secre
 - A record that is unreadable (wrong shape, empty ciphertext, invalid version) is removed on its own and a `CredentialProtectionError` with code `VAULT_RECORD_CORRUPT` is logged once per page load. The log carries the code and the automation id, never key material. That automation then has no key and asks for re-entry.
 - A record with a version newer than this build understands is left untouched and reported with code `VAULT_RECORD_UNSUPPORTED_VERSION` when it is read, so rolling back or running two builds does not lose it.
 - If the whole entry is not a JSON object, it is treated as empty and `VAULT_CORRUPT` is logged; the next saved key replaces it.
+
+## Obsolete entries and versioned cleanup
+
+As Open Agents evolves, renamed or retired storage keys are swept automatically at startup by `cleanupObsoleteStorage()` in `src/lib/storageCleanup.js` when `oa_storage_schema_version` is absent or older than the current schema version:
+
+- **Retired v1 automation and vault records**: `oa_automations_v1`, `oa_automation_runs_v1`, `oa_automation_email_logs_v1`, `oa_encrypted_vault_v1`, `oa_automation_run_locks_v1`, `oa_automations`, `oa_automation_runs`, and `oa_vault`.
+- **Retired legacy preference keys**: `OpenAgents_api_keys`, `OpenAgents_theme`, `OpenAgents_favorites`, `OpenAgents_collections`, `OpenAgents_prompts`, and `OpenAgents_analytics`, as well as any unrecognized `oa_*` or `OpenAgents_*` entries not in the active registry.
+- **Preserved data**: Every active key documented above, legacy plaintext provider keys awaiting first-read migration (`OpenAgents_<provider>_key`), and third-party keys (such as Supabase `sb-<project-ref>-auth-token`) are left untouched.
