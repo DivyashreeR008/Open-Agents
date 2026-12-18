@@ -9,12 +9,16 @@ vi.mock('../lib/useAgentRatings.js', () => ({
 import RunRating from './RunRating'
 
 describe('RunRating without an agent id', () => {
-  it('thanks the reader without recording an anonymous rating', () => {
+  it('disables rating controls and does not record an anonymous rating', () => {
     render(<RunRating agentId="" />)
 
-    fireEvent.click(screen.getByTitle('Good output'))
+    const good = screen.getByTitle('Good output')
+    expect(good).toBeDisabled()
+    expect(screen.getByTitle('Bad output')).toBeDisabled()
 
-    expect(screen.getByText('Thank you for your feedback!')).toBeInTheDocument()
+    fireEvent.click(good)
+
     expect(rateAgent).not.toHaveBeenCalled()
+    expect(screen.queryByText('Thank you for your feedback!')).not.toBeInTheDocument()
   })
 })
