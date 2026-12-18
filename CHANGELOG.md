@@ -24,6 +24,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - The sidebar no longer crashes on an unusable saved category state, and a move message keeps its full time after a second drop (#602).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
+- Workflow failures can retry only the failed step and later steps while reusing finished outputs, and workflows can resume from a chosen step after editing the input; the controls state which steps are reused and which run again (#81).
 - Streaming runs now use the token usage providers report instead of a characters / 4 estimate. OpenAI streams request usage with `stream_options`, the Anthropic, Gemini and OpenRouter usage events are read, and `streamAgent` returns `usage` in the same shape as `runAgent`. Session spend and run history record whether counts were reported or estimated, and the spend views say which runs use estimates (#35).
 
 ### Added
