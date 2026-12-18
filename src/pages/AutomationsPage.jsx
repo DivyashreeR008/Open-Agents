@@ -110,6 +110,7 @@ export default function AutomationsPage() {
   const [editingAutomation, setEditingAutomation] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [missedDismissedAt, setMissedDismissedAt] = useState(readDismissedAt)
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const [notificationBanner, setNotificationBanner] = useState(
     'Notification' in window ? Notification.permission : 'unsupported'
   )
@@ -169,8 +170,12 @@ export default function AutomationsPage() {
   }
 
   const handleToggle = async (id) => {
+    const target = automations.find((item) => item.id === id)
     await toggleAutomation(id)
     reloadData()
+    if (target) {
+      setSelectionAnnouncement(`${target.name} ${target.enabled ? 'paused' : 'resumed'}.`)
+    }
   }
 
   const handleDelete = async (id) => {
@@ -262,6 +267,9 @@ export default function AutomationsPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-8 animate-fade-in pb-16">
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -650,7 +658,10 @@ export default function AutomationsPage() {
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => handleToggle(auto.id)}
+                      aria-label={auto.enabled ? 'Pause Autopilot' : 'Resume Autopilot'}
+                      aria-pressed={Boolean(auto.enabled)}
                       className={`transition-colors ${auto.enabled ? 'text-zinc-900 dark:text-white' : 'text-gray-300 dark:text-gray-600'}`}
                       title={auto.enabled ? 'Pause Autopilot' : 'Resume Autopilot'}
                     >

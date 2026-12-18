@@ -14,6 +14,7 @@ vi.mock('./llmAdapter', () => ({ runAgent: provider.runAgent }))
 vi.mock('./useAnalytics', () => ({ recordAnalyticsRun: analytics.recordAnalyticsRun }))
 vi.mock('./supabase', () => ({ supabase: {}, isSupabaseConfigured: false }))
 
+import { AUTOMATION_MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import {
   createAutomation,
   getAutomation,
@@ -73,7 +74,7 @@ describe('running an automation without usable credentials', () => {
       tokens: 0,
       output: '',
       emailSent: false,
-      error: 'Encrypted API Key is missing. Please edit this automation and re-enter your API key.',
+      error: AUTOMATION_MISSING_API_KEY_MESSAGE,
     })
     expect(getRunsForAutomation(job.id)).toEqual([run])
     expect(getAutomation(job.id)).toMatchObject({ lastRunAt: NOW, nextRunAt: NOW + DAY })

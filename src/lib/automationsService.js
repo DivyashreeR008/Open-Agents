@@ -1,3 +1,4 @@
+import { AUTOMATION_MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import { supabase, isSupabaseConfigured } from './supabase'
 import { runAgent } from './llmAdapter'
 import { recordAnalyticsRun } from './useAnalytics'
@@ -1017,9 +1018,7 @@ export async function runAutomationNow(automationId, options = {}) {
   try {
     const apiKey = await retrieveAutomationKey(automation.id)
     if (!apiKey) {
-      throw new Error(
-        'Encrypted API Key is missing. Please edit this automation and re-enter your API key.'
-      )
+      throw new Error(AUTOMATION_MISSING_API_KEY_MESSAGE)
     }
 
     // Build user message from saved inputs

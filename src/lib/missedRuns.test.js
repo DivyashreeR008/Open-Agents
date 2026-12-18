@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { AUTOMATION_MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import {
   DEFAULT_MISSED_POLICY,
   MAX_CATCH_UP_RUNS,
@@ -220,7 +221,7 @@ describe('history helpers', () => {
       reason: 'no_key',
     })
     expect(noKey.title).toBe('2 runs skipped')
-    expect(noKey.detail).toContain('no API key')
+    expect(noKey.detail).toContain(AUTOMATION_MISSING_API_KEY_MESSAGE)
     expect(describeUnexecutedRun({ status: 'skipped', startedAt: NOW }).detail).toContain(
       'could not start'
     )
