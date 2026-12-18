@@ -6,7 +6,9 @@ describe('resolveAgentModel missing agent definitions', () => {
     expect(resolveAgentModel(null, 'anthropic', null)).toBe(MODEL_MAP.anthropic)
   })
 
-  it('falls back to the provider default when the agent is undefined', () => {
-    expect(resolveAgentModel(undefined, 'gemini', 'not-a-model')).toBe(MODEL_MAP.gemini)
+  it('rejects an explicit unknown model when the agent is undefined', () => {
+    expect(() => resolveAgentModel(undefined, 'gemini', 'not-a-model')).toThrow(
+      /not supported by Google Gemini/
+    )
   })
 })
