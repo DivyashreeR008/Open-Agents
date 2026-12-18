@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import * as Icons from 'lucide-react'
 import { resolveAgentIcon } from '../lib/agentIcons'
+import { getCollectionSize } from '../lib/collectionSize'
 import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
 import { useAgents } from '../lib/useAgents'
 
@@ -177,15 +178,19 @@ export default function Sidebar({ open, onClose }) {
       collectionId: DEFAULT_COLLECTION_ID,
       active: location.pathname === '/agents' && !activeCollectionId,
     },
-    ...customCollections.map((collection) => ({
-      key: collection.id,
-      to: `/agents?collection=${collection.id}`,
-      icon: 'Folder',
-      label: collection.name,
-      count: collection.agentIds.length,
-      collectionId: collection.id,
-      active: location.pathname === '/agents' && activeCollectionId === collection.id,
-    })),
+    ...customCollections.map((collection) => {
+      const size = getCollectionSize(collection, agents)
+      return {
+        key: collection.id,
+        to: `/agents?collection=${collection.id}`,
+        icon: 'Folder',
+        label: collection.name,
+        count: size.storedCount,
+        unavailableCount: size.unavailableCount,
+        collectionId: collection.id,
+        active: location.pathname === '/agents' && activeCollectionId === collection.id,
+      }
+    }),
   ]
 
   return (
@@ -282,6 +287,11 @@ export default function Sidebar({ open, onClose }) {
                 key={entry.key}
                 to={entry.to}
                 onClick={onClose}
+                title={
+                  entry.unavailableCount > 0
+                    ? `${entry.count} saved, ${entry.unavailableCount} unavailable`
+                    : undefined
+                }
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={
                   entry.collectionId
@@ -298,6 +308,9 @@ export default function Sidebar({ open, onClose }) {
                 {entry.count != null && (
                   <span className="ml-auto font-mono text-[10px] tabular-nums opacity-55">
                     {entry.count}
+                    {entry.unavailableCount > 0 && (
+                      <span className="sr-only"> ({entry.unavailableCount} unavailable)</span>
+                    )}
                   </span>
                 )}
               </Link>

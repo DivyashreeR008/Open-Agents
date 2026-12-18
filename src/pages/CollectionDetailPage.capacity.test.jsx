@@ -47,6 +47,8 @@ describe('CollectionDetailPage capacity', () => {
 
     expect(screen.getAllByText('24 / 24')).toHaveLength(2)
     expect(screen.getByText('max-agents:24')).toBeInTheDocument()
-    expect(screen.getByText('runnable agents')).toBeInTheDocument()
+    expect(
+      screen.getByText('runnable agents (stored IDs count toward capacity)')
+    ).toBeInTheDocument()
   })
 })
