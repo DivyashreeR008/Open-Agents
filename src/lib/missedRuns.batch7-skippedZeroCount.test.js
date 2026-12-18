@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { AUTOMATION_MISSING_API_KEY_MESSAGE } from './apiKeyMessages'
 import { describeUnexecutedRun } from './missedRuns'
 
 describe('describeUnexecutedRun zero skipped count', () => {
@@ -11,6 +12,6 @@ describe('describeUnexecutedRun zero skipped count', () => {
     })
 
     expect(copy.title).toBe('1 run skipped')
-    expect(copy.detail).toContain('no API key is stored for this automation')
+    expect(copy.detail).toContain(AUTOMATION_MISSING_API_KEY_MESSAGE)
   })
 })

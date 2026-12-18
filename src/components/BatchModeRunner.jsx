@@ -53,6 +53,7 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
   const [results, setResults] = useState([]) // [{input, status, output, error}]
   const [running, setRunning] = useState(false)
   const [hasRun, setHasRun] = useState(false)
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const fileInputRef = useRef(null)
   const abortControllerRef = useRef(null)
 
@@ -260,7 +261,7 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
                   triggerClassName="h-9"
                 />
               ) : input.type === 'multiselect' ? (
-                <div className="flex flex-wrap gap-2">
+                <div role="group" aria-label={input.label} className="flex flex-wrap gap-2">
                   {input.options?.map((opt) => {
                     const selected = (fixedInputs[input.id] || input.defaultValue || []).includes(
                       opt
@@ -269,13 +270,16 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
                       <button
                         key={opt}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => {
                           const current = fixedInputs[input.id] || input.defaultValue || []
+                          const willSelect = !current.includes(opt)
                           updateFixedInput(
                             input.id,
-                            current.includes(opt)
-                              ? current.filter((o) => o !== opt)
-                              : [...current, opt]
+                            willSelect ? [...current, opt] : current.filter((o) => o !== opt)
+                          )
+                          setSelectionAnnouncement(
+                            `${opt} ${willSelect ? 'selected' : 'deselected'} for ${input.label}.`
                           )
                         }}
                         className={`px-3 py-1.5 text-xs font-medium transition-colors border
@@ -321,6 +325,9 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
       )}
 
       {/* Batch input: paste or upload */}
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
       <div>
         <label className="block text-xs font-medium dark:text-text-secondary text-gray-600 mb-1.5">
           Batch items — one per line, or upload a .csv / .txt file

@@ -57,6 +57,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [showSpendPopup, setShowSpendPopup] = useState(false)
+  const [themeAnnouncement, setThemeAnnouncement] = useState('')
   const themeMenuRef = useRef(null)
   const spendMenuRef = useRef(null)
   const spendToggleRef = useRef(null)
@@ -139,6 +140,8 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
     setThemeMode(mode)
     writeThemeMode(mode)
     setShowThemeMenu(false)
+    const option = THEME_OPTIONS.find((item) => item.value === mode)
+    setThemeAnnouncement(`Theme set to ${option?.label || mode}.`)
   }
 
   const handleSearchClick = () => {
@@ -424,6 +427,9 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
       </header>
 
       <KeyboardShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {themeAnnouncement}
+      </p>
     </>
   )
 }
