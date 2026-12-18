@@ -75,12 +75,28 @@ describe('SuitesPage generation feedback and agent names', () => {
     fireEvent.change(goal, { target: { value: 'Document an API' } })
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Add an API key for openai to generate a suite.'
+      'An API key for OpenAI is missing. Add a key for this provider in the key bar or Settings to continue.'
     )
     fireEvent.keyDown(goal, { key: 'Enter' })
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Add an API key for openai to generate a suite.'
+      'An API key for OpenAI is missing. Add a key for this provider in the key bar or Settings to continue.'
+    )
+    expect(mocks.generateCustomSuite).not.toHaveBeenCalled()
+  })
+
+  it('keeps goal guidance alongside the shared key message when both are missing', () => {
+    mocks.useApiKey.mockReturnValue(apiKeyState({ apiKey: '' }))
+    renderPage()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Enter a goal to generate a suite.')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'An API key for OpenAI is missing. Add a key for this provider in the key bar or Settings to continue.'
+    )
+    fireEvent.keyDown(screen.getByLabelText('Goal for the agent suite'), { key: 'Enter' })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'An API key for OpenAI is missing. Add a key for this provider in the key bar or Settings to continue.'
     )
     expect(mocks.generateCustomSuite).not.toHaveBeenCalled()
   })

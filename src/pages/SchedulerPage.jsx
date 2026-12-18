@@ -59,6 +59,7 @@ export default function SchedulerPage() {
   const [expandedJob, setExpandedJob] = useState(null)
   const [expandedResult, setExpandedResult] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
 
   const handleRequestNotification = () => {
     if (!('Notification' in window)) return
@@ -69,6 +70,9 @@ export default function SchedulerPage() {
 
   return (
     <div className="max-w-3xl mx-auto animate-fade-in">
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -137,7 +141,15 @@ export default function SchedulerPage() {
                 <div className="flex items-center gap-3 p-4">
                   {/* Toggle */}
                   <button
-                    onClick={() => toggleJob(job.id)}
+                    type="button"
+                    onClick={() => {
+                      toggleJob(job.id)
+                      setSelectionAnnouncement(
+                        `${job.label} ${job.enabled ? 'disabled' : 'enabled'}.`
+                      )
+                    }}
+                    aria-label={job.enabled ? 'Disable' : 'Enable'}
+                    aria-pressed={Boolean(job.enabled)}
                     className={`flex-shrink-0 transition-colors ${job.enabled ? 'text-zinc-900 dark:text-white' : 'dark:text-text-muted text-gray-300'}`}
                     title={job.enabled ? 'Disable' : 'Enable'}
                   >
@@ -192,7 +204,10 @@ export default function SchedulerPage() {
 
                     {/* Expand results */}
                     <button
+                      type="button"
                       onClick={() => setExpandedJob(isExpanded ? null : job.id)}
+                      aria-label="View results"
+                      aria-expanded={isExpanded}
                       title="View results"
                       className="p-1.5 dark:hover:bg-surface-hover hover:bg-gray-100 transition-colors dark:text-text-secondary text-gray-500"
                     >
@@ -291,7 +306,9 @@ function ResultCard({ result, expanded, onToggle, onDelete }) {
           {durationLabel ? ` · ${durationLabel}` : ''}
         </span>
         <button
+          type="button"
           onClick={onToggle}
+          aria-expanded={expanded}
           className="text-[10px] text-zinc-900 dark:text-white hover:underline"
         >
           {expanded ? 'Hide' : 'View'}

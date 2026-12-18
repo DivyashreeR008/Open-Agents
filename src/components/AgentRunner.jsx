@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { MISSING_API_KEY_MESSAGE } from '../lib/apiKeyMessages'
 import { recordAnalyticsRun } from '../lib/useAnalytics'
 import { useNavigate, Link } from 'react-router-dom'
 import CustomSelect from './CustomSelect'
@@ -116,6 +117,7 @@ export default function AgentRunner({ agent }) {
   const [historyPanelOpen, setHistoryPanelOpen] = useState(false)
   const [historyNotice, setHistoryNotice] = useState(null)
   const [viewMode, setViewMode] = useState('code')
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const { savePrompt } = usePromptHistory()
   const { addJob } = useScheduler({ autoRun: false })
   const { addRun } = useSessionSpend()
@@ -248,14 +250,21 @@ export default function AgentRunner({ agent }) {
     return Math.ceil(text.length / 4)
   }
 
-  const toggleMultiselect = (id, option) => {
+  const toggleMultiselect = (id, option, label) => {
+    const current = inputs[id] || []
+    const willSelect = !current.includes(option)
     setInputs((prev) => {
-      const current = prev[id] || []
+      const prevList = prev[id] || []
       return {
         ...prev,
-        [id]: current.includes(option) ? current.filter((o) => o !== option) : [...current, option],
+        [id]: prevList.includes(option)
+          ? prevList.filter((o) => o !== option)
+          : [...prevList, option],
       }
     })
+    setSelectionAnnouncement(
+      `${option} ${willSelect ? 'selected' : 'deselected'}${label ? ` for ${label}` : ''}.`
+    )
   }
 
   const buildUserMessage = () => {
@@ -611,9 +620,18 @@ export default function AgentRunner({ agent }) {
       </div>
 
       {/* Code / Preview Toggle */}
-      <div className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200">
+      <div
+        role="group"
+        aria-label="View mode"
+        className="flex items-center gap-1 mb-4 p-1 w-fit dark:bg-surface-input bg-gray-100 border dark:border-border border-gray-200"
+      >
         <button
-          onClick={() => setViewMode('code')}
+          type="button"
+          aria-pressed={viewMode === 'code'}
+          onClick={() => {
+            setViewMode('code')
+            setSelectionAnnouncement('Code view selected.')
+          }}
           className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
             viewMode === 'code'
               ? 'bg-black dark:bg-white text-white dark:text-black '
@@ -623,7 +641,12 @@ export default function AgentRunner({ agent }) {
           Code
         </button>
         <button
-          onClick={() => setViewMode('preview')}
+          type="button"
+          aria-pressed={viewMode === 'preview'}
+          onClick={() => {
+            setViewMode('preview')
+            setSelectionAnnouncement('Preview view selected.')
+          }}
           className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
             viewMode === 'preview'
               ? 'bg-black dark:bg-white text-white dark:text-black '
@@ -633,6 +656,9 @@ export default function AgentRunner({ agent }) {
           Preview
         </button>
       </div>
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
 
       {viewMode === 'preview' ? (
         <AgentPreviewPanel agent={agent} />
@@ -666,7 +692,13 @@ export default function AgentRunner({ agent }) {
           {supportsBatchMode && (
             <div className="flex items-center gap-2 mb-4">
               <button
-                onClick={() => setBatchMode((prev) => !prev)}
+                type="button"
+                aria-pressed={batchMode}
+                onClick={() => {
+                  const next = !batchMode
+                  setBatchMode(next)
+                  setSelectionAnnouncement(next ? 'Batch mode enabled.' : 'Batch mode exited.')
+                }}
                 title="Run this agent across multiple inputs at once"
                 className={`flex items-center gap-2 h-8 px-3 text-sm font-semibold
               transition-colors duration-200
@@ -827,13 +859,15 @@ export default function AgentRunner({ agent }) {
                     )}
 
                     {input.type === 'multiselect' && (
-                      <div className="flex flex-wrap gap-2">
+                      <div role="group" aria-label={input.label} className="flex flex-wrap gap-2">
                         {input.options?.map((opt) => {
                           const selected = (inputs[input.id] || []).includes(opt)
                           return (
                             <button
                               key={opt}
-                              onClick={() => toggleMultiselect(input.id, opt)}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => toggleMultiselect(input.id, opt, input.label)}
                               className={`px-3 py-1.5 text-xs font-medium transition-colors border
                         ${
                           selected
@@ -1030,7 +1064,7 @@ export default function AgentRunner({ agent }) {
                   <div className="px-4 pb-4 animate-fade-in">
                     {!apiKey && (
                       <p className="text-xs dark:text-text-muted text-gray-400 mb-3">
-                        Add an API key above to analyse models.
+                        {MISSING_API_KEY_MESSAGE}
                       </p>
                     )}
                     {apiKey && !modelRecommendation && !analyserLoading && (

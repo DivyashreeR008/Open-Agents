@@ -4,6 +4,7 @@ import * as Icons from 'lucide-react'
 import { resolveAgentIcon } from '../lib/agentIcons'
 import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
 import { useAgents } from '../lib/useAgents'
+import { CATEGORIES } from '../agents/categories'
 
 const SIDEBAR_CATEGORY_STORAGE_KEY = 'sidebar-category-collapsed-state'
 const SIDEBAR_CATEGORY_AGENT_LIMIT = 12
@@ -123,6 +124,15 @@ export default function Sidebar({ open, onClose }) {
     Object.values(cats).forEach((categoryAgents) => {
       categoryAgents.sort((a, b) => a.name.localeCompare(b.name))
     })
+
+    const isUnfiltered = !effectiveQuery && !effectiveCategory && !effectiveProvider
+    const usesCanonical =
+      agents.length === 0 || agents.some((agent) => CATEGORIES.includes(agent.category))
+    if (isUnfiltered && usesCanonical) {
+      CATEGORIES.forEach((cat) => {
+        if (!cats[cat]) cats[cat] = []
+      })
+    }
 
     return {
       filteredAgents: filtered,
@@ -282,6 +292,7 @@ export default function Sidebar({ open, onClose }) {
                 key={entry.key}
                 to={entry.to}
                 onClick={onClose}
+                aria-current={isActive ? 'page' : undefined}
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={
                   entry.collectionId
@@ -384,6 +395,7 @@ export default function Sidebar({ open, onClose }) {
                     onClick={() => toggleCategory(category)}
                     aria-expanded={isCategoryExpanded}
                     aria-controls={`sidebar-category-panel-${index}`}
+                    aria-current={isActiveCategory ? 'true' : undefined}
                     className={`rail-link w-full ${
                       isActiveCategory ? 'text-black dark:text-white' : ''
                     }`}

@@ -65,6 +65,7 @@ export default function SuiteWizard({ suite, onBack }) {
   const [tagCounts, setTagCounts] = useState({})
   const [answeredCount, setAnsweredCount] = useState(0)
   const [showResults, setShowResults] = useState(false)
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -138,10 +139,12 @@ export default function SuiteWizard({ suite, onBack }) {
 
   const handleBack = () => {
     if (step > 0) {
+      setSelectionAnnouncement('')
       setStep((s) => s - 1)
     }
   }
   const advance = () => {
+    setSelectionAnnouncement('')
     if (step + 1 >= questions.length) {
       setShowResults(true)
     } else {
@@ -395,16 +398,23 @@ export default function SuiteWizard({ suite, onBack }) {
           No answer options are available for this question. Skip it to continue.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+        <div
+          role="group"
+          aria-label={question?.question || 'Answer options'}
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8"
+        >
           {options.map((opt, idx) => (
             <button
               key={idx}
+              type="button"
               data-option="true"
               data-index={idx}
+              aria-pressed={answers[step] === idx}
               onClick={() => {
                 const updated = [...answers]
                 updated[step] = idx
                 setAnswers(updated)
+                setSelectionAnnouncement(`Selected: ${opt?.label || 'Untitled option'}.`)
               }}
               className={`text-left px-4 py-3.5 border text-sm font-medium transition-all duration-150
               ${
@@ -418,6 +428,10 @@ export default function SuiteWizard({ suite, onBack }) {
           ))}
         </div>
       )}
+
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {selectionAnnouncement}
+      </p>
 
       {/* Footer controls */}
       <div className="flex items-center justify-between">

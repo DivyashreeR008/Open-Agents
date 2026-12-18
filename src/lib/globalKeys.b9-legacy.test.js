@@ -43,4 +43,29 @@ describe('legacy session key expiry', () => {
     expect(sessionStorage.getItem(SESSION_KEY)).toBe('   ')
     expect(getAvailableProviders()).toEqual([])
   })
+
+  it('deletes an empty legacy localStorage value without creating a session entry', () => {
+    localStorage.setItem(SESSION_KEY, '')
+
+    expect(getGlobalKeys().openai).toBe('')
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull()
+    expect(sessionStorage.getItem(SESSION_KEY)).toBeNull()
+  })
+
+  it('removes legacy localStorage entries when clearing one key or all keys', async () => {
+    const { clearGlobalKey, clearAllGlobalKeys } = await import('./globalKeys')
+    localStorage.setItem('OpenAgents_openai_key', 'legacy-openai')
+    localStorage.setItem('OpenAgents_anthropic_key', 'legacy-anthropic')
+    localStorage.setItem('OpenAgents_default_provider', 'anthropic')
+
+    clearGlobalKey('openai')
+    expect(localStorage.getItem('OpenAgents_openai_key')).toBeNull()
+    expect(localStorage.getItem('OpenAgents_anthropic_key')).toBe('legacy-anthropic')
+
+    clearAllGlobalKeys()
+    expect(localStorage.getItem('OpenAgents_anthropic_key')).toBeNull()
+    expect(localStorage.getItem('OpenAgents_default_provider')).toBeNull()
+    expect(sessionStorage.getItem('OpenAgents_openai_key')).toBeNull()
+    expect(sessionStorage.getItem('OpenAgents_anthropic_key')).toBeNull()
+  })
 })

@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Layers,
 } from 'lucide-react'
+import { missingModalApiKeyMessage } from '../lib/apiKeyMessages'
 import { SCHEDULE_PRESETS, createAutomation, updateAutomation } from '../lib/automationsService'
 import {
   DEFAULT_MISSED_POLICY,
@@ -74,6 +75,7 @@ export default function CreateAutomationModal({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [searchAgent, setSearchAgent] = useState('')
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
 
   // Default to the first agent once the shared list has loaded
   useEffect(() => {
@@ -107,14 +109,19 @@ export default function CreateAutomationModal({
     setInputs((prev) => ({ ...prev, [id]: val }))
   }
 
-  const handleToggleMultiselect = (id, opt) => {
+  const handleToggleMultiselect = (id, opt, label) => {
+    const cur = inputs[id] || []
+    const willSelect = !cur.includes(opt)
     setInputs((prev) => {
-      const cur = prev[id] || []
+      const prevList = prev[id] || []
       return {
         ...prev,
-        [id]: cur.includes(opt) ? cur.filter((o) => o !== opt) : [...cur, opt],
+        [id]: prevList.includes(opt) ? prevList.filter((o) => o !== opt) : [...prevList, opt],
       }
     })
+    setSelectionAnnouncement(
+      `${opt} ${willSelect ? 'selected' : 'deselected'}${label ? ` for ${label}` : ''}.`
+    )
   }
 
   const handleSubmit = async (e) => {
@@ -137,7 +144,7 @@ export default function CreateAutomationModal({
       initialData?.hasKey && initialData?.provider === provider
     )
     if (!apiKey.trim() && !hasSavedKeyForProvider) {
-      setError(`Enter a ${providerLabel} API key to run background automations.`)
+      setError(missingKeyMessage)
       return
     }
     if (!optInEncryptedConsent) {
@@ -213,6 +220,7 @@ export default function CreateAutomationModal({
     { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini', openrouter: 'OpenRouter' }[
       provider
     ] || provider
+  const missingKeyMessage = missingModalApiKeyMessage(providerLabel)
   const hasSavedKeyForProvider = Boolean(initialData?.hasKey && initialData?.provider === provider)
 
   return (
@@ -264,8 +272,14 @@ export default function CreateAutomationModal({
           onSubmit={handleSubmit}
           className="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar"
         >
+          <p aria-live="polite" aria-atomic="true" className="sr-only">
+            {selectionAnnouncement}
+          </p>
           {error && (
-            <div className="flex items-center gap-2 p-3 text-xs bg-zinc-500/10 border border-zinc-500/20 text-zinc-500">
+            <div
+              role="alert"
+              className="flex items-center gap-2 p-3 text-xs bg-zinc-500/10 border border-zinc-500/20 text-zinc-500"
+            >
               <AlertCircle size={15} className="shrink-0" />
               <span>{error}</span>
             </div>
@@ -301,12 +315,20 @@ export default function CreateAutomationModal({
                     aria-label="Search agents"
                     className="w-full h-9 px-3 text-xs dark:bg-surface-hover dark:border-border/60 bg-gray-100 border border-gray-200 outline-none"
                   />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-1 border dark:border-border/60 border-gray-200">
+                  <div
+                    role="group"
+                    aria-label="Select AI agent"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-1 border dark:border-border/60 border-gray-200"
+                  >
                     {visibleAgents.map((a) => (
                       <button
                         type="button"
                         key={a.id}
-                        onClick={() => setSelectedAgentId(a.id)}
+                        aria-pressed={selectedAgentId === a.id}
+                        onClick={() => {
+                          setSelectedAgentId(a.id)
+                          setSelectionAnnouncement(`Selected agent: ${a.name}.`)
+                        }}
                         className={`p-2.5 text-left text-xs transition-colors border flex items-start justify-between gap-2
                           ${
                             selectedAgentId === a.id
@@ -395,14 +417,19 @@ export default function CreateAutomationModal({
                         className="w-full p-2.5 text-xs font-mono dark:bg-surface-input dark:border-border bg-gray-50 border border-gray-200 outline-none focus:ring-1 focus:ring-zinc-500/40"
                       />
                     ) : inp.type === 'multiselect' ? (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
+                      <div
+                        role="group"
+                        aria-label={inp.label}
+                        className="flex flex-wrap gap-1.5 pt-1"
+                      >
                         {inp.options?.map((opt) => {
                           const isSel = (inputs[inp.id] || []).includes(opt)
                           return (
                             <button
                               type="button"
                               key={opt}
-                              onClick={() => handleToggleMultiselect(inp.id, opt)}
+                              aria-pressed={isSel}
+                              onClick={() => handleToggleMultiselect(inp.id, opt, inp.label)}
                               className={`px-2.5 py-1 text-xs font-medium border transition-colors ${
                                 isSel
                                   ? 'bg-zinc-500/15 text-zinc-900 dark:text-white border-zinc-500/40 font-semibold'
@@ -436,12 +463,20 @@ export default function CreateAutomationModal({
             <label className="block text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-300">
               Recurring Autopilot Interval
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div
+              role="group"
+              aria-label="Recurring autopilot interval"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            >
               {SCHEDULE_PRESETS.map((preset) => (
                 <button
                   type="button"
                   key={preset.value}
-                  onClick={() => setSchedule(preset.value)}
+                  aria-pressed={schedule === preset.value}
+                  onClick={() => {
+                    setSchedule(preset.value)
+                    setSelectionAnnouncement(`Schedule set to ${preset.label}.`)
+                  }}
                   className={`p-3 border text-left transition-colors relative
                     ${
                       schedule === preset.value
@@ -582,7 +617,7 @@ export default function CreateAutomationModal({
                 ? `A saved ${providerLabel} key will be reused for this automation.`
                 : apiKey.trim()
                   ? `This automation will use the ${providerLabel} key shown above.`
-                  : `No ${providerLabel} key is available. Add one here before creating the automation.`}
+                  : missingKeyMessage}
             </p>
 
             <label className="flex items-start gap-2 cursor-pointer pt-1">

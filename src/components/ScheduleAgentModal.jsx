@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { X, Clock, Zap, AlertCircle, ShieldCheck, Mail, Lock } from 'lucide-react'
+import { missingModalApiKeyMessage } from '../lib/apiKeyMessages'
 import { SCHEDULE_PRESETS, createAutomation } from '../lib/automationsService'
 import { MODEL_MAP, getModelValidationError, getProviderModels } from '../lib/resolveAgentModel'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
@@ -29,6 +30,7 @@ export default function ScheduleAgentModal({
   const [error, setError] = useState('')
   const [emailError, setEmailError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const panelRef = useRef(null)
   const nameId = useId()
   const modelId = useId()
@@ -66,7 +68,7 @@ export default function ScheduleAgentModal({
       return
     }
     if (!keyOverride.trim()) {
-      setError('An API key is required to run scheduled jobs.')
+      setError(missingModalApiKeyMessage(provider))
       return
     }
     if (!optInConsent) {
@@ -200,12 +202,15 @@ export default function ScheduleAgentModal({
             <label className="block text-xs font-semibold dark:text-text-secondary text-gray-600 mb-1">
               Run Frequency
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div role="group" aria-label="Run frequency" className="grid grid-cols-3 gap-2">
               {SCHEDULE_PRESETS.map((opt) => (
                 <button
                   type="button"
                   key={opt.value}
-                  onClick={() => setSchedule(opt.value)}
+                  onClick={() => {
+                    setSchedule(opt.value)
+                    setSelectionAnnouncement(`Run frequency set to ${opt.label}.`)
+                  }}
                   aria-pressed={schedule === opt.value}
                   className={`py-2 text-xs font-medium border transition-colors
                     ${
@@ -218,6 +223,9 @@ export default function ScheduleAgentModal({
                 </button>
               ))}
             </div>
+            <p aria-live="polite" aria-atomic="true" className="sr-only">
+              {selectionAnnouncement}
+            </p>
           </div>
 
           {/* Model */}

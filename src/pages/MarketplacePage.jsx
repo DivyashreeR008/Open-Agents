@@ -654,6 +654,21 @@ export default function MarketplacePage() {
     setUserVotes(loadUserVotes())
   }, [])
 
+  const searchMatchedListings = useMemo(
+    () => filterListings(listings, { search, category: '' }),
+    [listings, search]
+  )
+
+  const marketplaceCategoryCounts = useMemo(() => {
+    const counts = {}
+    searchMatchedListings.forEach((listing) => {
+      if (listing.category) {
+        counts[listing.category] = (counts[listing.category] || 0) + 1
+      }
+    })
+    return counts
+  }, [searchMatchedListings])
+
   const visible = useMemo(
     () => sortListings(filterListings(listings, { search, category }), sortOrder),
     [listings, search, category, sortOrder]
@@ -798,10 +813,10 @@ export default function MarketplacePage() {
           aria-label="Filter by category"
           className={inputClass}
         >
-          <option value="">All categories</option>
+          <option value="">All categories ({searchMatchedListings.length})</option>
           {MARKETPLACE_CATEGORIES.map((c) => (
             <option key={c} value={c}>
-              {c}
+              {c} ({marketplaceCategoryCounts[c] || 0})
             </option>
           ))}
         </select>
