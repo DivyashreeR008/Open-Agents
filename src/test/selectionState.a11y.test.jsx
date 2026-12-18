@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
       id: 'alpha',
       name: 'Alpha Agent',
       description: 'Writes clear summaries',
-      category: 'Writing',
+      category: 'Content Writing',
       provider: 'openai',
       icon: 'PenLine',
       outputType: 'markdown',
@@ -361,7 +361,7 @@ describe('Selection, current, and pressed states (#353)', () => {
 
     expect(writingChip).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(writingChip)
-    expect(getLiveText(container)).toContain('Filtered by category Writing.')
+    expect(getLiveText(container)).toContain('Filtered by category Content Writing.')
 
     expect(openAiChip).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(openAiChip)
