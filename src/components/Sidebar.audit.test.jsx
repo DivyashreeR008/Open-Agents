@@ -52,8 +52,8 @@ const drop = (target, agentId) =>
 beforeEach(() => {
   localStorage.clear()
   state.agents = [
-    agent('zed', 'Zed', 'Writing'),
-    agent('amy', 'Amy', 'Writing'),
+    agent('zed', 'Zed', 'Content Writing'),
+    agent('amy', 'Amy', 'Content Writing'),
     agent('lab-1', 'Beta', 'Research', 'Reads papers'),
   ]
   state.move = vi.fn(() => ({ ok: true }))
@@ -109,23 +109,23 @@ describe('Sidebar categories', () => {
   })
 
   it('restores the saved state and writes each toggle', () => {
-    localStorage.setItem(KEY, JSON.stringify({ Writing: false }))
+    localStorage.setItem(KEY, JSON.stringify({ 'Content Writing': false }))
     mount()
     expect(category('Writing')).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(category('Writing'))
-    expect(JSON.parse(localStorage.getItem(KEY))).toEqual({ Writing: true })
+    expect(JSON.parse(localStorage.getItem(KEY))).toEqual({ 'Content Writing': true })
   })
 
   it('sorts categories and the agents inside them', () => {
-    localStorage.setItem(KEY, JSON.stringify({ Writing: false }))
+    localStorage.setItem(KEY, JSON.stringify({ 'Content Writing': false }))
     mount()
-    const names = screen.getAllByRole('button', { name: /Writing|Research/ })
-    expect(names[0]).toHaveTextContent('Research')
-    expect(names[1]).toHaveTextContent('Writing')
-    const links = screen.getAllByTitle(/· Writing/)
+    const names = screen.getAllByRole('button', { name: /Content Writing|Research/ })
+    expect(names[0]).toHaveTextContent('Content Writing')
+    expect(names[1]).toHaveTextContent('Research')
+    const links = screen.getAllByTitle(/· Content Writing/)
     expect(links.map((link) => link.getAttribute('title'))).toEqual([
-      'Amy · Writing',
-      'Zed · Writing',
+      'Amy · Content Writing',
+      'Zed · Content Writing',
     ])
   })
 
@@ -153,7 +153,7 @@ describe('Sidebar search', () => {
     mount()
     search(query)
     expect(screen.getByTitle('Beta · Research')).toBeInTheDocument()
-    expect(screen.queryByTitle('Amy · Writing')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Amy · Content Writing')).not.toBeInTheDocument()
   })
 
   it('caps results and links to the encoded search only past the limit', () => {

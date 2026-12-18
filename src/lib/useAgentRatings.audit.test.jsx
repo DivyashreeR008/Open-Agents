@@ -21,14 +21,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('rating arithmetic', () => {
-  it.each(['up', 'down'])('records %s once and removes it on the second click', (value) => {
+  it.each(['up', 'down'])('records %s once and keeps it on a repeated click', (value) => {
     const hook = mount()
     rate(hook, value)
     expect(info(hook)).toMatchObject({ [value]: 1, total: 1 })
     expect(hook.result.current.getUserVote('a1')).toBe(value)
     rate(hook, value)
-    expect(info(hook)).toMatchObject({ up: 0, down: 0, total: 0, percentage: 0 })
-    expect(hook.result.current.getUserVote('a1')).toBeNull()
+    expect(info(hook)).toMatchObject({ [value]: 1, total: 1 })
+    expect(hook.result.current.getUserVote('a1')).toBe(value)
   })
 
   it.each([
