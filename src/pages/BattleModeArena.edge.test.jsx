@@ -78,7 +78,9 @@ describe('BattleModeArena navigation and prompt copying', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy OpenRouter prompt' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2))
-    expect(screen.getByRole('status')).toHaveTextContent('OpenRouter prompt copied to clipboard.')
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('OpenRouter prompt copied to clipboard.')
+    )
   })
 
   it('aborts every in-flight request when the arena unmounts', async () => {

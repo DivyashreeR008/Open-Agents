@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { MAX_AGENTS_PER_COLLECTION } from '../../lib/useCollections'
+import { getCollectionSize } from '../../lib/collectionSize'
 import { useProgressiveList } from '../../lib/useProgressiveList'
 
 function getMutationError(result, fallback) {
@@ -21,11 +22,12 @@ export default function CollectionAgentPicker({
 }) {
   const [searchQuery, setSearchQuery] = useState('')
   const [feedback, setFeedback] = useState('')
+  const collectionSize = useMemo(() => getCollectionSize(collection, agents), [collection, agents])
   const selectedIds = useMemo(
     () => new Set((collection?.agentIds || []).filter(Boolean)),
     [collection]
   )
-  const selectedCount = selectedIds.size
+  const selectedCount = collectionSize.storedCount
   const isFull = selectedCount >= maxAgents
 
   const filteredAgents = useMemo(() => {
@@ -91,6 +93,16 @@ export default function CollectionAgentPicker({
           {selectedCount} / {maxAgents} agents
         </div>
       </div>
+
+      {collectionSize.unavailableCount > 0 && (
+        <p className="mt-3 border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm text-zinc-800 dark:border-zinc-500/30 dark:bg-zinc-500/10 dark:text-zinc-200">
+          {collectionSize.unavailableCount} saved{' '}
+          {collectionSize.unavailableCount === 1 ? 'ID no longer matches' : 'IDs no longer match'} a
+          catalogue agent.{' '}
+          {collectionSize.unavailableCount === 1 ? 'It still counts' : 'They still count'} toward
+          the {maxAgents}-agent capacity until removed.
+        </p>
+      )}
 
       <label className="mt-4 flex items-center gap-2 border border-gray-200 bg-gray-50 px-3 py-2 dark:border-border dark:bg-surface-input">
         <Search size={16} className="text-gray-400" aria-hidden="true" />
