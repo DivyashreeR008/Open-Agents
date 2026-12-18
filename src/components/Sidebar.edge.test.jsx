@@ -8,7 +8,7 @@ const agents = [
     id: 'alpha',
     name: 'Alpha',
     description: 'Writes briefs',
-    category: 'Writing',
+    category: 'Content Writing',
     icon: 'PenLine',
   },
   { id: 'beta', name: 'Beta', description: 'Reads papers', category: 'Research', icon: 'Search' },
@@ -60,6 +60,8 @@ describe('Sidebar search and category state edges', () => {
 
     expect(category).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Alpha')).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(COLLAPSED_KEY))).toMatchObject({ Writing: false })
+    expect(JSON.parse(localStorage.getItem(COLLAPSED_KEY))).toMatchObject({
+      'Content Writing': false,
+    })
   })
 })
