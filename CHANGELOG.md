@@ -19,6 +19,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- A runner input shows one token estimate instead of two different numbers for the same text: the characters-divided-by-four figure is gone, and the remaining estimate says which text it covers. Request totals stay in the cost estimate, and reported provider usage is still labelled separately (#7).
 - With the app open in more than one tab, a scheduled automation runs once: only one tab checks the schedule at a time (Web Locks API, with a renewed localStorage lease where it is missing), and each automation is read again from storage just before it is checked, so a run or an edit made in another tab is respected (#107).
 - The create/edit automation dialog is now a labelled modal dialog: focus moves in when it opens, stays inside, Escape closes it and focus returns to the control that opened it; its email toggle now has a name. Tests cover both scheduling dialogs (#97).
 - Standardize missing API key messages and show where to add or re-enter the key (#2687).
