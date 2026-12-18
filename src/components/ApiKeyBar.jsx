@@ -3,7 +3,11 @@ import { useState, useEffect, useRef } from 'react'
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import CustomSelect from './CustomSelect'
-import { MODELS } from '../lib/resolveAgentModel'
+import {
+  getProviderModels,
+  registerProviderModels,
+  resetProviderModels,
+} from '../lib/resolveAgentModel'
 import ApiKeyInfo from './ApiKeyInfo'
 import openaiLogo from '../assets/openai.svg'
 import anthropicLogo from '../assets/anthropic.svg'
@@ -40,17 +44,17 @@ function ProviderIcon({ provider, label }) {
 
   if (logo) {
     return (
-    <img
-  src={logo}
-  alt={`${label} logo`}
-  width="16"
-  height="16"
-  className={
-    provider === 'openrouter'
-      ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
-      : 'w-4 h-4 flex-shrink-0'
-  }
-/>
+      <img
+        src={logo}
+        alt={`${label} logo`}
+        width="16"
+        height="16"
+        className={
+          provider === 'openrouter'
+            ? 'w-4 h-4 flex-shrink-0 invert dark:invert-0'
+            : 'w-4 h-4 flex-shrink-0'
+        }
+      />
     )
   }
 
@@ -115,6 +119,7 @@ export default function ApiKeyBar({
 
   useEffect(() => {
     if (provider !== 'gemini' || !apiKey?.trim()) {
+      resetProviderModels('gemini')
       setGeminiModels([])
       setGeminiError(null)
       return
@@ -127,10 +132,15 @@ export default function ApiKeyBar({
       try {
         const models = await fetchGeminiModels(apiKey)
         if (stale) return
-        setGeminiModels(models)
-        if (models.length > 0) setModel(models[0].value)
+        const knownModels = registerProviderModels('gemini', models)
+        const firstModel = Array.isArray(models)
+          ? models.find((model) => typeof model?.value === 'string' && model.value.trim())
+          : null
+        setGeminiModels(Array.isArray(models) && models.length > 0 ? knownModels : [])
+        if (firstModel) setModel(firstModel.value.trim())
       } catch {
         if (stale) return
+        resetProviderModels('gemini')
         setGeminiError('Could not load Gemini models. Check your API key.')
         setGeminiModels([])
       } finally {
@@ -140,6 +150,7 @@ export default function ApiKeyBar({
     return () => {
       stale = true
       clearTimeout(timer)
+      resetProviderModels('gemini')
       setGeminiLoading(false)
     }
   }, [provider, apiKey])
@@ -160,7 +171,7 @@ export default function ApiKeyBar({
     ),
   }))
 
-  const availableModels = provider === 'gemini' ? geminiModels : MODELS[provider] || []
+  const availableModels = provider === 'gemini' ? geminiModels : getProviderModels(provider)
 
   useKeyboardShortcuts({
     'Alt+1': () => {

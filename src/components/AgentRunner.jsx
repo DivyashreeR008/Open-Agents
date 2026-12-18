@@ -45,7 +45,12 @@ import { streamAgent } from '../lib/llmAdapter'
 import { analyseModels } from '../lib/modelAnalyser'
 import { useHistory } from '../lib/useHistory'
 import AgentActivity from './AgentActivity'
-import { resolveAgentModel, MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
+import {
+  resolveAgentModel,
+  MODEL_MAP,
+  getModelValidationError,
+  getProviderModels,
+} from '../lib/resolveAgentModel'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useTimedState } from '../lib/useTimedState'
 import { useOnlineStatus } from '../lib/useOnlineStatus'
@@ -78,6 +83,7 @@ export default function AgentRunner({ agent }) {
   const { isOffline } = useOnlineStatus()
   const { provider, setProvider, apiKey, setApiKey, saveForSession, setSaveForSession } =
     useApiKey()
+  const resolvedProvider = agent.provider === 'any' ? provider : agent.provider
 
   const { saveRun } = useHistory()
   const navigate = useNavigate()
@@ -91,7 +97,10 @@ export default function AgentRunner({ agent }) {
   const [loading, setLoading] = useState(false)
   const [duration, setDuration] = useState(null)
   const [lastRunId, setLastRunId] = useState(null)
-  const [selectedModel, setSelectedModel] = useState(MODEL_MAP[provider] || MODEL_MAP.openai)
+  const [selectedModel, setSelectedModel] = useState(
+    MODEL_MAP[resolvedProvider] || MODEL_MAP.openai
+  )
+  const modelValidationError = getModelValidationError(resolvedProvider, selectedModel)
   const [versionHistory, setVersionHistory] = useState([])
   const [playgroundOpen, setPlaygroundOpen] = useState(false)
   const [customPrompt, setCustomPrompt] = useState(agent.systemPrompt)
@@ -158,8 +167,8 @@ export default function AgentRunner({ agent }) {
   })
 
   useEffect(() => {
-    setSelectedModel(MODEL_MAP[provider] || MODEL_MAP.openai)
-  }, [provider])
+    setSelectedModel(MODEL_MAP[resolvedProvider] || MODEL_MAP.openai)
+  }, [resolvedProvider])
 
   useEffect(() => {
     cancelActiveRun()
@@ -272,6 +281,7 @@ export default function AgentRunner({ agent }) {
   }
 
   const canRun = () => {
+    if (modelValidationError) return false
     if (!apiKey) return false
     return hasRequiredInputs()
   }
@@ -301,6 +311,9 @@ export default function AgentRunner({ agent }) {
   }, [])
 
   const handleRun = async () => {
+    // Reject an unknown explicit model before anything is sent to a provider.
+    if (modelValidationError) return
+
     setLoading(true)
     setError(null)
     setOutput(null)
@@ -332,7 +345,7 @@ export default function AgentRunner({ agent }) {
     const controller = new AbortController()
     abortControllerRef.current = controller
     try {
-      const actualProvider = agent.provider === 'any' ? provider : agent.provider
+      const actualProvider = resolvedProvider
       const model = resolveAgentModel(agent, actualProvider, selectedModel)
 
       const result = await streamAgent({
@@ -638,6 +651,17 @@ export default function AgentRunner({ agent }) {
             setModel={setSelectedModel}
             apiKeyInputRef={apiKeyInputRef}
           />
+
+          {modelValidationError && (
+            <div
+              id="model-selection-error"
+              role="alert"
+              className="mb-4 flex items-start gap-2 border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+            >
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <p>{modelValidationError}</p>
+            </div>
+          )}
 
           {supportsBatchMode && (
             <div className="flex items-center gap-2 mb-4">
@@ -1058,7 +1082,14 @@ export default function AgentRunner({ agent }) {
                   <button
                     onClick={handleRun}
                     disabled={!canRun() || isOffline}
-                    title={isOffline ? 'Reconnect to the internet to run live AI agents.' : undefined}
+                    aria-describedby={modelValidationError ? 'model-selection-error' : undefined}
+                    title={
+                      modelValidationError
+                        ? modelValidationError
+                        : isOffline
+                          ? 'Reconnect to the internet to run live AI agents.'
+                          : undefined
+                    }
                     className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
                   >
                     <Zap size={16} />
@@ -1276,7 +1307,7 @@ export default function AgentRunner({ agent }) {
                           label="Model"
                           value={selectedModel}
                           onChange={setSelectedModel}
-                          options={MODELS[provider] || []}
+                          options={getProviderModels(resolvedProvider)}
                         />
 
                         <button
@@ -1284,7 +1315,8 @@ export default function AgentRunner({ agent }) {
                             setShowModelSwitcher(false)
                             await handleRun()
                           }}
-                          className="h-8 px-3 bg-black dark:bg-white text-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200"
+                          disabled={Boolean(modelValidationError) || loading}
+                          className="h-8 px-3 bg-black dark:bg-white text-white dark:text-black hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           Run Again
                         </button>
