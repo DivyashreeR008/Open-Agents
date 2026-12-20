@@ -565,7 +565,7 @@ export default function HomePage() {
                 <button
                   onClick={() => setSearchQuery('')}
                   className="absolute inset-y-0 right-2 flex items-center px-1 text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
-                  aria-label="Clear search"
+                  aria-label="Clear search input"
                 >
                   <X size={14} />
                 </button>
@@ -815,7 +815,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setSearchQuery('')}
                     className="btn-secondary h-7 text-[11px]"
-                    aria-label="Clear search query from results"
+                    aria-label="Clear search"
                   >
                     Clear search
                   </button>
