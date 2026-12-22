@@ -27,6 +27,10 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
 - Streaming runs now use the token usage providers report instead of a characters / 4 estimate. OpenAI streams request usage with `stream_options`, the Anthropic, Gemini and OpenRouter usage events are read, and `streamAgent` returns `usage` in the same shape as `runAgent`. Session spend and run history record whether counts were reported or estimated, and the spend views say which runs use estimates (#35).
 
+### Changed
+
+- Distinguish reported, estimated and unknown run costs in the spend popup, including missing usage and legacy amounts; disclose estimates and omissions in retained-run totals ([#297](https://github.com/DivyashreeR008/Open-Agents/issues/297)).
+
 ### Added
 
 - Settings can export the whole workspace to one JSON file: favorites, collections, recent agents, run and prompt history, automations, marketplace activity, ratings, analytics, workflows, and preferences are grouped by area and stamped with a schema version. Provider keys and the encrypted automation vault are never included (#262).
