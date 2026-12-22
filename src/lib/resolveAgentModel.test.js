@@ -41,9 +41,10 @@ describe('resolveAgentModel', () => {
     expect(result).toBe('gpt-4o-mini')
   })
 
-  it('should ignore selectedModel if invalid for the provider', () => {
-    const result = resolveAgentModel(baseAgent, 'anthropic', 'gpt-4o-mini')
-    expect(result).not.toBe('gpt-4o-mini')
+  it('rejects an explicit selectedModel that is invalid for the provider', () => {
+    expect(() => resolveAgentModel(baseAgent, 'anthropic', 'gpt-4o-mini')).toThrow(
+      /not supported by Anthropic/
+    )
   })
 
   it('should use agent.models[provider] if available', () => {

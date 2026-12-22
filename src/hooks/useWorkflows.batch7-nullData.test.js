@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ data: null, error: null }))
 
 vi.mock('../lib/supabase', () => ({
+  isSupabaseConfigured: () => true,
   supabase: {
     from: () => ({
       select: () => ({

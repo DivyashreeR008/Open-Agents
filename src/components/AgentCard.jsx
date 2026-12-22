@@ -19,6 +19,7 @@ import HighlightedText from './HighlightedText'
 import { resolveAgentIcon } from '../lib/agentIcons'
 import { compareUrl } from '../lib/agentCompare'
 import { canRunWithSavedKeys } from '../lib/useApiKey'
+import AgentNameContext from './AgentNameContext'
 
 const providerMeta = {
   openai: { label: 'OpenAI', dot: 'bg-zinc-500' },
@@ -48,6 +49,7 @@ export default function AgentCard({
   index = null,
   searchQuery = '',
   savedProviders = null,
+  nameContext,
 }) {
   const IconComponent = resolveAgentIcon(agent?.icon)
   const provider = providerMeta[agent?.provider] || providerMeta.any
@@ -212,11 +214,12 @@ export default function AgentCard({
 
           <span
             title={name}
-            className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-zinc-900 dark:text-text-primary sm:w-60 sm:flex-none"
+            className={`min-w-0 flex-1 text-[13.5px] font-medium text-zinc-900 dark:text-text-primary sm:w-60 sm:flex-none ${nameContext ? 'whitespace-normal break-words' : 'truncate'}`}
           >
-            <span className="block truncate">
+            <span className={nameContext ? 'block' : 'block truncate'}>
               <HighlightedText text={name} query={agent?.name ? query : ''} />
             </span>
+            <AgentNameContext context={nameContext} compact />
             {keyStatus && (
               <span className="block whitespace-normal break-words text-[10px] font-normal text-zinc-600 dark:text-text-secondary">
                 {keyStatus}
@@ -277,7 +280,7 @@ export default function AgentCard({
           <div className="min-w-0 flex-1">
             <h3
               title={name}
-              className="truncate text-[14px] font-semibold leading-5 tracking-[-0.01em] text-zinc-900 dark:text-text-primary"
+              className={`text-[14px] font-semibold leading-5 tracking-[-0.01em] text-zinc-900 dark:text-text-primary ${nameContext ? 'whitespace-normal break-words' : 'truncate'}`}
             >
               <HighlightedText text={name} query={agent?.name ? query : ''} />
             </h3>
@@ -298,6 +301,8 @@ export default function AgentCard({
         {keyStatus && (
           <p className="mt-2 text-xs text-zinc-600 dark:text-text-secondary">{keyStatus}</p>
         )}
+
+        <AgentNameContext context={nameContext} />
 
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-200 pt-2.5 dark:border-border">
           <span
