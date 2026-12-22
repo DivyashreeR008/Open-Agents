@@ -30,6 +30,13 @@ import RecommendationWizardEntry from '../components/recommendation/Recommendati
 import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
 import RecommendationWizardModal from '../components/recommendation/RecommendationWizardModal'
 import { getGlobalKeys } from '../lib/globalKeys'
+import {
+  RECENT_AGENTS_PREVIEW_LIMIT,
+  RECENT_AGENTS_RETENTION_NOTE,
+  clearRecentAgents,
+  readRecentAgentIds,
+  removeRecentAgent,
+} from '../lib/recentAgents'
 import Logo from '../components/Logo'
 import GitHubIcon from '../components/GitHubIcon'
 import SearchHistory from '../components/SearchHistory'
@@ -49,15 +56,6 @@ function formatFilterList(items) {
   if (items.length < 2) return items[0] ?? ''
   if (items.length === 2) return `${items[0]} and ${items[1]}`
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
-}
-
-function readRecentAgentIds() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem('recentAgents') || '[]')
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []
-  } catch {
-    return []
-  }
 }
 
 function readBannerDismissed() {
@@ -233,16 +231,24 @@ export default function HomePage() {
     },
   })
 
+  const [recentIds, setRecentIds] = useState(readRecentAgentIds)
+  const [showAllRecent, setShowAllRecent] = useState(false)
+
   const { favorites } = useFavorites()
   const { history, deleteRun, clearHistory } = useHistory()
   const activeCollectionId = searchParams.get('collection') || DEFAULT_COLLECTION_ID
   const selectedCollection = collections.find((collection) => collection.id === activeCollectionId)
 
-  const recentAgents = useMemo(() => {
-    const recentIds = readRecentAgentIds()
+  const recentAgents = useMemo(
+    () => recentIds.map((id) => agents.find((a) => a.id === id)).filter(Boolean),
+    [agents, recentIds]
+  )
+  const visibleRecentAgents = showAllRecent
+    ? recentAgents
+    : recentAgents.slice(0, RECENT_AGENTS_PREVIEW_LIMIT)
 
-    return recentIds.map((id) => agents.find((a) => a.id === id)).filter(Boolean)
-  }, [agents])
+  const handleRemoveRecent = (id) => setRecentIds(removeRecentAgent(id))
+  const handleClearRecent = () => setRecentIds(clearRecentAgents())
 
   // Resolve favorite agents (preserving the user's star order)
   const favoriteAgents = useMemo(() => {
@@ -534,20 +540,60 @@ export default function HomePage() {
             )}
 
             {recentAgents.length > 0 && (
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <div
+                role="group"
+                aria-label="Recent agents"
+                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
+              >
                 <span className="eyebrow flex items-center gap-1">
                   <History size={10} aria-hidden="true" />
                   Recent
                 </span>
-                {recentAgents.slice(0, 6).map((agent) => (
-                  <Link
-                    key={agent.id}
-                    to={`/agent/${agent.id}`}
-                    className="max-w-[180px] truncate text-[12.5px] text-zinc-600 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-black hover:decoration-current dark:text-text-secondary dark:hover:text-white"
-                  >
-                    {agent.name}
-                  </Link>
+                {visibleRecentAgents.map((agent) => (
+                  <span key={agent.id} className="inline-flex min-w-0 items-center gap-0.5">
+                    <Link
+                      to={`/agent/${agent.id}`}
+                      className="max-w-[180px] truncate text-[12.5px] text-zinc-600 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-black hover:decoration-current dark:text-text-secondary dark:hover:text-white"
+                    >
+                      {agent.name}
+                    </Link>
+                    {showAllRecent && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRecent(agent.id)}
+                        aria-label={`Remove ${agent.name} from recent agents`}
+                        title="Remove from recent agents"
+                        className="p-0.5 text-zinc-400 transition-colors hover:text-black dark:hover:text-white"
+                      >
+                        <X size={10} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
                 ))}
+                {recentAgents.length > RECENT_AGENTS_PREVIEW_LIMIT && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllRecent((prev) => !prev)}
+                    aria-expanded={showAllRecent}
+                    className="text-[11px] font-medium text-zinc-500 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                  >
+                    {showAllRecent ? 'Show fewer' : `See all ${recentAgents.length}`}
+                  </button>
+                )}
+                {showAllRecent && (
+                  <button
+                    type="button"
+                    onClick={handleClearRecent}
+                    className="text-[11px] font-medium text-zinc-500 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                  >
+                    Clear recent agents
+                  </button>
+                )}
+                {showAllRecent && (
+                  <span className="text-[10px] text-zinc-400 dark:text-text-muted">
+                    {RECENT_AGENTS_RETENTION_NOTE}
+                  </span>
+                )}
               </div>
             )}
           </div>

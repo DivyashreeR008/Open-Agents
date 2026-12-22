@@ -34,6 +34,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Added
 
+- The Recent strip on the catalogue keeps the last 20 opened agents instead of 5. It previews six, expands to the full trail with per-entry removal and a clear action, and states that the trail lives in this browser (#251).
 - Settings can export the whole workspace to one JSON file: favorites, collections, recent agents, run and prompt history, automations, marketplace activity, ratings, analytics, workflows, and preferences are grouped by area and stamped with a schema version. Provider keys and the encrypted automation vault are never included (#262).
 - A running workflow can be stopped: **Stop workflow** aborts the step in progress, nothing after it runs, finished steps keep their output (copy and export still work), and the run is shown as stopped rather than failed. Leaving the page also stops it (#80).
 - Device-local recent searches for the catalogue and global command palette, with explicit saving, scope/view replay, individual removal, clear all, and a shared ten-entry limit (#258).
