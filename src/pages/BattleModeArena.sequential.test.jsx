@@ -213,9 +213,9 @@ describe('BattleMode rate-limit-aware execution modes (mocked fetch)', () => {
     expect(screen.getByTestId('arena-status-anthropic')).toHaveTextContent('Running')
     expect(screen.getByTestId('arena-status-gemini')).toHaveTextContent('Queued')
 
-    // Even if Anthropic fails (e.g. 500 or 429 quota), Gemini still proceeds next
+    // Even if Anthropic fails with a non-retryable error, Gemini still proceeds next
     await act(async () => {
-      calls[1].resolve(errorResponse(500, 'Upstream error'))
+      calls[1].resolve(errorResponse(401, 'Invalid key'))
     })
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
     expect(calls[2].provider).toBe('gemini')
