@@ -50,10 +50,30 @@ describe('AgentPage recent tracking', () => {
     expect(JSON.parse(localStorage.getItem('recentAgents'))).toEqual(['alpha', 'old', 'older'])
   })
 
-  it('keeps only the five newest ids', () => {
+  it('keeps a longer trail instead of evicting on the sixth visit', () => {
     localStorage.setItem('recentAgents', JSON.stringify(['b', 'c', 'd', 'e', 'f', 'g']))
     renderPage()
-    expect(JSON.parse(localStorage.getItem('recentAgents'))).toEqual(['alpha', 'b', 'c', 'd', 'e'])
+    expect(JSON.parse(localStorage.getItem('recentAgents'))).toEqual([
+      'alpha',
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+      'g',
+    ])
+  })
+
+  it('still bounds the trail at the documented cap', () => {
+    const existing = Array.from({ length: 20 }, (_, index) => `id-${index + 1}`)
+    localStorage.setItem('recentAgents', JSON.stringify(existing))
+    renderPage()
+
+    const stored = JSON.parse(localStorage.getItem('recentAgents'))
+    expect(stored).toHaveLength(20)
+    expect(stored[0]).toBe('alpha')
+    expect(stored).toContain('id-19')
+    expect(stored).not.toContain('id-20')
   })
 
   it('survives corrupt stored JSON and still renders the runner', () => {

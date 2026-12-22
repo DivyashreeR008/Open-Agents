@@ -10,6 +10,7 @@ import { useAgents } from '../lib/useAgents'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { loadListings } from '../lib/marketplace'
 import { compareUrl } from '../lib/agentCompare'
+import { recordRecentAgent } from '../lib/recentAgents'
 
 export default function AgentPage() {
   const { id } = useParams()
@@ -27,23 +28,7 @@ export default function AgentPage() {
 
   useEffect(() => {
     if (!agent) return
-
-    let existing
-
-    try {
-      const parsed = JSON.parse(localStorage.getItem('recentAgents') || '[]')
-      existing = Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : []
-    } catch {
-      existing = []
-    }
-
-    const updated = [agent.id, ...existing.filter((item) => item !== agent.id)].slice(0, 5)
-
-    try {
-      localStorage.setItem('recentAgents', JSON.stringify(updated))
-    } catch {
-      // Recent tracking is optional; storage can be blocked or full.
-    }
+    recordRecentAgent(agent.id)
   }, [agent])
 
   if (isLoading) {
