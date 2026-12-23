@@ -8,7 +8,6 @@ import {
   X,
   HelpCircle,
   DollarSign,
-  RotateCcw,
   Settings,
   PanelLeft,
   ExternalLink,
@@ -17,6 +16,7 @@ import {
 import GitHubIcon from './GitHubIcon'
 import Logo from './Logo'
 import KeyboardShortcutsModal from './KeyboardShortcutsModal'
+import SpendBreakdown from './SpendBreakdown'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useSessionSpend } from '../lib/useSessionSpend'
 import { describeEstimatedRuns } from '../lib/tokenUsageSource'
@@ -61,7 +61,8 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
   const themeMenuRef = useRef(null)
   const spendMenuRef = useRef(null)
   const spendToggleRef = useRef(null)
-  const { totalSpend, runs, startedAt, clearSession } = useSessionSpend()
+  const { totalSpend, retainedSpend, runs, startedAt, costSummary, clearSession } =
+    useSessionSpend()
   const spendEstimateNote = describeEstimatedRuns(runs)
   const navigate = useNavigate()
 
@@ -233,8 +234,8 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
               <HelpCircle size={16} />
             </button>
 
-            {totalSpend > 0 && (
-              <div className="relative hidden md:block" ref={spendMenuRef}>
+            {(totalSpend > 0 || runs.length > 0) && (
+              <div className="relative" ref={spendMenuRef}>
                 <button
                   ref={spendToggleRef}
                   id="nav-spend-toggle"
@@ -247,7 +248,10 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                   aria-controls="nav-spend-details"
                 >
                   <DollarSign size={11} />
-                  {formatCost(totalSpend, { symbol: false })}
+                  {costSummary.estimatedComponents > 0 ? '≈' : ''}
+                  {totalSpend === 0 && costSummary.unknownComponents > 0
+                    ? '?'
+                    : formatCost(totalSpend, { symbol: false })}
                 </button>
 
                 {showSpendPopup && (
@@ -255,53 +259,30 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
                     id="nav-spend-details"
                     role="dialog"
                     aria-label="Session spend details"
-                    className="absolute right-0 top-full z-50 mt-2 w-64 animate-fade-in border border-zinc-200 bg-white p-3 shadow-pop dark:border-border dark:bg-surface-card"
+                    className="fixed inset-x-3 top-14 z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto border border-zinc-200 bg-white p-3 shadow-pop sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72 dark:border-border dark:bg-surface-card"
                   >
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="eyebrow">Session spend</span>
-                      <span className="font-mono text-[10px] text-zinc-400 dark:text-text-muted">
-                        {runs.length} run{runs.length !== 1 ? 's' : ''}
-                      </span>
-                    </div>
-                    <div className="mb-1 font-mono text-lg font-semibold tabular-nums text-zinc-900 dark:text-text-primary">
-                      {formatCost(totalSpend)}
-                    </div>
                     <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
                       {startedAt
                         ? `Tracked since ${new Date(startedAt).toLocaleString()} · persists across reloads`
                         : 'Persists across reloads'}
                     </p>
-                    <div className="mb-1 max-h-32 space-y-1 overflow-y-auto">
-                      {runs.slice(0, 10).map((run, i) => (
-                        <div
-                          key={i}
-                          className="flex justify-between font-mono text-[10px] text-zinc-400 dark:text-text-muted"
-                        >
-                          <span className="max-w-[140px] truncate">{run.model || 'Unknown'}</span>
-                          <span className="tabular-nums">{formatCost(run.totalCost)}</span>
-                        </div>
-                      ))}
-                    </div>
-                    {runs.length > 10 && (
-                      <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
-                        Showing newest 10 of {runs.length} runs
-                      </p>
+                    {formatCost(totalSpend) !== formatCost(retainedSpend) && (
+                      <p className="mb-2 text-xs">Tracked session total {formatCost(totalSpend)}</p>
                     )}
                     {spendEstimateNote && (
                       <p className="mb-2 font-mono text-[10px] text-zinc-500 dark:text-text-muted">
                         {spendEstimateNote}
                       </p>
                     )}
-                    <button
-                      onClick={() => {
+                    <SpendBreakdown
+                      runs={runs}
+                      totalSpend={retainedSpend}
+                      summary={costSummary}
+                      onReset={() => {
                         clearSession()
                         setShowSpendPopup(false)
                       }}
-                      className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-400 transition-colors hover:text-black dark:hover:text-white dark:text-text-muted"
-                    >
-                      <RotateCcw size={10} />
-                      Reset
-                    </button>
+                    />
                   </div>
                 )}
               </div>

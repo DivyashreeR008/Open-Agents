@@ -169,6 +169,7 @@ export function publishAgent(entry) {
     importCount: 0,
     ratingTotal: 0,
     ratingCount: 0,
+    reportCount: 0,
     publishedAt: new Date().toISOString(),
   }
   const listings = loadListings()
@@ -234,6 +235,10 @@ export function normalizeListing(listing) {
         : 0,
     ratingCount: aggregateIsPlausible ? ratingCount : 0,
     ratingTotal,
+    reportCount:
+      Number.isFinite(listing.reportCount) && listing.reportCount > 0
+        ? Math.floor(listing.reportCount)
+        : 0,
     publishedAt: typeof listing.publishedAt === 'string' ? listing.publishedAt : '',
   }
 }

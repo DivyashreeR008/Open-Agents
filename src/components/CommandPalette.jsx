@@ -1,3 +1,5 @@
+import AgentNameContext from './AgentNameContext'
+import { buildAgentNameContext } from '../lib/agentNameContext'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -22,6 +24,8 @@ import { useAgents } from '../lib/useAgents'
 import { useCollections } from '../lib/useCollections'
 import { fetchWorkflows } from '../hooks/useWorkflows'
 import { useDialogFocus } from '../hooks/useDialogFocus'
+import SearchHistory from './SearchHistory'
+import { useSearchHistory } from '../lib/useSearchHistory'
 
 const STATIC_DESTINATIONS = [
   {
@@ -173,8 +177,11 @@ export default function CommandPalette({ isOpen, onClose }) {
   const backdropRef = useRef(null)
   const listboxRef = useRef(null)
   const navigate = useNavigate()
+  const searchHistory = useSearchHistory()
+  const { remember } = searchHistory
 
   const { agents = [] } = useAgents()
+  const nameContexts = useMemo(() => buildAgentNameContext(agents), [agents])
   const { collections = [] } = useCollections()
 
   // Trap focus while active, restore focus on close, close on Escape
@@ -312,6 +319,7 @@ export default function CommandPalette({ isOpen, onClose }) {
         subtitle: agent.description,
         category: agent.category,
         type: 'agent',
+        nameContext: nameContexts.get(agent.id),
         url: `/agent/${agent.id}`,
         icon: Bot,
         keywords: [agent.name, agent.category || '', agent.description || '', agent.id],
@@ -319,7 +327,7 @@ export default function CommandPalette({ isOpen, onClose }) {
     }
 
     return items
-  }, [agents, collections, workflows, suites, listings, automations])
+  }, [agents, collections, workflows, suites, listings, automations, nameContexts])
 
   // Filter items based on user query
   const filteredItems = useMemo(() => {
@@ -384,10 +392,11 @@ export default function CommandPalette({ isOpen, onClose }) {
   const handleSelect = useCallback(
     (item) => {
       if (!item) return
+      if (query.trim()) remember({ surface: 'palette', query })
       onClose()
       navigate(item.url)
     },
-    [navigate, onClose]
+    [navigate, onClose, query, remember]
   )
 
   const handleKeyDown = (event) => {
@@ -401,7 +410,7 @@ export default function CommandPalette({ isOpen, onClose }) {
       if (filteredItems.length > 0) {
         setSelectedIndex((prev) => (prev - 1 + filteredItems.length) % filteredItems.length)
       }
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault()
       if (filteredItems[clampedIndex]) {
         handleSelect(filteredItems[clampedIndex])
@@ -474,6 +483,26 @@ export default function CommandPalette({ isOpen, onClose }) {
           )}
         </div>
 
+        <div className="max-h-48 shrink-0 overflow-y-auto">
+          <button
+            type="button"
+            className="min-h-11 px-4 text-xs underline"
+            disabled={!query.trim()}
+            onClick={() => remember({ surface: 'palette', query })}
+          >
+            Remember search
+          </button>
+          <SearchHistory
+            history={searchHistory}
+            surface="palette"
+            onRecall={(entry) => {
+              setQuery(entry.query)
+              setSelectedIndex(0)
+              panelRef.current?.querySelector('[role="combobox"]')?.focus()
+            }}
+          />
+        </div>
+
         {/* Results Listbox */}
         <div
           ref={listboxRef}
@@ -514,7 +543,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate text-[13px] font-medium text-zinc-900 dark:text-text-primary">
+                        <span className="break-words text-[13px] font-medium text-zinc-900 dark:text-text-primary">
                           {item.title}
                         </span>
                         {item.category && (
@@ -523,6 +552,7 @@ export default function CommandPalette({ isOpen, onClose }) {
                           </span>
                         )}
                       </div>
+                      <AgentNameContext context={item.nameContext} compact />
                       {item.subtitle && (
                         <p className="truncate text-[11px] text-zinc-500 dark:text-text-secondary">
                           {item.subtitle}
