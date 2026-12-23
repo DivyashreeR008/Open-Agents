@@ -1,3 +1,4 @@
+import { recordKeyUsage } from './globalKeys'
 /**
  * LLM Adapter — unified interface for calling OpenAI, Anthropic, and Gemini APIs
  * directly from the browser. No backend required.
@@ -598,6 +599,8 @@ export async function runAgent(
     throw new Error(MISSING_API_KEY_MESSAGE)
   }
 
+  recordKeyUsage(provider, apiKey)
+
   if (isBrowserOffline()) {
     throw new Error(OFFLINE_RUN_MESSAGE)
   }
@@ -678,6 +681,8 @@ export async function streamAgent({
   if (!apiKey || apiKey.trim() === '') {
     throw new Error(MISSING_API_KEY_MESSAGE)
   }
+
+  recordKeyUsage(provider, apiKey)
 
   if (isBrowserOffline()) {
     throw new Error(OFFLINE_RUN_MESSAGE)
