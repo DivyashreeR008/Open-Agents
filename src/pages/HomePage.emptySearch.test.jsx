@@ -107,7 +107,7 @@ describe('HomePage empty search recovery', () => {
     )
     expect(screen.getByText(/collection or several filters narrow the view/i)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search query from results' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
 
     expect(screen.getByTestId('location-search')).not.toHaveTextContent('q=quantum')
     expect(screen.getByText('Beta Agent')).toBeInTheDocument()

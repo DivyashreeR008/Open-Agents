@@ -19,6 +19,7 @@ import {
   buildAutomationRunsArchive,
   isQuotaExceededError,
 } from './automationHistoryRetention'
+import { notifyRun } from './runNotifications'
 
 export {
   AUTOMATION_HISTORY_STORAGE_FULL_MESSAGE,
@@ -1115,16 +1116,10 @@ export async function runAutomationNow(automationId, options = {}) {
   )
 
   // Trigger browser notification if supported
-  if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification(
-      status === 'success' ? `${automation.name} Finished` : `${automation.name} Failed`,
-      {
-        body:
-          status === 'success' ? `Output generated in ${(duration / 1000).toFixed(1)}s` : errorMsg,
-        icon: '/favicon.ico',
-      }
-    )
-  }
+  notifyRun(
+    status === 'success' ? `${automation.name} Finished` : `${automation.name} Failed`,
+    status === 'success' ? `Output generated in ${(duration / 1000).toFixed(1)}s` : errorMsg
+  )
 
   return finishedRunRecord
 }
