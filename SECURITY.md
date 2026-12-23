@@ -81,6 +81,7 @@ guarantee provider acceptance, quota or network access.
 | -------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `localStorage` | `OpenAgents_history`          | The inputs, output, and token counts of recent interactive runs                                                                   | Ten most recent runs; individual entries can be deleted or all history cleared                               |
 | `localStorage` | `oa_scheduler_results`        | Scheduled job output and error text                                                                                               | Fifty most recent results; deleted with the job or individually                                              |
+| `localStorage` | `oa_batch_state_v1_<agentId>` | Batch items, fixed inputs, per-item states, outputs, and errors for one agent                                                     | Up to 25 items/results; outputs capped near 20,000 characters; cleared with Clear batch or site data         |
 | `localStorage` | `oa_automation_runs_v2`       | Automation run records, including output and error text                                                                           | Retained until the run or automation is deleted, or site data is cleared                                     |
 | `localStorage` | `oa_automations_v2`           | Automation definitions, including saved input values, system prompt, schedule, and notification address                           | Retained until the automation is deleted or site data is cleared                                             |
 | `localStorage` | `oa_automation_email_logs_v2` | Email delivery metadata: recipient, subject, status, and a short output preview                                                   | Fifty most recent entries                                                                                    |
@@ -96,10 +97,13 @@ The app also stores non-secret preferences and workflow content, such as theme,
 favorites, collections, sidebar state, marketplace data, and dismissed banners.
 Those are not credentials or run transcripts and are outside the table above.
 
-Workflow execution and batch mode currently keep their active state in page
-memory. Leaving the page discards that state. The trace module can persist
-workflow traces if a caller records them, but the app does not route every
-workflow or batch run into that store automatically.
+Workflow execution keeps its active state in page memory; leaving the page
+discards that state. Batch mode saves its items, fixed inputs, per-item states,
+and results under `oa_batch_state_v1_<agentId>` after stripping credential
+fields and redacting secret-shaped values, so a reload or navigation can
+restore the batch. The trace module can persist workflow traces if a caller
+records them, but the app does not route every workflow run into that store
+automatically.
 
 ## Optional cloud and email paths
 
