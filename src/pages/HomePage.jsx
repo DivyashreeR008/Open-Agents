@@ -26,6 +26,14 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useAgents } from '../lib/useAgents'
 import { CATEGORIES } from '../agents/categories'
 import { useProgressiveList } from '../lib/useProgressiveList'
+import {
+  CATALOG_SORT_OPTIONS,
+  DEFAULT_CATALOG_SORT,
+  normalizeCatalogSort,
+  readAgentUsageCounts,
+  sortCatalogAgents,
+  subscribeToAgentUsageUpdates,
+} from '../lib/catalogSort'
 import RecommendationWizardEntry from '../components/recommendation/RecommendationWizardEntry'
 import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
 import RecommendationWizardModal from '../components/recommendation/RecommendationWizardModal'
@@ -109,6 +117,7 @@ export default function HomePage() {
   const searchQuery = searchParams.get('q') || ''
   const selectedCategory = searchParams.get('category') || null
   const selectedProvider = searchParams.get('provider') || null
+  const sortBy = normalizeCatalogSort(searchParams.get('sort'))
   const savedKeysOnly = searchParams.get('ready') === '1'
   const savedProviders = useSavedProviders()
   const rememberSearch = () =>
@@ -145,6 +154,10 @@ export default function HomePage() {
         ? `Filtered by provider ${providerLabels[value] || value}.`
         : 'Provider filter cleared, showing all.'
     )
+  }
+  const setSortBy = (value) => {
+    const nextSort = normalizeCatalogSort(value)
+    updateFilter('sort', nextSort === DEFAULT_CATALOG_SORT ? null : nextSort)
   }
 
   // ── First-time banner: show only if no global keys saved and not dismissed
@@ -238,6 +251,12 @@ export default function HomePage() {
   const [showAllRecent, setShowAllRecent] = useState(false)
 
   const { favorites } = useFavorites()
+  const [usageVersion, setUsageVersion] = useState(0)
+
+  useEffect(() => {
+    return subscribeToAgentUsageUpdates(() => setUsageVersion((version) => version + 1))
+  }, [])
+
   const { history, deleteRun, clearHistory } = useHistory()
   const activeCollectionId = searchParams.get('collection') || DEFAULT_COLLECTION_ID
   const selectedCollection = collections.find((collection) => collection.id === activeCollectionId)
@@ -343,6 +362,16 @@ export default function HomePage() {
     return agentsMatchingNonCategoryFilters.filter((agent) => agent.category === selectedCategory)
   }, [agentsMatchingNonCategoryFilters, selectedCategory])
 
+  const usageCounts = useMemo(
+    () => (sortBy === 'usage' ? readAgentUsageCounts() : null),
+    [sortBy, usageVersion]
+  )
+
+  const sortedAgents = useMemo(
+    () => sortCatalogAgents(filteredAgents, sortBy, usageCounts),
+    [filteredAgents, sortBy, usageCounts]
+  )
+
   const {
     visibleItems: visibleAgents,
     visibleCount,
@@ -350,13 +379,14 @@ export default function HomePage() {
     hasMore,
     remaining,
     showMore,
-  } = useProgressiveList(filteredAgents, {
+  } = useProgressiveList(sortedAgents, {
     pageSize: CATALOG_PAGE_SIZE,
     resetKey: [
       searchQuery,
       selectedCategory,
       selectedProvider,
       activeCollectionId,
+      sortBy,
       savedKeysOnly,
       savedKeysOnly ? savedProviders.join() : '',
     ].join('|'),
@@ -425,6 +455,7 @@ export default function HomePage() {
         next.delete('category')
         next.delete('provider')
         next.delete('collection')
+        next.delete('sort')
         next.delete('ready')
         return next
       },
@@ -629,7 +660,7 @@ export default function HomePage() {
       {/* ── Filter bar ───────────────────────────────────────────────── */}
       <div className="sticky top-12 z-30 -mx-1 mb-5 border-b border-zinc-200 bg-white/90 px-1 py-2.5 backdrop-blur-xl dark:border-border dark:bg-surface/90">
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1">
               <Search
                 size={14}
@@ -672,6 +703,22 @@ export default function HomePage() {
                 </span>
               )}
             </div>
+
+            <label className="flex shrink-0 items-center gap-1.5">
+              <span className="eyebrow">Sort</span>
+              <select
+                aria-label="Sort agents"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="field h-8 w-auto min-w-[8.5rem] text-[12px]"
+              >
+                {CATALOG_SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <div
               className="flex shrink-0 items-center border border-zinc-200 dark:border-border"
@@ -759,8 +806,9 @@ export default function HomePage() {
             {(selectedCategory ||
               selectedProvider ||
               searchQuery ||
-              savedKeysOnly ||
-              activeCollectionId !== DEFAULT_COLLECTION_ID) && (
+              activeCollectionId !== DEFAULT_COLLECTION_ID ||
+              sortBy !== DEFAULT_CATALOG_SORT ||
+              savedKeysOnly) && (
               <button
                 type="button"
                 onClick={clearFilters}
