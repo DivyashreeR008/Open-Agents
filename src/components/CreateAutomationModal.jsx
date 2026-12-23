@@ -22,7 +22,7 @@ import {
   MISSED_RUN_POLICIES,
   normalizeMissedPolicy,
 } from '../lib/missedRuns'
-import { MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
+import { MODEL_MAP, getModelValidationError, getProviderModels } from '../lib/resolveAgentModel'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
 import { useAgents } from '../lib/useAgents'
 import { useProgressiveList } from '../lib/useProgressiveList'
@@ -55,7 +55,9 @@ export default function CreateAutomationModal({
     initialData ? normalizeMissedPolicy(initialData.missedPolicy) : DEFAULT_MISSED_POLICY
   )
   const [provider, setProvider] = useState(initialProvider)
-  const [selectedModel, setSelectedModel] = useState(initialData?.model || 'gpt-4o')
+  const [selectedModel, setSelectedModel] = useState(initialData?.model || MODEL_MAP.openai)
+  const modelsForProvider = getProviderModels(provider)
+  const modelValidationError = getModelValidationError(provider, selectedModel)
   const savedKeyFor = (providerId) =>
     getGlobalKeys()[providerId] ||
     (!sharedProvider || sharedProvider === providerId ? sharedKey : '')
@@ -134,6 +136,10 @@ export default function CreateAutomationModal({
       setError('Please select an agent.')
       return
     }
+    if (modelValidationError) {
+      setError(modelValidationError)
+      return
+    }
     const hasSavedKeyForProvider = Boolean(
       initialData?.hasKey && initialData?.provider === provider
     )
@@ -210,7 +216,6 @@ export default function CreateAutomationModal({
 
   if (!isOpen) return null
 
-  const modelsForProvider = MODELS[provider] || MODELS.openai
   const providerLabel =
     { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini', openrouter: 'OpenRouter' }[
       provider
@@ -550,14 +555,29 @@ export default function CreateAutomationModal({
                 aria-label="Model"
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
+                aria-invalid={modelValidationError ? 'true' : undefined}
+                aria-describedby={modelValidationError ? 'automation-model-error' : undefined}
                 className="w-full h-10 px-3 text-xs font-medium dark:bg-surface-input dark:border-border bg-gray-50 border border-gray-200 outline-none"
               >
+                {modelValidationError &&
+                  !modelsForProvider.some((model) => model.value === selectedModel) && (
+                    <option value={selectedModel}>{selectedModel} (unsupported)</option>
+                  )}
                 {modelsForProvider.map((m) => (
                   <option key={m.value} value={m.value}>
                     {m.label}
                   </option>
                 ))}
               </select>
+              {modelValidationError && (
+                <p
+                  id="automation-model-error"
+                  role="alert"
+                  className="mt-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300"
+                >
+                  {modelValidationError}
+                </p>
+              )}
             </div>
           </div>
 
@@ -667,7 +687,7 @@ export default function CreateAutomationModal({
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || Boolean(modelValidationError)}
               className="px-6 py-2.5 text-xs font-bold text-white bg-zinc-500 hover:bg-zinc-400 shadow-panel transition-colors flex items-center gap-2"
             >
               {loading ? (

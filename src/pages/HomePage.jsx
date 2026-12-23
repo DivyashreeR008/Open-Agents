@@ -1,3 +1,4 @@
+import { buildAgentNameContext } from '../lib/agentNameContext'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -29,9 +30,19 @@ import RecommendationWizardEntry from '../components/recommendation/Recommendati
 import { DEFAULT_COLLECTION_ID, useCollections } from '../lib/useCollections'
 import RecommendationWizardModal from '../components/recommendation/RecommendationWizardModal'
 import { getGlobalKeys } from '../lib/globalKeys'
+import { canRunWithSavedKeys, useSavedProviders } from '../lib/useApiKey'
+import {
+  RECENT_AGENTS_PREVIEW_LIMIT,
+  RECENT_AGENTS_RETENTION_NOTE,
+  clearRecentAgents,
+  readRecentAgentIds,
+  removeRecentAgent,
+} from '../lib/recentAgents'
 import Logo from '../components/Logo'
 import GitHubIcon from '../components/GitHubIcon'
 import { buildSearchIndex, normalizeSearchQuery, scoreAgentSearch } from '../lib/agentSearch'
+import SearchHistory from '../components/SearchHistory'
+import { useSearchHistory } from '../lib/useSearchHistory'
 
 const providerLabels = {
   any: 'Any Provider',
@@ -49,15 +60,6 @@ function formatFilterList(items) {
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
 }
 
-function readRecentAgentIds() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem('recentAgents') || '[]')
-    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []
-  } catch {
-    return []
-  }
-}
-
 function readBannerDismissed() {
   try {
     return localStorage.getItem('OpenAgents_banner_dismissed') === 'true'
@@ -67,13 +69,13 @@ function readBannerDismissed() {
 }
 
 /** A filter is a word, not a pill: active options invert to a solid block. */
-function RailOption({ selected, onClick, children }) {
+function RailOption({ selected, onClick, children, className = '' }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={`shrink-0 px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors ${
+      className={`shrink-0 px-2 py-1 font-mono text-[11px] uppercase tracking-[0.08em] transition-colors ${className} ${
         selected
           ? 'bg-black text-white dark:bg-white dark:text-black'
           : 'text-zinc-500 hover:text-black dark:text-text-muted dark:hover:text-white'
@@ -100,12 +102,23 @@ export default function HomePage() {
   const [viewMode, setViewMode] = useState('index')
   const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
+  const searchHistory = useSearchHistory()
   const { collections, getAgentCollectionId } = useCollections()
+  const nameContexts = useMemo(() => buildAgentNameContext(agents), [agents])
 
   // Filters live in the URL so a search or category can be linked to directly.
   const searchQuery = searchParams.get('q') || ''
   const selectedCategory = searchParams.get('category') || null
   const selectedProvider = searchParams.get('provider') || null
+  const savedKeysOnly = searchParams.get('ready') === '1'
+  const savedProviders = useSavedProviders()
+  const rememberSearch = () =>
+    searchHistory.remember({
+      surface: 'catalogue',
+      query: searchQuery,
+      scope: searchParams.toString(),
+      view: viewMode,
+    })
 
   const updateFilter = (key, value) => {
     setSearchParams(
@@ -222,16 +235,24 @@ export default function HomePage() {
     },
   })
 
+  const [recentIds, setRecentIds] = useState(readRecentAgentIds)
+  const [showAllRecent, setShowAllRecent] = useState(false)
+
   const { favorites } = useFavorites()
   const { history, deleteRun, clearHistory } = useHistory()
   const activeCollectionId = searchParams.get('collection') || DEFAULT_COLLECTION_ID
   const selectedCollection = collections.find((collection) => collection.id === activeCollectionId)
 
-  const recentAgents = useMemo(() => {
-    const recentIds = readRecentAgentIds()
+  const recentAgents = useMemo(
+    () => recentIds.map((id) => agents.find((a) => a.id === id)).filter(Boolean),
+    [agents, recentIds]
+  )
+  const visibleRecentAgents = showAllRecent
+    ? recentAgents
+    : recentAgents.slice(0, RECENT_AGENTS_PREVIEW_LIMIT)
 
-    return recentIds.map((id) => agents.find((a) => a.id === id)).filter(Boolean)
-  }, [agents])
+  const handleRemoveRecent = (id) => setRecentIds(removeRecentAgent(id))
+  const handleClearRecent = () => setRecentIds(clearRecentAgents())
 
   // Resolve favorite agents (preserving the user's star order)
   const favoriteAgents = useMemo(() => {
@@ -254,6 +275,7 @@ export default function HomePage() {
       const provider = agent.provider || 'any'
       const matchesProvider = !selectedProvider || provider === selectedProvider
       if (!matchesProvider) return
+      if (savedKeysOnly && !canRunWithSavedKeys(agent, savedProviders)) return
 
       const matchesCollection =
         activeCollectionId === DEFAULT_COLLECTION_ID
@@ -284,6 +306,8 @@ export default function HomePage() {
     searchableByAgent,
     searchQuery,
     selectedProvider,
+    savedKeysOnly,
+    savedProviders,
   ])
 
   const categoryCounts = useMemo(() => {
@@ -320,7 +344,14 @@ export default function HomePage() {
     showMore,
   } = useProgressiveList(filteredAgents, {
     pageSize: CATALOG_PAGE_SIZE,
-    resetKey: [searchQuery, selectedCategory, selectedProvider, activeCollectionId].join('|'),
+    resetKey: [
+      searchQuery,
+      selectedCategory,
+      selectedProvider,
+      activeCollectionId,
+      savedKeysOnly,
+      savedKeysOnly ? savedProviders.join() : '',
+    ].join('|'),
   })
 
   const handleOpenRecommendationWizard = (event) => {
@@ -356,6 +387,7 @@ export default function HomePage() {
     searchQuery.trim() ||
     selectedCategory ||
     selectedProvider ||
+    savedKeysOnly ||
     activeCollectionId !== DEFAULT_COLLECTION_ID
 
   const resultsStatus = agentsLoading
@@ -385,6 +417,7 @@ export default function HomePage() {
         next.delete('category')
         next.delete('provider')
         next.delete('collection')
+        next.delete('ready')
         return next
       },
       { replace: true }
@@ -399,6 +432,7 @@ export default function HomePage() {
   if (selectedProvider) {
     narrowingFilters.push(`provider ${providerLabels[selectedProvider] || selectedProvider}`)
   }
+  if (savedKeysOnly) narrowingFilters.push('saved keys only')
 
   const hasLimitingScope =
     narrowingFilters.length > 0 || activeCollectionId !== DEFAULT_COLLECTION_ID
@@ -514,25 +548,75 @@ export default function HomePage() {
             )}
 
             {recentAgents.length > 0 && (
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <div
+                role="group"
+                aria-label="Recent agents"
+                className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"
+              >
                 <span className="eyebrow flex items-center gap-1">
                   <History size={10} aria-hidden="true" />
                   Recent
                 </span>
-                {recentAgents.slice(0, 6).map((agent) => (
-                  <Link
-                    key={agent.id}
-                    to={`/agent/${agent.id}`}
-                    className="max-w-[180px] truncate text-[12.5px] text-zinc-600 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-black hover:decoration-current dark:text-text-secondary dark:hover:text-white"
-                  >
-                    {agent.name}
-                  </Link>
+                {visibleRecentAgents.map((agent) => (
+                  <span key={agent.id} className="inline-flex min-w-0 items-center gap-0.5">
+                    <Link
+                      to={`/agent/${agent.id}`}
+                      className="max-w-[180px] truncate text-[12.5px] text-zinc-600 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-black hover:decoration-current dark:text-text-secondary dark:hover:text-white"
+                    >
+                      {agent.name}
+                    </Link>
+                    {showAllRecent && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRecent(agent.id)}
+                        aria-label={`Remove ${agent.name} from recent agents`}
+                        title="Remove from recent agents"
+                        className="p-0.5 text-zinc-400 transition-colors hover:text-black dark:hover:text-white"
+                      >
+                        <X size={10} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
                 ))}
+                {recentAgents.length > RECENT_AGENTS_PREVIEW_LIMIT && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllRecent((prev) => !prev)}
+                    aria-expanded={showAllRecent}
+                    className="text-[11px] font-medium text-zinc-500 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                  >
+                    {showAllRecent ? 'Show fewer' : `See all ${recentAgents.length}`}
+                  </button>
+                )}
+                {showAllRecent && (
+                  <button
+                    type="button"
+                    onClick={handleClearRecent}
+                    className="text-[11px] font-medium text-zinc-500 underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                  >
+                    Clear recent agents
+                  </button>
+                )}
+                {showAllRecent && (
+                  <span className="text-[10px] text-zinc-400 dark:text-text-muted">
+                    {RECENT_AGENTS_RETENTION_NOTE}
+                  </span>
+                )}
               </div>
             )}
           </div>
         )}
       </header>
+
+      <SearchHistory
+        history={searchHistory}
+        surface="catalogue"
+        onRecall={(entry) => {
+          setViewMode(entry.view)
+          setSearchParams(new URLSearchParams(entry.scope))
+          document.getElementById('agent-search')?.focus()
+        }}
+      />
 
       {/* ── Filter bar ───────────────────────────────────────────────── */}
       <div className="sticky top-12 z-30 -mx-1 mb-5 border-b border-zinc-200 bg-white/90 px-1 py-2.5 backdrop-blur-xl dark:border-border dark:bg-surface/90">
@@ -549,6 +633,16 @@ export default function HomePage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Enter' &&
+                    !event.nativeEvent.isComposing &&
+                    searchQuery.trim()
+                  ) {
+                    event.preventDefault()
+                    rememberSearch()
+                  }
+                }}
                 placeholder="Search agents by name, description, or category…"
                 aria-label="Search agents"
                 className="field h-9 pl-8 pr-16"
@@ -557,7 +651,7 @@ export default function HomePage() {
                 <button
                   onClick={() => setSearchQuery('')}
                   className="absolute inset-y-0 right-2 flex items-center px-1 text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
-                  aria-label="Clear search"
+                  aria-label="Clear search input"
                 >
                   <X size={14} />
                 </button>
@@ -602,6 +696,15 @@ export default function HomePage() {
             </div>
           </div>
 
+          <button
+            type="button"
+            className="min-h-11 self-start px-2 text-xs underline"
+            disabled={!searchQuery.trim()}
+            onClick={rememberSearch}
+          >
+            Remember search
+          </button>
+
           <div
             role="group"
             aria-label="Filter by category"
@@ -637,9 +740,18 @@ export default function HomePage() {
               </RailOption>
             ))}
 
+            <RailOption
+              selected={savedKeysOnly}
+              className="min-h-11"
+              onClick={() => updateFilter('ready', savedKeysOnly ? null : '1')}
+            >
+              With saved keys
+            </RailOption>
+
             {(selectedCategory ||
               selectedProvider ||
               searchQuery ||
+              savedKeysOnly ||
               activeCollectionId !== DEFAULT_COLLECTION_ID) && (
               <button
                 type="button"
@@ -650,6 +762,9 @@ export default function HomePage() {
               </button>
             )}
           </div>
+          <p className="text-xs text-zinc-500 dark:text-text-secondary">
+            Saved keys unlock matching agents. Provider validity and quota are checked when you run.
+          </p>
         </div>
       </div>
 
@@ -736,7 +851,13 @@ export default function HomePage() {
               >
                 {visibleAgents.map((agent) => (
                   <div role="listitem" key={agent.id} className="min-w-0">
-                    <AgentCard agent={agent} variant="grid" searchQuery={searchQuery} />
+                    <AgentCard
+                      agent={agent}
+                      nameContext={nameContexts.get(agent.id)}
+                      variant="grid"
+                      searchQuery={searchQuery}
+                      savedProviders={savedProviders}
+                    />
                   </div>
                 ))}
               </div>
@@ -750,9 +871,11 @@ export default function HomePage() {
                   <div role="listitem" key={agent.id}>
                     <AgentCard
                       agent={agent}
+                      nameContext={nameContexts.get(agent.id)}
                       variant="row"
                       index={i + 1}
                       searchQuery={searchQuery}
+                      savedProviders={savedProviders}
                     />
                   </div>
                 ))}
@@ -760,6 +883,11 @@ export default function HomePage() {
             )
           ) : (
             <div className="flex flex-col items-start py-14">
+              {savedKeysOnly && savedProviders.length === 0 && (
+                <Link to="/settings" className="mb-3 text-sm underline">
+                  Add a provider key in Settings
+                </Link>
+              )}
               <span className="eyebrow mb-2">
                 {trimmedSearchQuery
                   ? 'No matches'
@@ -807,7 +935,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setSearchQuery('')}
                     className="btn-secondary h-7 text-[11px]"
-                    aria-label="Clear search query from results"
+                    aria-label="Clear search"
                   >
                     Clear search
                   </button>
