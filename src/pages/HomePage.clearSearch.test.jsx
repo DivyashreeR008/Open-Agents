@@ -74,7 +74,7 @@ describe('HomePage search clearing', () => {
     expect(screen.getByRole('link', { name: /Alpha Agent/ })).toBeInTheDocument()
     expect(screen.queryByText('Beta Agent')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search input' }))
 
     expect(search).toHaveValue('')
     expect(screen.getByText('Alpha Agent')).toBeInTheDocument()

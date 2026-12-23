@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Trash2 } from 'lucide-react'
+import { ArrowLeft, Flag, Trash2 } from 'lucide-react'
 import AgentRunner from '../components/AgentRunner'
 import EmptyState from '../components/layout/EmptyState'
 import PageHeader from '../components/layout/PageHeader'
+import ReportListingModal from '../components/ReportListingModal'
 import { useAgents } from '../lib/useAgents'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { buildDraftAgent, getDraft, getMissingDraftFields, removeDraft } from '../lib/marketplace'
+import {
+  getListingReport,
+  getReportReasonLabel,
+  submitListingReport,
+} from '../lib/marketplaceReports'
 
 const BLOCKED_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -59,13 +65,24 @@ export default function MarketplaceDraftPage() {
   // so they have to be entered again after a reload.
   const [values, setValues] = useState({})
   const [removeError, setRemoveError] = useState('')
+  const [existingReport, setExistingReport] = useState(() =>
+    draft?.sourceListingId ? getListingReport(draft.sourceListingId) : null
+  )
+  const [showReportModal, setShowReportModal] = useState(false)
+  const [reportNotice, setReportNotice] = useState('')
 
   useEffect(() => {
     if (loadedId.current === id) return
     loadedId.current = id
-    setDraft(getDraft(id))
+    const nextDraft = getDraft(id)
+    setDraft(nextDraft)
     setValues({})
     setRemoveError('')
+    setShowReportModal(false)
+    setReportNotice('')
+    setExistingReport(
+      nextDraft?.sourceListingId ? getListingReport(nextDraft.sourceListingId) : null
+    )
   }, [id])
 
   useDocumentTitle(draft ? draft.name : 'Draft not found')
@@ -104,6 +121,23 @@ export default function MarketplaceDraftPage() {
     navigate('/marketplace/drafts')
   }
 
+  const handleSubmitReport = (payload) => {
+    if (!draft.sourceListingId) return { ok: false, error: 'Source listing is unavailable.' }
+    const result = submitListingReport(draft.sourceListingId, payload, { requireListing: false })
+    if (!result.ok) {
+      return result
+    }
+
+    setExistingReport(result.report)
+    setShowReportModal(false)
+    setReportNotice(
+      result.alreadyReported
+        ? 'You already reported this listing. Repeat reports are not counted again.'
+        : `Report submitted (${getReportReasonLabel(result.report.reason)}). Thank you for flagging this listing.`
+    )
+    return result
+  }
+
   return (
     <div className="animate-fade-in">
       <Link
@@ -118,12 +152,34 @@ export default function MarketplaceDraftPage() {
         title={draft.name}
         description={draft.description || undefined}
         actions={
-          <button onClick={handleRemove} className="btn-secondary">
-            <Trash2 size={14} aria-hidden="true" />
-            Remove draft
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {draft.sourceListingId && (
+              <button
+                type="button"
+                onClick={() => setShowReportModal(true)}
+                className="btn-secondary"
+              >
+                <Flag size={14} aria-hidden="true" />
+                {existingReport ? 'Reported' : 'Report listing'}
+              </button>
+            )}
+            <button onClick={handleRemove} className="btn-secondary">
+              <Trash2 size={14} aria-hidden="true" />
+              Remove draft
+            </button>
+          </div>
         }
       />
+
+      {reportNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-5 border border-zinc-300 bg-zinc-50 p-3 text-sm text-zinc-700 dark:border-border dark:bg-surface-card dark:text-text-secondary"
+        >
+          {reportNotice}
+        </div>
+      )}
 
       {removeError && (
         <p
@@ -184,6 +240,15 @@ export default function MarketplaceDraftPage() {
         </p>
       ) : (
         <AgentRunner key={draft.id} agent={draftAgent} />
+      )}
+
+      {showReportModal && draft.sourceListingId && (
+        <ReportListingModal
+          listing={{ id: draft.sourceListingId, name: draft.name }}
+          existingReport={existingReport}
+          onClose={() => setShowReportModal(false)}
+          onSubmit={handleSubmitReport}
+        />
       )}
     </div>
   )
