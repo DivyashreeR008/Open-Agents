@@ -35,6 +35,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Added
 
+- Catalogue search now looks at input field labels and placeholders, example inputs, and instructions as well as names and descriptions. Results are ranked so name matches appear first, one-character letter or digit queries only match at word starts, and cards explain which descriptive field matched (#64).
 - Read-only Settings storage usage with per-feature UTF-16 size estimates, largest consumers, early planning warnings, and a separately labelled browser origin-wide quota estimate ([#264](https://github.com/DivyashreeR008/Open-Agents/issues/264)).
 - The Recent strip on the catalogue keeps the last 20 opened agents instead of 5. It previews six, expands to the full trail with per-entry removal and a clear action, and states that the trail lives in this browser (#251).
 - Settings can export the whole workspace to one JSON file: favorites, collections, recent agents, run and prompt history, automations, marketplace activity, ratings, analytics, workflows, and preferences are grouped by area and stamped with a schema version. Provider keys and the encrypted automation vault are never included (#262).
