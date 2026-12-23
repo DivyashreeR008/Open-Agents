@@ -67,7 +67,7 @@ describe('WorkflowRunner missing provider key', () => {
     mocks.runAgent.mockResolvedValue({ content: 'step one output', duration: 1 })
   })
 
-  it('marks the step failed and shows Retry instead of hanging on Running', async () => {
+  it('marks the step failed and shows Retry step instead of hanging on Running', async () => {
     setup()
     fireEvent.change(screen.getByPlaceholderText(/Paste your main input/i), {
       target: { value: 'hello' },
@@ -83,6 +83,8 @@ describe('WorkflowRunner missing provider key', () => {
     // only the first (openai) step actually called the model
     expect(mocks.runAgent).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Processing...')).not.toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Retry$/ })).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Retry step 2' })).toBeInTheDocument()
+    )
   })
 })
