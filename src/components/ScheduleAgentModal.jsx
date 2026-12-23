@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { X, Clock, Zap, AlertCircle, ShieldCheck, Mail, Lock } from 'lucide-react'
 import { missingModalApiKeyMessage } from '../lib/apiKeyMessages'
 import { SCHEDULE_PRESETS, createAutomation } from '../lib/automationsService'
-import { MODEL_MAP, MODELS } from '../lib/resolveAgentModel'
+import { MODEL_MAP, getModelValidationError, getProviderModels } from '../lib/resolveAgentModel'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 
@@ -22,6 +22,7 @@ export default function ScheduleAgentModal({
   const [label, setLabel] = useState(`${agent.name} Autopilot`)
   const [schedule, setSchedule] = useState('daily')
   const [selectedModel, setSelectedModel] = useState(MODEL_MAP[provider] || MODEL_MAP.openai)
+  const modelValidationError = getModelValidationError(provider, selectedModel)
   const [keyOverride, setKeyOverride] = useState(apiKey || '')
   const [emailNotification, setEmailNotification] = useState(false)
   const [notificationEmail, setNotificationEmail] = useState('')
@@ -56,6 +57,10 @@ export default function ScheduleAgentModal({
   const handleConfirm = async () => {
     if (!label.trim()) {
       setError('Please give this schedule a name.')
+      return
+    }
+    if (modelValidationError) {
+      setError(modelValidationError)
       return
     }
     if (missingRequiredInputs.length > 0) {
@@ -120,7 +125,8 @@ export default function ScheduleAgentModal({
     }
   }
 
-  const modelsForProvider = MODELS[provider] || MODELS.openai
+  const modelsForProvider = getProviderModels(provider)
+  const modelErrorId = `${modelId}-error`
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -234,14 +240,29 @@ export default function ScheduleAgentModal({
               id={modelId}
               value={selectedModel}
               onChange={(e) => setSelectedModel(e.target.value)}
+              aria-invalid={modelValidationError ? 'true' : undefined}
+              aria-describedby={modelValidationError ? modelErrorId : undefined}
               className="w-full h-9 px-3 text-sm transition-colors dark:bg-surface-input dark:border-border dark:text-text-primary bg-gray-50 border border-gray-200 text-gray-900 focus:ring-1 focus:ring-zinc-500/40 focus:border-zinc-500 outline-none"
             >
+              {modelValidationError &&
+                !modelsForProvider.some((model) => model.value === selectedModel) && (
+                  <option value={selectedModel}>{selectedModel} (unsupported)</option>
+                )}
               {modelsForProvider.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
                 </option>
               ))}
             </select>
+            {modelValidationError && (
+              <p
+                id={modelErrorId}
+                role="alert"
+                className="mt-1 text-[11px] text-amber-700 dark:text-amber-300"
+              >
+                {modelValidationError}
+              </p>
+            )}
           </div>
 
           {/* This scheduler keeps its key only for the current browser session. */}
@@ -362,7 +383,7 @@ export default function ScheduleAgentModal({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={saving}
+            disabled={saving || Boolean(modelValidationError)}
             aria-busy={saving}
             className="flex items-center gap-2 h-8 px-3 text-xs font-bold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 transition-all active:scale-[0.97]"
           >
