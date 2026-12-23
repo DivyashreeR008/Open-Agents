@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { FolderPlus, Plus, X } from 'lucide-react'
 import { DEFAULT_COLLECTION_ID, MAX_COLLECTIONS, useCollections } from '../lib/useCollections'
+import { getCollectionSize } from '../lib/collectionSize'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 
 export default function CollectionPicker({ agentId, onClose }) {
@@ -87,6 +88,7 @@ export default function CollectionPicker({ agentId, onClose }) {
             ) : (
               visibleCollections.map((collection) => {
                 const isCurrent = collection.id === currentCollectionId
+                const storedCount = getCollectionSize(collection).storedCount
                 return (
                   <div
                     key={collection.id}
@@ -107,7 +109,9 @@ export default function CollectionPicker({ agentId, onClose }) {
                         {collection.name}
                       </span>
                       <span className="ml-2 shrink-0 text-xs text-gray-500 dark:text-text-muted">
-                        {isCurrent ? 'Current collection' : `${collection.agentIds.length} agents`}
+                        {isCurrent
+                          ? 'Current collection'
+                          : `${storedCount} saved ${storedCount === 1 ? 'agent' : 'agents'}`}
                       </span>
                     </button>
                     {isCurrent && (

@@ -6,6 +6,7 @@ import AgentCard from '../components/AgentCard'
 import CollectionAgentPicker from '../components/collections/CollectionAgentPicker'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { useAgents } from '../lib/useAgents'
+import { getCollectionSize } from '../lib/collectionSize'
 import { MAX_AGENTS_PER_COLLECTION, useCollections } from '../lib/useCollections'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useTimedState } from '../lib/useTimedState'
@@ -30,12 +31,10 @@ export default function CollectionDetailPage() {
   useDocumentTitle(collection ? `${collection.name} Collection` : 'Collection not found')
 
   const agentById = useMemo(() => new Map(agents.map((agent) => [agent.id, agent])), [agents])
-
-  const collectionAgents = useMemo(() => {
-    if (!collection) return []
-
-    return collection.agentIds.map((agentId) => agentById.get(agentId)).filter(Boolean)
-  }, [agentById, collection])
+  const collectionSize = useMemo(
+    () => getCollectionSize(collection, agentById),
+    [agentById, collection]
+  )
 
   if (!collection) {
     return (
@@ -69,7 +68,13 @@ export default function CollectionDetailPage() {
     )
   }
 
-  const staleCount = collection.agentIds.length - collectionAgents.length
+  const {
+    storedCount,
+    runnableCount,
+    unavailableCount,
+    runnableAgents: collectionAgents,
+    unavailableIds,
+  } = collectionSize
 
   const handleDelete = () => {
     const result = deleteCollection(collection.id)
@@ -86,10 +91,10 @@ export default function CollectionDetailPage() {
   }
 
   const deleteDescription =
-    collection.agentIds.length === 0
+    storedCount === 0
       ? `"${collection.name}" will be removed. The agents themselves stay available in All Agents. This cannot be undone.`
-      : `"${collection.name}" will be removed. Its ${collection.agentIds.length} saved ${
-          collection.agentIds.length === 1 ? 'agent stays' : 'agents stay'
+      : `"${collection.name}" will be removed. Its ${storedCount} saved ${
+          storedCount === 1 ? 'agent stays' : 'agents stay'
         } available in All Agents. This cannot be undone.`
 
   const handleAddAgent = (agentId) => {
@@ -163,9 +168,11 @@ export default function CollectionDetailPage() {
       <PageHeader
         eyebrow="Agent collection"
         title={collection.name}
-        meta={`${collectionAgents.length} / ${MAX_AGENTS_PER_COLLECTION}`}
+        meta={`${storedCount} / ${MAX_AGENTS_PER_COLLECTION}`}
         description={
-          staleCount > 0 ? `runnable agents · ${staleCount} unavailable hidden` : 'runnable agents'
+          unavailableCount > 0
+            ? `${runnableCount} runnable · ${unavailableCount} unavailable`
+            : 'runnable agents (stored IDs count toward capacity)'
         }
         actions={
           <button
@@ -181,6 +188,38 @@ export default function CollectionDetailPage() {
           </button>
         }
       />
+
+      {unavailableCount > 0 && (
+        <section
+          aria-labelledby="collection-unavailable-heading"
+          className="mb-4 border border-zinc-300 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-800 dark:border-border dark:bg-surface-input dark:text-text-secondary"
+        >
+          <h2
+            id="collection-unavailable-heading"
+            className="text-[13px] font-semibold text-zinc-900 dark:text-text-primary"
+          >
+            {unavailableCount} unavailable saved {unavailableCount === 1 ? 'ID' : 'IDs'} still{' '}
+            {unavailableCount === 1 ? 'counts' : 'count'} toward capacity
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed">
+            {unavailableCount === 1 ? 'This ID no longer matches' : 'These IDs no longer match'} an
+            agent in the catalogue, so {unavailableCount === 1 ? 'it cannot' : 'they cannot'} run.
+            Saved IDs count toward the {MAX_AGENTS_PER_COLLECTION}-agent capacity, so {storedCount}{' '}
+            / {MAX_AGENTS_PER_COLLECTION} slots are used and {runnableCount}{' '}
+            {runnableCount === 1 ? 'agent is' : 'agents are'} runnable.
+          </p>
+          <ul aria-label="Unavailable saved agent IDs" className="mt-2 flex flex-wrap gap-1.5">
+            {unavailableIds.map((agentId) => (
+              <li
+                key={agentId}
+                className="border border-zinc-300 bg-white px-1.5 py-0.5 font-mono text-[11px] text-zinc-700 dark:border-border dark:bg-surface-card dark:text-text-secondary"
+              >
+                {agentId}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {deleteError && (
         <div
@@ -225,14 +264,22 @@ export default function CollectionDetailPage() {
       <section>
         <SectionHeader
           title="Agents in this collection"
-          count={`${collectionAgents.length} / ${MAX_AGENTS_PER_COLLECTION}`}
+          count={`${storedCount} / ${MAX_AGENTS_PER_COLLECTION}`}
         />
 
-        {collectionAgents.length === 0 ? (
+        {runnableCount === 0 ? (
           <EmptyState
             icon={FolderPlus}
-            title="No agents in this collection yet"
-            description="Use the checklist below to add agents to this collection."
+            title={
+              unavailableCount > 0
+                ? 'No runnable agents in this collection'
+                : 'No agents in this collection yet'
+            }
+            description={
+              unavailableCount > 0
+                ? 'The saved IDs above no longer match catalogue agents. Use the checklist below to add agents to this collection.'
+                : 'Use the checklist below to add agents to this collection.'
+            }
           />
         ) : (
           <div className="grid grid-cols-1 gap-2.5 pt-1.5 sm:grid-cols-2 xl:grid-cols-3">

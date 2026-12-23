@@ -43,20 +43,27 @@ beforeEach(() => vi.clearAllMocks())
 describe('CollectionDetailPage metadata', () => {
   it('reports unavailable ids separately from runnable agents', () => {
     renderWith({ id: 'c1', name: 'Launch', agentIds: ['a1', 'gone'] }, [makeAgent(1)])
-    expect(screen.getAllByText('1 / 15').length).toBeGreaterThan(0)
-    expect(screen.getByText(/1 unavailable hidden/)).toBeInTheDocument()
+    expect(screen.getAllByText('2 / 15').length).toBeGreaterThan(0)
+    expect(
+      screen.getByText(/1 unavailable saved ID still counts toward capacity/)
+    ).toBeInTheDocument()
+    expect(screen.getByText('gone')).toBeInTheDocument()
   })
 
   it('uses the normal description when every stored id resolves', () => {
     renderWith({ id: 'c1', name: 'Launch', agentIds: ['a1'] }, [makeAgent(1)])
-    expect(screen.getByText('runnable agents')).toBeInTheDocument()
-    expect(screen.queryByText(/unavailable hidden/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText('runnable agents (stored IDs count toward capacity)')
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/1 unavailable/)).not.toBeInTheDocument()
   })
 
   it('keeps the capacity labels aligned at the limit', () => {
     const agents = Array.from({ length: 15 }, (_, index) => makeAgent(index + 1))
     renderWith({ id: 'c1', name: 'Full', agentIds: agents.map((item) => item.id) }, agents)
     expect(screen.getAllByText('15 / 15').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText('runnable agents')).toBeInTheDocument()
+    expect(
+      screen.getByText('runnable agents (stored IDs count toward capacity)')
+    ).toBeInTheDocument()
   })
 })
