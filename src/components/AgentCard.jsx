@@ -18,6 +18,7 @@ import CollectionPicker from './CollectionPicker'
 import HighlightedText from './HighlightedText'
 import { resolveAgentIcon } from '../lib/agentIcons'
 import { compareUrl } from '../lib/agentCompare'
+import { canRunWithSavedKeys } from '../lib/useApiKey'
 import AgentNameContext from './AgentNameContext'
 
 const providerMeta = {
@@ -47,10 +48,21 @@ export default function AgentCard({
   variant = 'grid',
   index = null,
   searchQuery = '',
+  savedProviders = null,
   nameContext,
 }) {
   const IconComponent = resolveAgentIcon(agent?.icon)
   const provider = providerMeta[agent?.provider] || providerMeta.any
+  const keyStatus =
+    savedProviders === null
+      ? null
+      : canRunWithSavedKeys(agent, savedProviders)
+        ? agent.provider && agent.provider !== 'any'
+          ? 'Saved key available'
+          : 'Saved key available · choose provider'
+        : agent.provider && agent.provider !== 'any'
+          ? `Needs ${provider.label} key`
+          : 'Needs a provider key'
   const { isFavorite, toggleFavorite } = useFavorites()
   const navigate = useNavigate()
   const [showCollectionPicker, setShowCollectionPicker] = useState(false)
@@ -204,8 +216,15 @@ export default function AgentCard({
             title={name}
             className={`min-w-0 flex-1 text-[13.5px] font-medium text-zinc-900 dark:text-text-primary sm:w-60 sm:flex-none ${nameContext ? 'whitespace-normal break-words' : 'truncate'}`}
           >
-            <HighlightedText text={name} query={agent?.name ? query : ''} />
+            <span className={nameContext ? 'block' : 'block truncate'}>
+              <HighlightedText text={name} query={agent?.name ? query : ''} />
+            </span>
             <AgentNameContext context={nameContext} compact />
+            {keyStatus && (
+              <span className="block whitespace-normal break-words text-[10px] font-normal text-zinc-600 dark:text-text-secondary">
+                {keyStatus}
+              </span>
+            )}
           </span>
 
           <span className="hidden min-w-0 flex-1 truncate text-xs text-zinc-500 sm:block dark:text-text-secondary">
@@ -279,6 +298,9 @@ export default function AgentCard({
         <p className="mt-3 line-clamp-2 break-words text-xs leading-relaxed text-zinc-500 dark:text-text-secondary">
           <HighlightedText text={description} query={agent?.description ? query : ''} />
         </p>
+        {keyStatus && (
+          <p className="mt-2 text-xs text-zinc-600 dark:text-text-secondary">{keyStatus}</p>
+        )}
 
         <AgentNameContext context={nameContext} />
 

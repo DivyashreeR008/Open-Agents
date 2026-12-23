@@ -41,6 +41,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - Device-local recent searches for the catalogue and global command palette, with explicit saving, scope/view replay, individual removal, clear all, and a shared ten-entry limit (#258).
 - A Compare page (`/compare`) shows two or three agents side by side on the same attributes, in the order they were added, reachable from the compare button on catalogue cards and from each agent page (#257).
 - Per-agent activity joins retained manual and scheduled outputs with visible trigger types and original run IDs, including conservative matching of older scheduler records (#299).
+- Catalogue saved-key filter and per-agent key requirements that refresh on key changes and expiry (#259).
 - Similar-name context in catalogue, collections, sidebar and global search, showing original IDs and distinguishing input metadata, with an advisory maintainer report (#260).
 
 - Accessibility statement, known limitations, and barrier reporting guidance linked from the About resources and support documentation (#358).
