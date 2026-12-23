@@ -25,10 +25,12 @@ describe('model resolution priority', () => {
     )
   })
 
-  it('does not reuse a selection that belongs to another provider', () => {
+  it('rejects a selection that belongs to another provider', () => {
     const agent = { defaultProvider: 'openai', model: 'gpt-4o' }
 
-    expect(resolveAgentModel(agent, 'gemini', 'gpt-4o-mini')).toBe(MODEL_MAP.gemini)
+    expect(() => resolveAgentModel(agent, 'gemini', 'gpt-4o-mini')).toThrow(
+      /not supported by Google Gemini/
+    )
   })
 
   it('falls back safely when the agent model map is absent', () => {

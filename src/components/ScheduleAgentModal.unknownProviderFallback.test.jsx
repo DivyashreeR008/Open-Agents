@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ScheduleAgentModal from './ScheduleAgentModal'
-import { MODELS } from '../lib/resolveAgentModel'
 
 const service = vi.hoisted(() => ({ createAutomation: vi.fn() }))
 
@@ -27,8 +26,8 @@ beforeEach(() => {
   service.createAutomation.mockResolvedValue({})
 })
 
-describe('ScheduleAgentModal provider fallback', () => {
-  it('uses the OpenAI model list and default when the provider is unknown', async () => {
+describe('ScheduleAgentModal unsupported provider', () => {
+  it('explains that the model is unsupported and blocks activation', async () => {
     const user = userEvent.setup()
     const onSchedule = vi.fn()
     const onClose = vi.fn()
@@ -45,25 +44,16 @@ describe('ScheduleAgentModal provider fallback', () => {
     )
 
     const model = screen.getByLabelText('Model')
-    expect(model).toHaveValue(MODELS.openai[0].value)
-    expect(Array.from(model.options).map((option) => option.value)).toEqual(
-      MODELS.openai.map((entry) => entry.value)
+    expect(model).toHaveValue('gpt-4o')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The selected model "gpt-4o" is not supported by unknown-provider.'
     )
+    const activate = screen.getByRole('button', { name: /Activate Autopilot/i })
+    expect(activate).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: /Activate Autopilot/i }))
+    await user.click(activate)
 
-    await waitFor(() => expect(service.createAutomation).toHaveBeenCalledTimes(1))
-    expect(service.createAutomation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider: 'unknown-provider',
-        model: MODELS.openai[0].value,
-      })
-    )
-    expect(onSchedule).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider: 'unknown-provider',
-        model: MODELS.openai[0].value,
-      })
-    )
+    expect(service.createAutomation).not.toHaveBeenCalled()
+    expect(onSchedule).not.toHaveBeenCalled()
   })
 })

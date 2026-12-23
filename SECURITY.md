@@ -67,7 +67,15 @@ Interactive session keys are not protected by that vault. They are readable by
 scripts in the page while the tab is open, and the expiry timestamp bounds the
 window rather than preventing access.
 
-## Where run and prompt data are stored
+## Catalogue key availability
+
+The catalogue can filter agents by saved provider keys. It uses the same expiring
+Settings and runner stores as agent execution, keeps only provider IDs in its UI
+state, and does not send a request to validate a key. Same-tab changes and expiry
+refresh within one second while the catalogue is open. Availability does not
+guarantee provider acceptance, quota or network access.
+
+## Where run, prompt, and search data are stored
 
 | Storage        | Key                           | Contents                                                                                                                                                                        | Retention                                                                                                                              |
 | -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -80,6 +88,9 @@ window rather than preventing access.
 | `localStorage` | `oa_prompt_history`           | Prompts you explicitly save, plus an optional agent name. Stored unencrypted in this browser; users are warned before saving recognized secrets and can redact or exclude them. | One hundred most recent prompts; entries can be deleted or redacted, non-favorites cleared, or all prompts removed including favorites |
 | `localStorage` | `oa_analytics`                | Run metadata: agent, provider, model, duration, and timestamp. No prompt or output text.                                                                                        | Five hundred most recent events; can be cleared from Analytics                                                                         |
 | `localStorage` | `oa_session_spend`            | Token counts (reported by the provider or estimated) and estimated cost for recent runs                                                                                         | Two hundred most recent runs; can be cleared from the spend panel                                                                      |
+| `localStorage` | `oa_search_history_v1`        | Explicitly remembered or submitted search queries, surface, and catalogue category/provider/collection/readiness filters and view                                               | Ten most recent distinct searches across both surfaces; individual removal or clear all from Recent searches                           |
+
+Search history stays on this device and is not sent to providers or analytics. Typing alone does not save a query. Catalogue Enter/Remember search and global result selection/Remember search do save it, so avoid submitting secrets as search queries.
 
 The app also stores non-secret preferences and workflow content, such as theme,
 favorites, collections, sidebar state, marketplace data, and dismissed banners.
@@ -115,6 +126,8 @@ an accepted exception in `security-exceptions.json`.
   disappear when the tab closes.
 - Recent runs can be deleted from the recent runs panel. Analytics has a clear
   control, and prompt history supports deleting one entry, redacting recognized secrets, clearing non-favorites, or removing all saved prompts including favorites. Prompt History is unencrypted local storage, so users are shown a privacy notice and a paste-time reminder, and are warned before saving prompts that look like they contain credentials or email addresses.
+- Recent searches in the catalogue or global search can remove one query or clear
+  all search history across both surfaces. This does not clear run history or keys.
 - Clearing site data for the origin removes `localStorage`, `sessionStorage`, and
   the IndexedDB device key. Encrypted automation keys cannot be recovered after
   that, and stored runs and prompts are removed with the rest of the site data.
