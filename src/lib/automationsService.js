@@ -11,7 +11,22 @@ import {
 } from './automationVault'
 import { dueWindows, normalizeMissedPolicy, planDueRuns } from './missedRuns'
 import { ACTIVITY_EVENT } from './agentActivity'
+import {
+  AUTOMATION_HISTORY_STORAGE_FULL_MESSAGE,
+  AUTOMATION_HISTORY_STORAGE_UNAVAILABLE_MESSAGE,
+  AUTOMATION_STORAGE_ERROR_EVENT,
+  boundAutomationRuns,
+  buildAutomationRunsArchive,
+  isQuotaExceededError,
+} from './automationHistoryRetention'
 import { notifyRun } from './runNotifications'
+
+export {
+  AUTOMATION_HISTORY_STORAGE_FULL_MESSAGE,
+  AUTOMATION_HISTORY_STORAGE_UNAVAILABLE_MESSAGE,
+  AUTOMATION_RUN_HISTORY_LIMITS,
+  AUTOMATION_STORAGE_ERROR_EVENT,
+} from './automationHistoryRetention'
 
 const STORAGE_KEY = 'oa_automations_v2'
 const RUNS_KEY = 'oa_automation_runs_v2'
@@ -523,15 +538,75 @@ export function saveAutomations(automations) {
   } catch {}
 }
 
-export function loadRuns() {
-  return loadStoredList(RUNS_KEY, INITIAL_SEED_RUNS)
+function dispatchAutomationStorageError(detail) {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return
+  try {
+    window.dispatchEvent(new CustomEvent(AUTOMATION_STORAGE_ERROR_EVENT, { detail }))
+  } catch {
+    // Ignore environments where CustomEvent is unavailable.
+  }
 }
 
+function runStorageFailure(error, bounded) {
+  const reason = isQuotaExceededError(error) ? 'quota' : 'storage'
+  const message =
+    reason === 'quota'
+      ? AUTOMATION_HISTORY_STORAGE_FULL_MESSAGE
+      : AUTOMATION_HISTORY_STORAGE_UNAVAILABLE_MESSAGE
+  console.warn(
+    reason === 'quota'
+      ? 'Automation run history was not saved: browser storage is full.'
+      : 'Automation run history was not saved: browser storage is unavailable.'
+  )
+  dispatchAutomationStorageError({ reason, message, key: RUNS_KEY })
+  return {
+    ok: false,
+    reason,
+    message,
+    error,
+    runs: bounded.runs,
+    pruned: bounded.pruned,
+    truncated: bounded.truncated,
+  }
+}
+
+export function loadRuns() {
+  const stored = loadStoredList(RUNS_KEY, INITIAL_SEED_RUNS)
+  const bounded = boundAutomationRuns(stored)
+  if (bounded.pruned || bounded.truncated) {
+    // Older builds and large stores are trimmed in memory immediately. Persist
+    // the smaller record when possible so parsing speeds up on later loads;
+    // a quota failure here leaves the reads working from the bounded copy.
+    try {
+      localStorage.setItem(RUNS_KEY, JSON.stringify(bounded.runs))
+    } catch {}
+  }
+  return bounded.runs
+}
+
+/**
+ * Save run history with the bounded retention policy applied.
+ * @returns {{ ok: boolean, runs?: Array<object>, pruned?: boolean, truncated?: boolean, error?: Error, reason?: 'quota'|'storage', message?: string }}
+ */
 export function saveRuns(runs) {
+  const bounded = boundAutomationRuns(runs)
   try {
-    localStorage.setItem(RUNS_KEY, JSON.stringify(runs))
+    localStorage.setItem(RUNS_KEY, JSON.stringify(bounded.runs))
+  } catch (error) {
+    return runStorageFailure(error, bounded)
+  }
+  try {
     window.dispatchEvent(new Event(ACTIVITY_EVENT))
-  } catch {}
+  } catch {
+    // Activity listeners are optional; a listener failure must not report a
+    // successfully saved history as a storage failure.
+  }
+  return {
+    ok: true,
+    runs: bounded.runs,
+    pruned: bounded.pruned,
+    truncated: bounded.truncated,
+  }
 }
 
 // ── Automation CRUD Operations ──
@@ -689,7 +764,7 @@ export function getRunsForAutomation(automationId) {
 
 export function deleteRun(runId) {
   const allRuns = loadRuns()
-  saveRuns(allRuns.filter((r) => r.id !== runId))
+  const result = saveRuns(allRuns.filter((r) => r.id !== runId))
   if (isSupabaseConfigured) {
     try {
       Promise.resolve(supabase.from('automation_runs').delete().eq('id', runId)).catch((error) =>
@@ -698,6 +773,90 @@ export function deleteRun(runId) {
     } catch (error) {
       console.warn('Supabase run delete failed:', error)
     }
+  }
+  return result
+}
+
+export function clearRunsForAutomation(automationId) {
+  const allRuns = loadRuns()
+  const remaining = allRuns.filter((r) => r.automationId !== automationId)
+  const removed = allRuns.length - remaining.length
+  const result = saveRuns(remaining)
+  if (isSupabaseConfigured) {
+    try {
+      Promise.resolve(
+        supabase.from('automation_runs').delete().eq('automation_id', automationId)
+      ).catch((error) => console.warn('Supabase automation history clear failed:', error))
+    } catch (error) {
+      console.warn('Supabase automation history clear failed:', error)
+    }
+  }
+  return { ...result, removed }
+}
+
+export function clearAllAutomationRuns() {
+  const allRuns = loadRuns()
+  const removed = allRuns.length
+  const result = saveRuns([])
+  if (isSupabaseConfigured && removed > 0) {
+    try {
+      Promise.all(
+        allRuns
+          .map((run) => run.id)
+          .filter(Boolean)
+          .map((id) => supabase.from('automation_runs').delete().eq('id', id))
+      ).catch((error) => console.warn('Supabase automation history clear failed:', error))
+    } catch (error) {
+      console.warn('Supabase automation history clear failed:', error)
+    }
+  }
+  return { ...result, removed }
+}
+
+function archiveFilenamePart(value) {
+  return (
+    String(value ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'automation'
+  )
+}
+
+export function downloadRunsArchive({ automationId = null, automationName = '' } = {}) {
+  const allRuns = loadRuns()
+  const runs = automationId ? allRuns.filter((r) => r.automationId === automationId) : allRuns
+  if (runs.length === 0) {
+    return { ok: false, reason: 'empty', message: 'There are no runs to archive yet.' }
+  }
+
+  const archive = buildAutomationRunsArchive({ runs, automationId, automationName })
+  const stamp = new Date().toISOString().slice(0, 10)
+  const filename = automationId
+    ? `${archiveFilenamePart(automationName || automationId)}-automation-history-${stamp}.json`
+    : `automation-history-${stamp}.json`
+  let url = null
+  let link = null
+  try {
+    const blob = new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' })
+    url = URL.createObjectURL(blob)
+    link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    return { ok: true, count: runs.length, filename }
+  } catch (error) {
+    console.warn('Automation history archive download failed.')
+    return {
+      ok: false,
+      reason: 'download',
+      message: 'History archive could not be downloaded. Please try again.',
+      error,
+    }
+  } finally {
+    if (link) link.remove()
+    if (url) URL.revokeObjectURL(url)
   }
 }
 
