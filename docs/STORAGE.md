@@ -9,6 +9,14 @@ There are four storage surfaces:
 - IndexedDB for one non-exportable encryption key used by the automation vault.
 - Supabase's own auth storage when the optional backend is configured.
 
+## Naming convention & registry
+
+`src/lib/storageKeys.js` is the single source of truth for every app-owned browser storage key.
+
+- **New keys** must use the `oa_<snake_case>` format (with an optional trailing `_v<number>` for versioned schemas), or `oa_<snake_case>_` for dynamic `sessionStorage` key prefixes.
+- **Register before use:** add new datasets to `STORAGE_REGISTRY` in `src/lib/storageKeys.js` and document them in the tables below. `src/lib/storageCleanup.js` derives its recognized key sets directly from that registry, and `src/lib/storageKeys.test.js` checks uniqueness, cross-store shadowing, prefix collisions, and that every app-owned key literal in source code is registered.
+- **Grandfathered legacy keys** (`OpenAgents_*`, `recentAgents`, `sidebar-category-collapsed-state`, `open-agents-workflows`) are kept as-is to preserve existing user data without breaking migrations and are explicitly listed in `GRANDFATHERED_STORAGE_KEYS` with notes pointing to the `oa_<snake_case>` convention.
+
 ## `localStorage` keys
 
 | Key                                  | Written by                         | What it contains                                                                                            | How to clear it                                                              |
@@ -46,8 +54,9 @@ There are four storage surfaces:
 | `sidebar-category-collapsed-state`   | Sidebar                            | Which catalogue categories are collapsed.                                                                   | Clear site data.                                                             |
 | `open-agents-workflows`              | Workflows hook                     | Locally saved custom workflows used when Supabase is not configured.                                        | Clear site data.                                                             |
 | `oa_search_history_v1`               | Catalogue and command palette      | Up to 10 remembered or submitted searches, including catalogue filters and view.                            | Remove one search or clear all in Recent searches, or clear site data.       |
+| `oa_run_notification_privacy`        | Run notifications helper           | Browser notification detail preference (`private` or `detailed`).                                           | Settings > Notification privacy, or clear site data.                         |
 
-`oa_analytics_update` and `oa_activity_update` are browser event names, and `open-agents-automation-scheduler` is a cross-tab `BroadcastChannel` name, not stored keys.
+`oa_analytics_update`, `oa_activity_update`, and `oa_search_history_update` are browser event names, and `open-agents-automation-scheduler` is a cross-tab `BroadcastChannel` name, not stored keys.
 
 ## `sessionStorage` keys
 

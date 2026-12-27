@@ -1,99 +1,39 @@
 /**
- * storageCleanup.js — centralized registry of recognized browser storage keys
- * and idempotent cleanup of obsolete entries left behind by earlier versions.
+ * storageCleanup.js — idempotent cleanup of obsolete browser storage entries
+ * left behind by earlier versions, driven by the authoritative registry in
+ * storageKeys.js.
  */
+
+import {
+  LEGACY_MIGRATABLE_LOCAL_KEYS,
+  LOCAL_STORAGE_KEYS,
+  OBSOLETE_STORAGE_KEYS,
+  SESSION_STORAGE_KEY_PREFIXES,
+  SESSION_STORAGE_KEYS,
+} from './storageKeys'
 
 export const STORAGE_SCHEMA_VERSION = 2
 export const STORAGE_SCHEMA_VERSION_KEY = 'oa_storage_schema_version'
 
 /**
  * Exact localStorage keys actively read by current features.
- * Any key listed here is strictly preserved during versioned cleanup.
+ * Re-exported from storageKeys.js so cleanup never drifts from the registry.
  */
-export const RECOGNIZED_LOCAL_STORAGE_KEYS = new Set([
-  STORAGE_SCHEMA_VERSION_KEY,
-  'OpenAgents_history',
-  'recentAgents',
-  'OpenAgents_banner_dismissed',
-  'OpenAgents_default_provider',
-  'OpenAgents_battle_execution_mode',
-  'oa_favorites',
-  'oa_agent_collections',
-  'oa_prompt_history',
-  'oa_ratings',
-  'oa_rating_votes',
-  'oa_run_rating_votes',
-  'oa_analytics',
-  'oa_analytics_seeded',
-  'oa_session_spend',
-  'oa_marketplace_listings',
-  'oa_marketplace_drafts',
-  'oa_marketplace_votes',
-  'oa_automations_v2',
-  'oa_automation_runs_v2',
-  'oa_automation_email_logs_v2',
-  'oa_encrypted_vault_v2',
-  'oa_automation_run_locks_v2',
-  'oa_automation_scheduler_lease_v1',
-  'oa_missed_runs_banner_dismissed_at',
-  'oa_scheduled_jobs',
-  'oa_scheduler_results',
-  'oa_execution_traces',
-  'oa_theme',
-  'sidebar-category-collapsed-state',
-  'open-agents-workflows',
-])
-
-/**
- * Legacy plaintext provider keys in localStorage that globalKeys.js migrates
- * into sessionStorage on first read; preserved here so first-read migration
- * is never preempted.
- */
-const MIGRATABLE_LEGACY_LOCAL_KEYS = new Set([
-  'OpenAgents_openai_key',
-  'OpenAgents_anthropic_key',
-  'OpenAgents_gemini_key',
-  'OpenAgents_openrouter_key',
-])
+export const RECOGNIZED_LOCAL_STORAGE_KEYS = LOCAL_STORAGE_KEYS
 
 /**
  * Exact sessionStorage keys actively read by current features.
  */
-export const RECOGNIZED_SESSION_STORAGE_KEYS = new Set([
-  'OpenAgents_openai_key',
-  'OpenAgents_anthropic_key',
-  'OpenAgents_gemini_key',
-  'OpenAgents_openrouter_key',
-])
+export const RECOGNIZED_SESSION_STORAGE_KEYS = SESSION_STORAGE_KEYS
 
 /**
  * Dynamic sessionStorage key prefixes actively read by current features.
  */
-export const RECOGNIZED_SESSION_STORAGE_PREFIXES = [
-  'oa_apikey_',
-  'oa_apikey_expiry_notice_',
-  'oa_scheduler_key_',
-]
+export const RECOGNIZED_SESSION_STORAGE_PREFIXES = SESSION_STORAGE_KEY_PREFIXES
 
-/**
- * Known obsolete storage entries from earlier versions of Open Agents.
- */
-export const OBSOLETE_STORAGE_KEYS = [
-  'oa_automations_v1',
-  'oa_automation_runs_v1',
-  'oa_automation_email_logs_v1',
-  'oa_encrypted_vault_v1',
-  'oa_automation_run_locks_v1',
-  'oa_automations',
-  'oa_automation_runs',
-  'oa_vault',
-  'OpenAgents_api_keys',
-  'OpenAgents_theme',
-  'OpenAgents_favorites',
-  'OpenAgents_collections',
-  'OpenAgents_prompts',
-  'OpenAgents_analytics',
-]
+export { OBSOLETE_STORAGE_KEYS }
+
+const MIGRATABLE_LEGACY_LOCAL_KEYS = LEGACY_MIGRATABLE_LOCAL_KEYS
 
 const APP_KEY_PREFIXES = ['oa_', 'OpenAgents_', 'open-agents-']
 
