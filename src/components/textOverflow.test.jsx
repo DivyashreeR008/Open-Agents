@@ -191,6 +191,7 @@ vi.mock('../lib/usePromptHistory', () => ({
   }),
 }))
 
+import { MODELS, registerProviderModels } from '../lib/resolveAgentModel'
 import AgentCard from './AgentCard'
 import AgentRunner, { AGENT_RUNNER_PROMPT_HISTORY_LABEL } from './AgentRunner'
 import AgentPreviewPanel from './AgentPreviewPanel'
@@ -253,6 +254,8 @@ describe('Text overflow and wrapping regression tests (#348)', () => {
   })
 
   it('AgentRunner wraps long agent name, provider badge, description, and streaming output', async () => {
+    // AgentRunner blocks a run when the provider does not list the selected model.
+    registerProviderModels(LONG_PROVIDER, MODELS.openai)
     let resolveStream
     mocks.streamAgent.mockImplementation(
       ({ onChunk }) =>
