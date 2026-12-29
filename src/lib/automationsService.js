@@ -339,7 +339,7 @@ export async function sendResendNotification({
               </div>
               <div style="margin-bottom: 20px;">
                 <h3 style="margin: 0 0 10px 0; font-size: 16px; color: #000000;">Agent Output</h3>
-                <div style="background: #ffffff; border: 1px solid #D4D4D4; border-radius: 8px; padding: 16px; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">
+                <div style="background: #ffffff; border: 1px solid #D4D4D4; border-radius: 8px; padding: 16px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word;">
                   ${escapeEmailHtml(output || error || 'No output generated.')}
                 </div>
               </div>
