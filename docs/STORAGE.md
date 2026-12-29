@@ -19,6 +19,7 @@ There are four storage surfaces:
 | `recentAgents`                       | Home and agent pages               | A short list of recently opened agent ids.                                                                  | Clear site data.                                                             |
 | `OpenAgents_banner_dismissed`        | Home page                          | Whether the welcome banner was dismissed.                                                                   | Clear site data.                                                             |
 | `OpenAgents_default_provider`        | Key settings                       | Provider id used when no key is chosen explicitly. Removed when its key is cleared.                         | Settings > Clear all keys, or clear site data.                               |
+| `OpenAgents_key_meta`                | Key settings                       | Non-secret `savedAt` and `lastUsedAt` timestamps for saved API keys (no secret values stored).              | Clear the matching key, Clear all keys, or clear site data.                  |
 | `OpenAgents_battle_execution_mode`   | Battle mode setup and arena        | Preferred execution mode (`parallel` or `sequential`) for Battle Mode runs.                                 | Switch mode in Battle Mode, or clear site data.                              |
 | `oa_favorites`                       | Favorites hook                     | Favourite agent ids.                                                                                        | Clear site data.                                                             |
 | `oa_agent_collections`               | Collections hook                   | Collections, names, and ordered agent ids, including the default collection.                                | Delete collections in the app, or clear site data.                           |
@@ -46,8 +47,9 @@ There are four storage surfaces:
 | `sidebar-category-collapsed-state`   | Sidebar                            | Which catalogue categories are collapsed.                                                                   | Clear site data.                                                             |
 | `open-agents-workflows`              | Workflows hook                     | Locally saved custom workflows used when Supabase is not configured.                                        | Clear site data.                                                             |
 | `oa_search_history_v1`               | Catalogue and command palette      | Up to 10 remembered or submitted searches, including catalogue filters and view.                            | Remove one search or clear all in Recent searches, or clear site data.       |
+| `oa_run_notification_privacy`        | Notification preferences           | User preference for hiding or showing sensitive run details in browser notifications.                       | Clear site data.                                                             |
 
-`oa_analytics_update` and `oa_activity_update` are browser event names, and `open-agents-automation-scheduler` is a cross-tab `BroadcastChannel` name, not stored keys.
+`oa_analytics_update`, `oa_activity_update`, and `oa_search_history_update` are browser event names, and `open-agents-automation-scheduler` is a cross-tab `BroadcastChannel` name, not stored keys.
 
 ## `sessionStorage` keys
 
