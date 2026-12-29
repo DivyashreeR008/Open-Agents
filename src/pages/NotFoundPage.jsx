@@ -19,9 +19,12 @@ function focusAgentSearch(attempt = 0) {
   schedule(() => focusAgentSearch(attempt + 1))
 }
 
-export default function NotFoundPage() {
+export default function NotFoundPage({
+  title = 'Page not found',
+  message = 'That page does not exist, or it moved somewhere else.',
+} = {}) {
   const navigate = useNavigate()
-  useDocumentTitle('Page not found')
+  useDocumentTitle(title)
 
   return (
     <div className="flex min-h-[70vh] items-center justify-center">
@@ -29,11 +32,11 @@ export default function NotFoundPage() {
         <span className="eyebrow">Error 404</span>
 
         <h1 className="mt-2 font-display text-[26px] font-semibold leading-tight tracking-[-0.025em] text-zinc-900 dark:text-text-primary">
-          Page not found
+          {title}
         </h1>
 
         <p className="mt-2 text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
-          That page doesn&apos;t exist, or it moved somewhere else.
+          {message}
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
