@@ -103,7 +103,7 @@ describe('WorkflowRunner conditional failures', () => {
     ).toBeInTheDocument()
     expect(mocks.runAgent).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: /Retry from start/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry step 2' })).toBeInTheDocument()
     expect(screen.queryByText(/Workflow complete/)).toBeNull()
   })
 

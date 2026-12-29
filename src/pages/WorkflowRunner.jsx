@@ -70,6 +70,78 @@ function resolveStepKey(provider, currentProvider, currentKey) {
   return readSessionProviderKey(provider) || getGlobalKeys()[provider] || ''
 }
 
+// A step that is about to run again starts from a clean state. Finished steps
+// ahead of it are left untouched so their outputs can be reused.
+function resetStepForRerun(step) {
+  if (step.kind === 'conditional') {
+    return {
+      ...step,
+      status: 'waiting',
+      conditionValue: null,
+      branchLabel: null,
+      error: null,
+    }
+  }
+  return { ...step, status: 'waiting', output: null, error: null, retries: undefined }
+}
+
+// Build the execution list for a run that starts part-way through the chain.
+// Steps before startIndex keep the state they finished with. Branch steps
+// injected by a conditional that is going to be evaluated again are dropped,
+// because the conditional will splice them back in at run time.
+function buildResumeSteps(sourceSteps, startIndex) {
+  const rerunConditionalIds = new Set(
+    sourceSteps
+      .slice(startIndex)
+      .filter((step) => step.kind === 'conditional')
+      .map((step) => step.stepDef?.id)
+      .filter(Boolean)
+  )
+
+  const next = []
+  sourceSteps.forEach((step, index) => {
+    if (index < startIndex) {
+      next.push({ ...step })
+      return
+    }
+    if (step.parentConditionalId && rerunConditionalIds.has(step.parentConditionalId)) return
+    next.push(resetStepForRerun(step))
+  })
+  return next
+}
+
+// Rebuild the chained input and the conditional template context from the
+// steps that already finished, so a resumed run sees the values the original
+// chain produced without calling the provider again.
+function replayFinishedSteps(finishedSteps, input) {
+  const context = { input, steps: {} }
+  let currentInput = input
+
+  for (const step of finishedSteps) {
+    if (step.kind === 'conditional') {
+      const conditionalId = step.stepDef?.id
+      if (conditionalId && step.status === 'done' && step.branchLabel) {
+        context.steps[conditionalId] = {
+          ...(context.steps[conditionalId] ?? {}),
+          branch: step.branchLabel,
+        }
+      }
+      continue
+    }
+    if (step.status !== 'done' || step.output == null) continue
+    currentInput = step.output
+    context.steps[step.agentId] = { output: step.output }
+    if (step.parentConditionalId) {
+      context.steps[step.parentConditionalId] = {
+        output: step.output,
+        branch: step.branchLabel,
+      }
+    }
+  }
+
+  return { context, currentInput }
+}
+
 function StepStatusIcon({ status }) {
   if (status === 'waiting') return <Clock size={15} className={STATUS_COLORS.waiting} />
   if (status === 'running')
@@ -134,6 +206,9 @@ export default function WorkflowRunner() {
   // Set when the user stopped the chain. A stopped run is neither done nor
   // failed: finished steps keep their output and nothing after them runs.
   const [stopped, setStopped] = useState(false)
+  // Null means "use the default start step for this run's outcome". Set only
+  // when the user picks a different step in the resume control.
+  const [resumeFrom, setResumeFrom] = useState(null)
   const runControllerRef = useRef(null)
 
   // Leaving the page stops the chain instead of letting it keep spending in
@@ -198,27 +273,47 @@ export default function WorkflowRunner() {
     setSteps(buildInitialSteps(workflow, agents))
   }, [workflow, agents])
 
-  const handleRun = async () => {
-    if (!userInput.trim() || !apiKey || running) return
+  // Run the chain from startIndex. Starting at 0 rebuilds every step; starting
+  // later keeps the finished steps ahead of it and reuses their outputs, so a
+  // retry or a resume never pays for the steps that already succeeded.
+  const runChain = async (startIndex = 0) => {
+    if (!workflow || running) return
+    const trimmedInput = userInput.trim()
+    if (startIndex === 0 && !trimmedInput) return
+    if (!apiKey) return
+    if (startIndex > 0 && startIndex >= steps.length) return
+
     const controller = new AbortController()
     runControllerRef.current = controller
     setRunning(true)
     setAllDone(false)
     setStopped(false)
     setHasRun(true)
+    setResumeFrom(null)
 
-    // Rebuild from the workflow definition so branch steps injected by a
-    // previous run are dropped before this run starts.
-    const execSteps = buildInitialSteps(workflow, agents)
+    let execSteps
+    let context
+    let currentInput
+
+    if (startIndex === 0) {
+      // Rebuild from the workflow definition so branch steps injected by a
+      // previous run are dropped before this run starts.
+      execSteps = buildInitialSteps(workflow, agents)
+      // Pipeline context available to condition templates:
+      // { input, steps: { <stepId>: { output, branch? } } }
+      context = { input: trimmedInput, steps: {} }
+      currentInput = trimmedInput
+    } else {
+      execSteps = buildResumeSteps(steps, startIndex)
+      const replay = replayFinishedSteps(steps.slice(0, startIndex), trimmedInput)
+      context = replay.context
+      currentInput = replay.currentInput
+    }
     setSteps(execSteps)
 
-    // Pipeline context available to condition templates:
-    // { input, steps: { <stepId>: { output, branch? } } }
-    const context = { input: userInput.trim(), steps: {} }
-    let currentInput = userInput.trim()
     let failed = false
     let wasStopped = false
-    let i = 0
+    let i = startIndex
 
     const syncSteps = () => setSteps([...execSteps])
 
@@ -380,6 +475,10 @@ export default function WorkflowRunner() {
     setRunning(false)
   }
 
+  const handleRun = () => runChain(0)
+
+  const handleRetryStep = (index) => runChain(index)
+
   const handleStop = () => {
     runControllerRef.current?.abort()
   }
@@ -388,6 +487,7 @@ export default function WorkflowRunner() {
     setAllDone(false)
     setStopped(false)
     setHasRun(false)
+    setResumeFrom(null)
     // Rebuild from the definition so previously injected branch steps are removed
     setSteps(buildInitialSteps(workflow, agents))
   }
@@ -417,9 +517,28 @@ export default function WorkflowRunner() {
     )
   }
 
-  const hasFailed = steps.some((s) => s.status === 'failed')
+  const failedIndex = steps.findIndex((s) => s.status === 'failed')
+  const hasFailed = failedIndex >= 0
   const completedCount = steps.filter((s) => s.kind !== 'conditional' && s.status === 'done').length
   const agentStepCount = steps.filter((s) => s.kind !== 'conditional').length
+
+  // The furthest step a resume can start at: the first one that has not
+  // finished, or the last step when everything is done. Starting later would
+  // skip a step that never ran and leave it stuck in "waiting".
+  const firstUnfinishedIndex = steps.findIndex((s) => s.status !== 'done')
+  const maxResumeIndex =
+    steps.length === 0 ? 0 : firstUnfinishedIndex >= 0 ? firstUnfinishedIndex : steps.length - 1
+  const defaultResumeIndex =
+    failedIndex >= 0 ? failedIndex : firstUnfinishedIndex >= 0 ? firstUnfinishedIndex : 0
+  const selectedResumeIndex = Math.min(resumeFrom ?? defaultResumeIndex, maxResumeIndex)
+  const showResumePanel = hasRun && !running && steps.length > 1 && maxResumeIndex > 0
+  const resumeSummary =
+    selectedResumeIndex === 0
+      ? 'All steps will run again, starting with your input.'
+      : selectedResumeIndex === 1
+        ? 'Step 1 keeps its result and is reused. Step 2 and the steps after it will run again.'
+        : `Steps 1–${selectedResumeIndex} keep their results and are reused. Step ${selectedResumeIndex + 1} and the steps after it will run again.`
+  const canResume = !running && !!apiKey && (selectedResumeIndex > 0 || !!userInput.trim())
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
@@ -491,8 +610,14 @@ export default function WorkflowRunner() {
         {!hasRun || allDone || hasFailed || stopped ? (
           <button
             id="run-workflow-btn"
-            onClick={hasRun && (allDone || hasFailed || stopped) ? handleRunAgain : handleRun}
-            disabled={!userInput.trim() || !apiKey || running}
+            onClick={
+              hasRun && hasFailed
+                ? () => handleRetryStep(failedIndex)
+                : hasRun && (allDone || stopped)
+                  ? handleRunAgain
+                  : handleRun
+            }
+            disabled={!apiKey || running || (!hasRun && !userInput.trim())}
             className="flex items-center gap-2 h-8 px-3 text-sm font-semibold bg-black text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-[0.98]"
           >
             {running ? (
@@ -503,7 +628,7 @@ export default function WorkflowRunner() {
             ) : hasRun && hasFailed ? (
               <>
                 <RotateCcw size={15} />
-                Retry
+                Retry step {failedIndex + 1}
               </>
             ) : hasRun && (allDone || stopped) ? (
               <>
@@ -571,6 +696,58 @@ export default function WorkflowRunner() {
           </div>
         )}
       </div>
+
+      {/* Resume from a chosen step: earlier finished steps are reused, the
+          chosen step and the ones after it run again. */}
+      {showResumePanel && (
+        <div className="mb-4 p-3 border dark:bg-surface-card dark:border-border bg-gray-50 border-gray-200">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0">
+              <label
+                htmlFor="resume-from-step"
+                className="block text-xs font-medium dark:text-text-secondary text-gray-600 mb-1.5"
+              >
+                Start from step
+              </label>
+              <select
+                id="resume-from-step"
+                value={String(selectedResumeIndex)}
+                onChange={(e) => setResumeFrom(Number(e.target.value))}
+                aria-describedby="resume-step-summary"
+                className="h-8 px-2 text-xs border transition-colors dark:bg-surface-card dark:border-border dark:text-text-primary bg-white border-gray-200 text-gray-900 focus:outline-none focus:ring-2 focus:ring-zinc-500/40 focus:border-zinc-500"
+              >
+                {steps.map((step, index) => (
+                  <option
+                    key={step.agentId + index}
+                    value={String(index)}
+                    disabled={index > maxResumeIndex}
+                  >
+                    Step {index + 1} —{' '}
+                    {step.kind === 'conditional' ? 'Conditional branch' : step.agentName}
+                    {index > maxResumeIndex ? ' (unavailable until earlier steps finish)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleRetryStep(selectedResumeIndex)}
+              disabled={!canResume}
+              className="flex items-center gap-1.5 h-8 px-3 text-sm font-medium transition-colors dark:bg-surface-card dark:border-border dark:text-text-secondary dark:hover:text-text-primary bg-white border border-gray-200 text-gray-700 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+              Resume from step {selectedResumeIndex + 1}
+            </button>
+          </div>
+          <p
+            id="resume-step-summary"
+            aria-live="polite"
+            className="mt-2 text-[11px] dark:text-text-secondary text-gray-600"
+          >
+            {resumeSummary}
+          </p>
+        </div>
+      )}
 
       {/* Steps */}
       {hasRun && (
@@ -709,6 +886,13 @@ export default function WorkflowRunner() {
                         <p className="text-xs text-zinc-400/80">{step.error}</p>
                       </div>
                     </div>
+                    <p className="mt-3 text-[11px] dark:text-text-secondary text-gray-600">
+                      {index === 0
+                        ? 'This step and the steps after it will run again. Nothing before it is reused.'
+                        : index === 1
+                          ? 'Step 1 keeps its output and is reused. Step 2 and the steps after it will run again.'
+                          : `Steps 1–${index} keep their output and are reused. Step ${index + 1} and the steps after it will run again.`}
+                    </p>
                     <button
                       onClick={handleRunAgain}
                       className="mt-3 flex items-center gap-1.5 text-xs font-medium text-zinc-900 dark:text-white hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors"

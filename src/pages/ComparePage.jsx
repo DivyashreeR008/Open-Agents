@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Plus, X, ArrowRight } from 'lucide-react'
 import PageHeader from '../components/layout/PageHeader'
@@ -42,6 +42,7 @@ export default function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [announcement, setAnnouncement] = useState('')
+  const filterRef = useRef(null)
 
   const ids = useMemo(() => parseCompareIds(searchParams.get('ids')), [searchParams])
   const { selected, missing } = useMemo(() => resolveCompareAgents(ids, agents), [ids, agents])
@@ -79,6 +80,12 @@ export default function ComparePage() {
     setAnnouncement(
       `Added ${agent?.name ?? id}. Comparing ${next.length} agent${next.length === 1 ? '' : 's'}.`
     )
+  }
+
+  const handleClearFilter = () => {
+    setQuery('')
+    setAnnouncement('Filter cleared. Every agent is available to add again.')
+    filterRef.current?.focus()
   }
 
   const handleRemove = (agent) => {
@@ -158,15 +165,29 @@ export default function ComparePage() {
               >
                 Filter agents
               </label>
-              <input
-                id="compare-filter"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Name, description, or category..."
-                aria-describedby="compare-count"
-                className={inputClass}
-              />
+              <div className="relative">
+                <input
+                  id="compare-filter"
+                  ref={filterRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Name, description, or category..."
+                  aria-describedby="compare-count"
+                  className={`${inputClass} pr-9`}
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={handleClearFilter}
+                    aria-label="Clear agent filter"
+                    title="Clear the filter"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-zinc-500 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+                  >
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             </div>
             <div>
               <label
