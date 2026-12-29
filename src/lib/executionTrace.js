@@ -22,7 +22,7 @@ export function createTrace({ workflowId = null, workflowTitle = '' } = {}) {
 /**
  * Append a completed step record to a trace. Mutates and returns the trace.
  * @param {object} trace
- * @param {{ stepName: string, stepType: string, input: string, output: string|null, durationMs: number, status: 'done'|'failed', error?: string|null }} step
+ * @param {{ stepName: string, stepType: string, input: string, output: string|null, durationMs: number, status: 'done'|'failed'|'stopped', error?: string|null }} step
  * @returns {object} trace
  */
 export function recordStep(trace, step) {
@@ -33,7 +33,7 @@ export function recordStep(trace, step) {
     output: truncateForStorage(step.output),
     durationMs: Number.isFinite(Number(step.durationMs)) ? Math.round(Number(step.durationMs)) : 0,
     status: step.status,
-    error: step.error ?? null,
+    error: truncateForStorage(step.error),
   })
   return trace
 }
@@ -41,7 +41,7 @@ export function recordStep(trace, step) {
 /**
  * Mark a trace as finished and persist it to localStorage.
  * @param {object} trace
- * @param {{ status: 'done'|'failed', finalOutput?: string|null }} result
+ * @param {{ status: 'done'|'failed'|'stopped', finalOutput?: string|null }} result
  * @returns {object} trace
  */
 export function finalizeTrace(trace, { status, finalOutput = null }) {
