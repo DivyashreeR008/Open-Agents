@@ -30,6 +30,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - Workflow failures can retry only the failed step and later steps while reusing finished outputs, and workflows can resume from a chosen step after editing the input; the controls state which steps are reused and which run again (#81).
 - Selecting a model that is not in the provider's known list is now rejected visibly before a run, schedule, or automation is saved instead of silently falling back to a different model. Runtime provider models such as fetched Gemini models share the single list in `src/lib/resolveAgentModel.js` (#120).
 - Streaming runs now use the token usage providers report instead of a characters / 4 estimate. OpenAI streams request usage with `stream_options`, the Anthropic, Gemini and OpenRouter usage events are read, and `streamAgent` returns `usage` in the same shape as `runAgent`. Session spend and run history record whether counts were reported or estimated, and the spend views say which runs use estimates (#35).
+- Analytics marks new history imports, preserves recorded metadata and shows unknown coverage separately from provider/category percentages; older unmarked origins remain unknown (#285).
 
 ### Changed
 
