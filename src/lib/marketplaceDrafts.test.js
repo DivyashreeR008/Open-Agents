@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 import {
   publishAgent,
   importAgent,
@@ -60,7 +61,7 @@ describe('imported drafts', () => {
     expect(removeDraft(draft.id)).toBe(true)
     expect(loadDrafts()).toEqual([])
     expect(removeDraft(draft.id)).toBe(false)
-    expect(JSON.parse(localStorage.getItem('oa_marketplace_listings'))).toHaveLength(1)
+    expect(readStoredList('oa_marketplace_listings')).toHaveLength(1)
   })
 
   it('tracks which listings are imported and clears it on remove', () => {

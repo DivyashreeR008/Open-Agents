@@ -1,6 +1,14 @@
 import { useState, useCallback, useEffect } from 'react'
+import {
+  getRecordPrefix,
+  hasIndexedDB,
+  hydrateStore,
+  loadRecordsSync,
+  persistBatch,
+} from './recordStore'
 
 export const PROMPT_HISTORY_STORAGE_KEY = 'oa_prompt_history'
+const RECORD_PREFIX = getRecordPrefix('prompt_history')
 export const MAX_PROMPTS = 100
 export const MAX_PROMPT_HISTORY_BYTES = 80_000
 export const LONG_PROMPT_MIN_BYTES = 8_000
@@ -124,22 +132,16 @@ function getUsage(prompts) {
 
 function loadPrompts() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? sanitizePrompts(JSON.parse(raw)) : []
+    const records = loadRecordsSync('prompt_history', {
+      getId: (prompt, index) => prompt.id || `prompt_${index}`,
+    })
+    return sanitizePrompts(records.map((entry) => entry.value)).sort((a, b) => {
+      const diff = (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)
+      if (diff !== 0) return diff
+      return String(b.id || '').localeCompare(String(a.id || ''))
+    })
   } catch {
     return []
-  }
-}
-
-function savePrompts(prompts) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(prompts))
-  } catch (error) {
-    if (error.name === 'QuotaExceededError') {
-      console.error('LocalStorage quota exceeded. Prompt history might be truncated.')
-    } else {
-      console.error('Error saving prompt history to localStorage:', error)
-    }
   }
 }
 
@@ -165,13 +167,30 @@ export function usePromptHistory() {
   const [prompts, setPrompts] = useState(loadPrompts)
 
   useEffect(() => {
+    let active = true
+    if (hasIndexedDB()) {
+      hydrateStore('prompt_history', {
+        getId: (prompt, index) => prompt.id || `prompt_${index}`,
+      }).then((records) => {
+        if (!active) return
+        setPrompts(
+          sanitizePrompts(records.map((entry) => entry.value)).sort(
+            (a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)
+          )
+        )
+      })
+    }
+
     const sync = () => setPrompts(loadPrompts())
     listeners.add(sync)
     const handleStorage = (e) => {
-      if (e.key === STORAGE_KEY) sync()
+      if (e.key === STORAGE_KEY || e.key === null || (e.key && e.key.startsWith(RECORD_PREFIX))) {
+        sync()
+      }
     }
     window.addEventListener('storage', handleStorage)
     return () => {
+      active = false
       listeners.delete(sync)
       window.removeEventListener('storage', handleStorage)
     }
@@ -184,61 +203,84 @@ export function usePromptHistory() {
    * @param {string} [params.agentId] - Agent it was used/saved from
    * @param {string} [params.agentName] - Display name of that agent
    */
-  const savePrompt = useCallback(({ text, agentId, agentName }) => {
-    const trimmed = (text || '').trim()
-    if (!trimmed) return null
+  const savePrompt = useCallback(
+    ({ text, agentId, agentName }) => {
+      const trimmed = (text || '').trim()
+      if (!trimmed) return null
 
-    const current = loadPrompts()
+      const current = hasIndexedDB() ? prompts : loadPrompts()
 
-    // Avoid saving an exact duplicate of the most recent entry
-    if (current[0]?.text === trimmed) return current[0]
+      // Avoid saving an exact duplicate of the most recent entry
+      if (current[0]?.text === trimmed) return current[0]
 
-    const baseId = `prompt_${Date.now()}`
-    let id = baseId
-    let suffix = 1
-    while (current.some((prompt) => prompt.id === id)) {
-      id = `${baseId}_${suffix}`
-      suffix += 1
-    }
+      const baseId = `prompt_${Date.now()}`
+      let id = baseId
+      let suffix = 1
+      while (current.some((prompt) => prompt.id === id)) {
+        id = `${baseId}_${suffix}`
+        suffix += 1
+      }
 
-    const entry = {
-      id,
-      text: trimmed,
-      agentId: agentId || null,
-      agentName: agentName || null,
-      favorite: false,
-      createdAt: Date.now(),
-    }
+      const entry = {
+        id,
+        text: trimmed,
+        agentId: agentId || null,
+        agentName: agentName || null,
+        favorite: false,
+        createdAt: Date.now(),
+      }
 
-    const updated = applyRetentionLimits([entry, ...current], entry.id)
+      const updated = applyRetentionLimits([entry, ...current], entry.id)
+      const keptIds = new Set(updated.map((p) => p.id))
+      const evictedIds = current.filter((p) => !keptIds.has(p.id)).map((p) => p.id)
 
-    savePrompts(updated)
-    setPrompts(updated)
-    notify()
-    return entry
-  }, [])
+      const res = persistBatch('prompt_history', {
+        puts: keptIds.has(entry.id) ? [[entry.id, entry]] : [],
+        deletes: evictedIds,
+      })
+      if (!res.ok) {
+        if (res.reason === 'quota') {
+          console.error('LocalStorage quota exceeded. Prompt history might be truncated.')
+        } else {
+          console.error('Error saving prompt history to localStorage:', res.error)
+        }
+      }
+      setPrompts(updated)
+      notify()
+      return entry
+    },
+    [prompts]
+  )
 
   const deletePrompt = useCallback((id) => {
-    const updated = loadPrompts().filter((p) => p.id !== id)
-    savePrompts(updated)
-    setPrompts(updated)
+    persistBatch('prompt_history', { deletes: [id] })
+    setPrompts((prev) => prev.filter((p) => p.id !== id))
     notify()
   }, [])
 
   const clearHistory = useCallback(() => {
     // Preserve favorites when clearing history
-    const favoritesOnly = loadPrompts().filter((p) => p.favorite)
-    savePrompts(favoritesOnly)
-    setPrompts(favoritesOnly)
+    const current = hasIndexedDB() ? prompts : loadPrompts()
+    const nonFavoriteIds = current.filter((p) => !p.favorite).map((p) => p.id)
+    if (nonFavoriteIds.length > 0) {
+      persistBatch('prompt_history', { deletes: nonFavoriteIds })
+    }
+    setPrompts((prev) => prev.filter((p) => p.favorite))
     notify()
-  }, [])
+  }, [prompts])
 
-  const toggleFavorite = useCallback((id) => {
-    const updated = loadPrompts().map((p) => (p.id === id ? { ...p, favorite: !p.favorite } : p))
-    savePrompts(updated)
-    setPrompts(updated)
-    notify()
-  }, [])
+  const toggleFavorite = useCallback(
+    (id) => {
+      const current = hasIndexedDB() ? prompts : loadPrompts()
+      const target = current.find((p) => p.id === id)
+      if (!target) return
+      const updatedEntry = { ...target, favorite: !target.favorite }
+      persistBatch('prompt_history', { puts: [[id, updatedEntry]] })
+      setPrompts((prev) => prev.map((p) => (p.id === id ? updatedEntry : p)))
+      notify()
+    },
+    [prompts]
+  )
 
   const searchPrompts = useCallback(
     (query) => {

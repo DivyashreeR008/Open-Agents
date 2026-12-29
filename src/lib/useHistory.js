@@ -1,8 +1,18 @@
 import { useState, useCallback, useEffect } from 'react'
 import { stripCredentialFields } from './secretPolicy'
 import { ACTIVITY_EVENT } from './agentActivity'
+import {
+  clearPersistedStore,
+  getRecordPrefix,
+  hasIndexedDB,
+  hydrateStore,
+  isQuotaError,
+  loadRecordsSync,
+  persistBatch,
+} from './recordStore'
 
 const STORAGE_KEY = 'OpenAgents_history'
+const RECORD_PREFIX = getRecordPrefix('history')
 
 export const HISTORY_LIMITS = Object.freeze({
   items: 10,
@@ -37,76 +47,71 @@ function boundHistory(history) {
   return bounded
 }
 
-function isQuotaError(error) {
-  return error?.name === 'QuotaExceededError'
+function normalizeRecords(records) {
+  const valid = records
+    .map((entry) => entry?.value ?? entry)
+    .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+    .reverse()
+    .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+  return boundHistory(valid)
 }
 
 function loadHistory() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (!saved) return []
-    const parsed = JSON.parse(saved)
-    if (!Array.isArray(parsed)) return []
-    // Older builds and hand-edited storage can contain nulls or primitives.
-    // The recent-runs list maps over every entry, so keep only records that
-    // can safely be rendered and deleted.
-    return boundHistory(
-      parsed.filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
-    )
+    let legacyCorrupt = false
+    const records = loadRecordsSync('history', {
+      getId: (entry, index) => entry.id || `legacy_${index}`,
+      onLegacyParseError: () => {
+        legacyCorrupt = true
+      },
+    })
+    if (legacyCorrupt) return []
+    return normalizeRecords(records)
   } catch (error) {
-    console.error('Error loading history from localStorage:', error)
+    console.error('Error loading history:', error)
     return []
   }
 }
 
-function persistHistory(history) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(history))
-    window.dispatchEvent(new Event(ACTIVITY_EVENT))
-    return { ok: true, history }
-  } catch (error) {
-    if (isQuotaError(error)) {
-      console.error('LocalStorage quota exceeded. History was not saved.')
-    } else {
-      console.error('Error saving history to localStorage:', error)
-    }
-    return { ok: false, error }
-  }
-}
-
 /**
- * Custom hook to manage agent execution history in localStorage.
+ * Custom hook to manage agent execution history with per-record persistence
+ * (IndexedDB when available, per-record localStorage fallback otherwise).
  *
  * Footprint: at most 10 runs, 20,000 output characters per run (plus a short
  * truncation marker), with older runs removed to stay near a 200,000
  * serialized-character budget. Long outputs are truncated in history and the
  * recent-run panel says so.
  *
- * Writes are computed against the freshest localStorage value (re-read at
- * write time) rather than only the in-memory React state, and this tab's
- * state is resynced whenever another tab writes to the same key. Without
- * this, two tabs (or two updates racing close together) each compute a
- * new value from their own possibly-stale in-memory copy and the last
- * write silently overwrites the other's runs.
- *
- * A run is added to React state only after the storage write succeeds. If the
- * write fails, saveRun returns a failure result so the caller can show a
- * visible warning instead of presenting a phantom run that disappears on
- * reload.
+ * Each save, delete, or clear only writes or removes the affected record(s)
+ * inside a transactional unit rather than re-serializing the entire dataset.
+ * A run is added to React state only after the storage write succeeds.
  */
 export const useHistory = () => {
   const [history, setHistory] = useState(() => loadHistory())
 
-  // Pick up writes made by other tabs/windows to the same key.
+  // Hydrate from IndexedDB on mount when available, and pick up cross-tab
+  // localStorage writes in fallback mode.
   useEffect(() => {
+    let active = true
+    if (hasIndexedDB()) {
+      hydrateStore('history', {
+        getId: (entry, index) => entry.id || `legacy_${index}`,
+      }).then((records) => {
+        if (!active) return
+        setHistory(normalizeRecords(records))
+      })
+    }
+
     const handleStorage = (e) => {
-      // A null key means another tab called localStorage.clear().
-      if (e.key === STORAGE_KEY || e.key === null) {
+      if (e.key === STORAGE_KEY || e.key === null || (e.key && e.key.startsWith(RECORD_PREFIX))) {
         setHistory(loadHistory())
       }
     }
     window.addEventListener('storage', handleStorage)
-    return () => window.removeEventListener('storage', handleStorage)
+    return () => {
+      active = false
+      window.removeEventListener('storage', handleStorage)
+    }
   }, [])
 
   /**
@@ -115,49 +120,69 @@ export const useHistory = () => {
    *   Pass runId to reuse the same id in analytics so the run is not counted twice.
    * @returns {{ok: boolean, pruned?: boolean, error?: Error, reason?: 'quota'|'storage'}}
    */
-  const saveRun = useCallback(({ runId, ...run }) => {
-    const timestamp = Date.now()
-    const newRun = {
-      ...stripCredentialFields(run),
-      id: runId || `${run.agentId}_${timestamp}`,
-      timestamp,
-    }
-
-    // Merge against the current on-disk value, not stale in-memory state,
-    // so a concurrent write (another tab, or a near-simultaneous call)
-    // isn't silently discarded.
-    const existing = loadHistory()
-    const candidate = boundHistory([newRun, ...existing])
-    const budgetPruned = candidate.length < Math.min(existing.length + 1, HISTORY_LIMITS.items)
-
-    let result = persistHistory(candidate)
-
-    if (!result.ok && isQuotaError(result.error)) {
-      // Storage is tight. Keep the newest run rather than rejecting it just
-      // because older entries no longer fit.
-      const fallback = boundHistory([newRun])
-      const fallbackResult = persistHistory(fallback)
-      if (fallbackResult.ok) {
-        result = fallbackResult
-        setHistory(fallback)
-        return { ok: true, pruned: fallback.length < candidate.length }
+  const saveRun = useCallback(
+    ({ runId, ...run }) => {
+      const timestamp = Date.now()
+      const newRun = {
+        ...stripCredentialFields(run),
+        id: runId || `${run.agentId}_${timestamp}`,
+        timestamp,
       }
-      result = fallbackResult
-    }
 
-    if (result.ok) {
-      setHistory(candidate)
-      return { ok: true, pruned: budgetPruned }
-    }
+      const existing = hasIndexedDB() ? history : loadHistory()
+      const dedupedExisting = existing.filter((entry) => entry.id !== newRun.id)
+      const candidate = boundHistory([newRun, ...dedupedExisting])
+      const budgetPruned =
+        candidate.length < Math.min(dedupedExisting.length + 1, HISTORY_LIMITS.items)
 
-    // Leave React state unchanged. The run is not shown because it is not
-    // stored, and the previous on-disk history is still intact.
-    return {
-      ok: false,
-      error: result.error,
-      reason: isQuotaError(result.error) ? 'quota' : 'storage',
-    }
-  }, [])
+      const keptIds = new Set(candidate.map((entry) => entry.id))
+      const evictedIds = dedupedExisting
+        .filter((entry) => !keptIds.has(entry.id))
+        .map((entry) => entry.id)
+      const storedNewRun = candidate.find((entry) => entry.id === newRun.id) || trimRun(newRun)
+
+      let result = persistBatch('history', {
+        puts: [[storedNewRun.id, storedNewRun]],
+        deletes: evictedIds,
+      })
+
+      if (!result.ok && isQuotaError(result.error)) {
+        // Storage is tight. Keep the newest run rather than rejecting it just
+        // because older entries no longer fit.
+        const fallback = boundHistory([newRun])
+        const fallbackRun = fallback[0]
+        clearPersistedStore('history')
+        const fallbackResult = persistBatch('history', {
+          puts: [[fallbackRun.id, fallbackRun]],
+        })
+        if (fallbackResult.ok) {
+          window.dispatchEvent(new Event(ACTIVITY_EVENT))
+          setHistory(fallback)
+          return { ok: true, pruned: fallback.length < candidate.length }
+        }
+        result = fallbackResult
+      }
+
+      if (result.ok) {
+        window.dispatchEvent(new Event(ACTIVITY_EVENT))
+        setHistory(candidate)
+        return { ok: true, pruned: budgetPruned }
+      }
+
+      if (isQuotaError(result.error)) {
+        console.error('LocalStorage quota exceeded. History was not saved.')
+      } else {
+        console.error('Error saving history to localStorage:', result.error)
+      }
+
+      return {
+        ok: false,
+        error: result.error,
+        reason: isQuotaError(result.error) ? 'quota' : 'storage',
+      }
+    },
+    [history]
+  )
 
   /**
    * Delete a specific run from history.
@@ -165,19 +190,24 @@ export const useHistory = () => {
    * @returns {{ok: boolean, error?: Error}}
    */
   const deleteRun = useCallback((runId) => {
-    const updatedHistory = loadHistory().filter((run) => run.id !== runId)
-    const result = persistHistory(updatedHistory)
-    if (result.ok) setHistory(updatedHistory)
+    const result = persistBatch('history', { deletes: [runId] })
+    if (result.ok) {
+      window.dispatchEvent(new Event(ACTIVITY_EVENT))
+      setHistory((prev) => prev.filter((run) => run.id !== runId))
+    }
     return result
   }, [])
 
   /**
-   * Clear all history from state and localStorage.
+   * Clear all history from state and storage.
    * @returns {{ok: boolean, error?: Error}}
    */
   const clearHistory = useCallback(() => {
-    const result = persistHistory([])
-    if (result.ok) setHistory([])
+    const result = clearPersistedStore('history')
+    if (result.ok) {
+      window.dispatchEvent(new Event(ACTIVITY_EVENT))
+      setHistory([])
+    }
     return result
   }, [])
 

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 import CollectionPicker from './CollectionPicker'
 import { COLLECTIONS_STORAGE_KEY, DEFAULT_COLLECTION_ID } from '../lib/useCollections'
 
@@ -17,7 +18,7 @@ const collections = [
 ]
 
 function stored() {
-  return JSON.parse(localStorage.getItem(COLLECTIONS_STORAGE_KEY))
+  return readStoredList(COLLECTIONS_STORAGE_KEY)
 }
 
 beforeEach(() => {

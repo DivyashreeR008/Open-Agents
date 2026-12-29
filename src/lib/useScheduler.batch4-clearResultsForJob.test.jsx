@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 import { useScheduler } from './useScheduler'
 
 const HISTORY_KEY = 'oa_scheduler_results'
@@ -30,6 +31,6 @@ describe('scheduler clear results for one job', () => {
     act(() => hook.current.clearResultsForJob('a'))
 
     expect(hook.current.results.map((entry) => entry.id)).toEqual(['r2'])
-    expect(JSON.parse(localStorage.getItem(HISTORY_KEY)).map((entry) => entry.id)).toEqual(['r2'])
+    expect(readStoredList(HISTORY_KEY).map((entry) => entry.id)).toEqual(['r2'])
   })
 })

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { readStoredList } from '../test/storageTestHelpers'
 import CollectionPicker from './CollectionPicker'
 import {
   COLLECTIONS_STORAGE_KEY,
@@ -21,7 +22,7 @@ function seed(collections) {
 }
 
 function storedCustomCollections() {
-  return JSON.parse(localStorage.getItem(COLLECTIONS_STORAGE_KEY)).filter(
+  return readStoredList(COLLECTIONS_STORAGE_KEY).filter(
     (collection) => collection.id !== DEFAULT_COLLECTION_ID
   )
 }

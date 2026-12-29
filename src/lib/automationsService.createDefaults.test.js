@@ -94,6 +94,8 @@ describe('automation creation defaults', () => {
 
     expect(created.name).toBe('Agent Automation')
     expect(created.cron).toBe('0 9 * * 1')
-    expect(loadAutomations().map((automation) => automation.id)).toEqual([created.id, 'existing'])
+    expect(new Set(loadAutomations().map((automation) => automation.id))).toEqual(
+      new Set([created.id, 'existing'])
+    )
   })
 })

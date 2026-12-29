@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { webcrypto } from 'node:crypto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readStoredMap } from '../test/storageTestHelpers'
 
 const keyStoreState = vi.hoisted(() => ({ key: null }))
 const provider = vi.hoisted(() => ({ runAgent: vi.fn() }))
@@ -63,7 +64,7 @@ function seedLock(
   automationId,
   { runId = 'run_other_tab', startedAt = NOW, heartbeatAt = NOW } = {}
 ) {
-  const locks = JSON.parse(localStorage.getItem(RUN_LOCKS_KEY) || '{}')
+  const locks = readStoredMap(RUN_LOCKS_KEY)
   locks[automationId] = { runId, startedAt, heartbeatAt }
   localStorage.setItem(RUN_LOCKS_KEY, JSON.stringify(locks))
   return runId

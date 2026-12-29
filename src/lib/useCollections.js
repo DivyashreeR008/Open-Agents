@@ -1,4 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  applyBatchSync,
+  hasIndexedDB,
+  hydrateStore,
+  loadRecordsSync,
+  persistBatch,
+} from './recordStore'
 
 export const MAX_COLLECTIONS = 10
 export const MAX_AGENTS_PER_COLLECTION = 15
@@ -100,29 +107,51 @@ function buildCollections(collections) {
 }
 
 export function loadCollections() {
-  if (typeof localStorage === 'undefined') return [createDefaultCollection()]
+  if (typeof localStorage === 'undefined' && !hasIndexedDB()) return [createDefaultCollection()]
 
   try {
-    const raw = localStorage.getItem(COLLECTIONS_STORAGE_KEY)
-    if (!raw) return [createDefaultCollection()]
-
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return [createDefaultCollection()]
-
-    return buildCollections(parsed)
+    const records = loadRecordsSync('collections', {
+      getId: (collection, index) =>
+        typeof collection.id === 'string' && collection.id ? collection.id : `legacy_${index}`,
+    })
+    if (records.length === 0) return [createDefaultCollection()]
+    return buildCollections(records.map((entry) => entry.value))
   } catch {
     return [createDefaultCollection()]
   }
 }
 
 export function saveCollections(collections) {
-  if (typeof localStorage === 'undefined') return
+  if (typeof localStorage === 'undefined' && !hasIndexedDB()) return
 
   const normalized = Array.isArray(collections)
     ? buildCollections(collections)
     : [createDefaultCollection()]
 
-  localStorage.setItem(COLLECTIONS_STORAGE_KEY, JSON.stringify(normalized))
+  const storedRecords = loadRecordsSync('collections', {
+    getId: (collection, index) =>
+      typeof collection.id === 'string' && collection.id ? collection.id : `legacy_${index}`,
+  })
+  const prevById = new Map(storedRecords.map((entry) => [entry.id, entry.value]))
+  const nextIds = new Set(normalized.map((item) => item.id))
+
+  const puts = []
+  for (const item of normalized) {
+    const prevItem = prevById.get(item.id)
+    if (!prevItem || JSON.stringify(prevItem) !== JSON.stringify(item)) {
+      puts.push([item.id, item])
+    }
+  }
+  const deletes = storedRecords.map((entry) => entry.id).filter((id) => !nextIds.has(id))
+
+  if (puts.length === 0 && deletes.length === 0) return
+
+  const result = hasIndexedDB()
+    ? persistBatch('collections', { puts, deletes })
+    : applyBatchSync('collections', { puts, deletes })
+  if (!result.ok) {
+    throw result.error || new Error('Could not save collections')
+  }
 }
 
 function persist(updater) {
@@ -136,7 +165,7 @@ function persist(updater) {
   const next = Array.isArray(result.collections) ? result.collections : current
 
   try {
-    saveCollections(next)
+    saveCollections(next, current)
   } catch {
     return {
       ...result,
@@ -160,11 +189,22 @@ export function useCollections() {
   const [collections, setCollections] = useState(loadCollections)
 
   useEffect(() => {
+    let active = true
+    if (hasIndexedDB()) {
+      hydrateStore('collections', {
+        getId: (collection, index) => collection.id || `collection_${index}`,
+      }).then((records) => {
+        if (!active || records.length === 0) return
+        setCollections(buildCollections(records.map((entry) => entry.value)))
+      })
+    }
+
     const sync = () => setCollections(loadCollections())
 
     listeners.add(sync)
 
     return () => {
+      active = false
       listeners.delete(sync)
     }
   }, [])

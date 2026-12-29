@@ -7,9 +7,8 @@
  */
 
 import { loadListings } from './marketplace'
+import { loadRecordsSync, persistBatch } from './recordStore'
 
-const LISTINGS_KEY = 'oa_marketplace_listings'
-const REPORTS_KEY = 'oa_marketplace_reports'
 const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 export const MAX_REPORT_DETAILS_LENGTH = 500
@@ -81,35 +80,13 @@ function normalizeReportRecord(listingId, record) {
   }
 }
 
-function loadJson(key, fallback) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) ?? 'null')
-    return parsed ?? fallback
-  } catch {
-    return fallback
-  }
-}
-
-function saveJson(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-    return true
-  } catch {
-    return false
-  }
-}
-
-/**
- * Load all valid listing reports recorded by this browser, keyed by listing id.
- * @returns {Record<string, { listingId: string, reason: string, details: string, reportedAt: string }>}
- */
 export function loadReports() {
-  const raw = loadJson(REPORTS_KEY, {})
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
-
+  const records = loadRecordsSync('marketplace_reports', {
+    getId: (item, index) => item.listingId || `report_${index}`,
+  })
   const reports = {}
-  for (const [key, value] of Object.entries(raw)) {
-    const normalized = normalizeReportRecord(key, value)
+  for (const { id, value } of records) {
+    const normalized = normalizeReportRecord(id, value)
     if (normalized) {
       reports[normalized.listingId] = normalized
     }
@@ -190,9 +167,8 @@ export function submitListingReport(listingId, payload = {}, options = {}) {
     details,
     reportedAt: new Date().toISOString(),
   }
-  const nextReports = { ...reports, [id]: report }
 
-  if (!saveJson(REPORTS_KEY, nextReports)) {
+  if (!persistBatch('marketplace_reports', { puts: [[id, report]] }).ok) {
     return {
       ok: false,
       persisted: false,
@@ -205,12 +181,10 @@ export function submitListingReport(listingId, payload = {}, options = {}) {
     const existingCount = listings[listingIndex].reportCount
     const nextCount =
       (Number.isFinite(existingCount) && existingCount > 0 ? Math.floor(existingCount) : 0) + 1
-    const nextListings = listings.map((item, idx) =>
-      idx === listingIndex ? { ...item, reportCount: nextCount } : item
-    )
+    const updatedListing = { ...listings[listingIndex], reportCount: nextCount }
 
-    if (!saveJson(LISTINGS_KEY, nextListings)) {
-      saveJson(REPORTS_KEY, reports)
+    if (!persistBatch('marketplace_listings', { puts: [[id, updatedListing]] }).ok) {
+      persistBatch('marketplace_reports', { deletes: [id] })
       return {
         ok: false,
         persisted: false,

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { readStoredMap } from '../test/storageTestHelpers'
 import RunRating from './RunRating'
 
 beforeEach(() => {
@@ -20,7 +21,7 @@ describe('RunRating per-output persistence', () => {
 
     fireEvent.click(good)
     expect(screen.getByRole('status')).toHaveTextContent('already saved')
-    expect(JSON.parse(localStorage.getItem('oa_ratings'))['agent-1']).toMatchObject({
+    expect(readStoredMap('oa_ratings')['agent-1']).toMatchObject({
       up: 1,
       down: 0,
     })
@@ -37,7 +38,7 @@ describe('RunRating per-output persistence', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Bad output' }))
 
-    expect(JSON.parse(localStorage.getItem('oa_ratings'))['agent-1']).toMatchObject({
+    expect(readStoredMap('oa_ratings')['agent-1']).toMatchObject({
       up: 1,
       down: 1,
     })

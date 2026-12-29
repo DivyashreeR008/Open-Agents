@@ -20,6 +20,7 @@ vi.mock('./useAnalytics', () => ({
 }))
 
 import { SCHEDULE_OPTIONS, useScheduler } from './useScheduler'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const notifications = []
 
@@ -130,7 +131,7 @@ describe('useScheduler', () => {
     })
     expect(sessionStorage.getItem(`oa_scheduler_key_${job.id}`)).toBe('sk-secret')
 
-    const persisted = JSON.parse(localStorage.getItem('oa_scheduled_jobs'))
+    const persisted = readStoredList('oa_scheduled_jobs')
     expect(persisted[0]).not.toHaveProperty('apiKey')
     expect(persisted[0].id).toBe(job.id)
   })
@@ -170,7 +171,7 @@ describe('useScheduler', () => {
     const { result } = renderHook(() => useScheduler({ autoRun: false }))
 
     expect(result.current.jobs[0].apiKey).toBe('sk-seeded')
-    expect(JSON.parse(localStorage.getItem('oa_scheduled_jobs'))[0]).not.toHaveProperty('apiKey')
+    expect(readStoredList('oa_scheduled_jobs')[0]).not.toHaveProperty('apiKey')
   })
 
   it('runs a job, records analytics, stores history, and advances the schedule', async () => {

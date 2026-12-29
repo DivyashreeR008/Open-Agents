@@ -34,6 +34,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Changed
 
+- Persist growing feature datasets (history, analytics, execution traces, scheduler jobs/results, automations, prompt history, collections, local workflows, marketplace listings/drafts/votes/reports, and ratings) per record via IndexedDB (`open-agents-data`) with an atomic per-record `localStorage` fallback instead of re-serializing entire datasets on every change ([#327](https://github.com/DivyashreeR008/Open-Agents/issues/327)).
 - Distinguish reported, estimated and unknown run costs in the spend popup, including missing usage and legacy amounts; disclose estimates and omissions in retained-run totals ([#297](https://github.com/DivyashreeR008/Open-Agents/issues/297)).
 
 ### Added

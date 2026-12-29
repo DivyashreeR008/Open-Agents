@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 import { renderHook, act } from '@testing-library/react'
 import { allocateRoundedPercentages, recordAnalyticsRun, useAnalytics } from './useAnalytics'
 import { useHistory } from './useHistory'
@@ -79,8 +80,8 @@ describe('first analytics visit after runs were already recorded', () => {
       })
     })
 
-    expect(JSON.parse(localStorage.getItem('OpenAgents_history'))[0].id).toBe(runId)
-    expect(JSON.parse(localStorage.getItem('OpenAgents_history'))[0].runId).toBeUndefined()
+    expect(readStoredList('OpenAgents_history')[0].id).toBe(runId)
+    expect(readStoredList('OpenAgents_history')[0].runId).toBeUndefined()
 
     const { result } = renderHook(() => useAnalytics())
     expect(result.current.stats.totalRuns).toBe(1)
@@ -119,7 +120,7 @@ describe('first analytics visit after runs were already recorded', () => {
 
   it('falls back to the old id format when no runId is passed', () => {
     recordAnalyticsRun({ agentId: 'a', agentName: 'A' })
-    const [event] = JSON.parse(localStorage.getItem('oa_analytics'))
+    const [event] = readStoredList('oa_analytics')
     expect(event.id).toMatch(/^a_\d+$/)
   })
 })

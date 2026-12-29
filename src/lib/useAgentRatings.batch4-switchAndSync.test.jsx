@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAgentRatings } from './useAgentRatings'
+import { readStoredMap } from '../test/storageTestHelpers'
 
 const RATINGS_KEY = 'oa_ratings'
 const VOTES_KEY = 'oa_rating_votes'
@@ -23,7 +24,7 @@ describe('rating changes and cross-tab sync', () => {
       percentage: 0,
     })
     expect(result.current.getUserVote('agent-1')).toBe('down')
-    expect(JSON.parse(localStorage.getItem(VOTES_KEY))).toEqual({ 'agent-1': 'down' })
+    expect(readStoredMap(VOTES_KEY)).toEqual({ 'agent-1': 'down' })
   })
 
   it('reloads totals when another tab writes rating storage', () => {

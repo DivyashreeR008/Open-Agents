@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 import { computeStats, recordAnalyticsRun } from './useAnalytics'
 
 const NOW = new Date(2026, 4, 15, 12, 0, 0, 0)
@@ -268,7 +269,7 @@ describe('analytics event cap and stored records', () => {
       category: 'Engineering',
     })
 
-    const stored = JSON.parse(localStorage.getItem(VOTES_KEY))
+    const stored = readStoredList(VOTES_KEY).sort((a, b) => b.timestamp - a.timestamp)
     expect(stored).toHaveLength(500)
     expect(stored[0].id).toBe('newest')
     expect(stored.at(-1).id).toBe('old-498')
@@ -289,9 +290,10 @@ describe('analytics event cap and stored records', () => {
       category: 'Engineering',
     })
 
-    expect(JSON.parse(localStorage.getItem(VOTES_KEY)).map((item) => item.id)).toEqual([
-      'new',
-      'kept',
-    ])
+    expect(
+      readStoredList(VOTES_KEY)
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .map((item) => item.id)
+    ).toEqual(['new', 'kept'])
   })
 })

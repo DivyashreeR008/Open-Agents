@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { readStoredList } from '../test/storageTestHelpers'
 
 // Token usage a provider reports while streaming must be used for spend and
 // history, and estimates must stay labelled as estimates (#35).
@@ -55,7 +56,7 @@ function installFakeFetch(usage) {
 }
 
 const spendRuns = () => JSON.parse(localStorage.getItem('oa_session_spend') || '{"runs":[]}').runs
-const history = () => JSON.parse(localStorage.getItem('OpenAgents_history') || '[]')
+const history = () => readStoredList('OpenAgents_history')
 
 async function runOnce() {
   const user = userEvent.setup()

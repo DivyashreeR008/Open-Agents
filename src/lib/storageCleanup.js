@@ -3,6 +3,8 @@
  * and idempotent cleanup of obsolete entries left behind by earlier versions.
  */
 
+import { DATA_STORES } from './recordStore'
+
 export const STORAGE_SCHEMA_VERSION = 2
 export const STORAGE_SCHEMA_VERSION_KEY = 'oa_storage_schema_version'
 
@@ -43,6 +45,8 @@ export const RECOGNIZED_LOCAL_STORAGE_KEYS = new Set([
   'sidebar-category-collapsed-state',
   'open-agents-workflows',
 ])
+
+export const RECOGNIZED_LOCAL_STORAGE_PREFIXES = Object.values(DATA_STORES).map((key) => `${key}:`)
 
 /**
  * Legacy plaintext provider keys in localStorage that globalKeys.js migrates
@@ -113,6 +117,7 @@ function listKeys(storage) {
 
 function isObsoleteLocalKey(key) {
   if (RECOGNIZED_LOCAL_STORAGE_KEYS.has(key)) return false
+  if (RECOGNIZED_LOCAL_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))) return false
   if (MIGRATABLE_LEGACY_LOCAL_KEYS.has(key)) return false
   if (OBSOLETE_STORAGE_KEYS.includes(key)) return true
   return APP_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))

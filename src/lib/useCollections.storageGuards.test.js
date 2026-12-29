@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 import {
   COLLECTIONS_STORAGE_KEY,
   DEFAULT_COLLECTION_ID,
@@ -38,7 +39,7 @@ describe('useCollections storage guards', () => {
       { id: 'c1', name: 'Duplicate id', agentIds: ['a2'] },
     ])
 
-    const stored = JSON.parse(localStorage.getItem(COLLECTIONS_STORAGE_KEY))
+    const stored = readStoredList(COLLECTIONS_STORAGE_KEY)
     expect(stored.map((collection) => collection.id)).toEqual([DEFAULT_COLLECTION_ID, 'c1'])
     expect(stored[1]).toMatchObject({ name: 'Reads', agentIds: ['a1'] })
   })

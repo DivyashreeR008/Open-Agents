@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { rateAgent } from './marketplace'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const LISTINGS_KEY = 'oa_marketplace_listings'
 const VOTES_KEY = 'oa_marketplace_votes'
@@ -33,7 +34,7 @@ describe('rating aggregate repair during a vote change', () => {
     const outcome = rateAgent('l1', 5)
 
     expect(outcome).toMatchObject({ count: 1, vote: 5, average: 5 })
-    const stored = JSON.parse(localStorage.getItem(LISTINGS_KEY))[0]
+    const stored = readStoredList(LISTINGS_KEY)[0]
     expect(stored.ratingCount).toBe(1)
     expect(stored.ratingTotal).toBe(5)
   })

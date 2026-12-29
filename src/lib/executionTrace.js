@@ -1,5 +1,7 @@
-const STORAGE_KEY = 'oa_execution_traces'
+import { clearPersistedStore, loadRecordsSync, persistBatch } from './recordStore'
+
 const MAX_STORED_TRACES = 20
+let traceSeq = 0
 
 /**
  * Create a new execution trace for a workflow run.
@@ -7,6 +9,7 @@ const MAX_STORED_TRACES = 20
  * @returns {object} trace
  */
 export function createTrace({ workflowId = null, workflowTitle = '' } = {}) {
+  traceSeq += 1
   return {
     runId: `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     workflowId,
@@ -16,6 +19,7 @@ export function createTrace({ workflowId = null, workflowTitle = '' } = {}) {
     steps: [],
     finalOutput: null,
     status: 'running',
+    _seq: traceSeq,
   }
 }
 
@@ -39,7 +43,7 @@ export function recordStep(trace, step) {
 }
 
 /**
- * Mark a trace as finished and persist it to localStorage.
+ * Mark a trace as finished and persist it per-record.
  * @param {object} trace
  * @param {{ status: 'done'|'failed', finalOutput?: string|null }} result
  * @returns {object} trace
@@ -58,10 +62,12 @@ export function finalizeTrace(trace, { status, finalOutput = null }) {
  */
 export function loadTraces() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-    if (!Array.isArray(parsed)) return []
+    const records = loadRecordsSync('execution_traces', {
+      getId: (trace) => trace.runId,
+    })
 
-    return parsed
+    return records
+      .map((entry) => entry.value)
       .filter(
         (trace) =>
           trace &&
@@ -70,6 +76,11 @@ export function loadTraces() {
           typeof trace.runId === 'string' &&
           Array.isArray(trace.steps)
       )
+      .sort((a, b) => {
+        const cmp = String(b.startedAt || '').localeCompare(String(a.startedAt || ''))
+        if (cmp !== 0) return cmp
+        return (Number(b._seq) || 0) - (Number(a._seq) || 0)
+      })
       .slice(0, MAX_STORED_TRACES)
   } catch {
     return []
@@ -81,7 +92,7 @@ export function loadTraces() {
  */
 export function clearTraces() {
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    clearPersistedStore('execution_traces')
   } catch {
     // storage unavailable; nothing to clear
   }
@@ -101,9 +112,12 @@ export function formatDuration(ms) {
 
 function persistTrace(trace) {
   try {
-    const traces = loadTraces()
-    traces.unshift(trace)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(traces.slice(0, MAX_STORED_TRACES)))
+    const existing = loadTraces().filter((item) => item.runId !== trace.runId)
+    const evictedIds = existing.slice(MAX_STORED_TRACES - 1).map((item) => item.runId)
+    persistBatch('execution_traces', {
+      puts: [[trace.runId, trace]],
+      deletes: evictedIds,
+    })
   } catch {
     // Quota exceeded or storage unavailable; the in-memory trace still renders
   }

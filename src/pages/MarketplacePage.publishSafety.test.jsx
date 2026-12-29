@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import { readStoredList } from '../test/storageTestHelpers'
 
 vi.mock('../lib/useAgents', () => ({
   useAgents: () => ({
@@ -198,7 +199,7 @@ describe('MarketplacePage publish safety', () => {
     await user.click(publish)
 
     expect(screen.getByText('by Anonymous')).toBeInTheDocument()
-    const stored = JSON.parse(localStorage.getItem(LISTINGS_KEY))
+    const stored = readStoredList(LISTINGS_KEY)
     expect(stored[0].author).toBe('Anonymous')
   })
 
@@ -217,7 +218,7 @@ describe('MarketplacePage publish safety', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
 
-    const stored = JSON.parse(localStorage.getItem(LISTINGS_KEY))
+    const stored = readStoredList(LISTINGS_KEY)
     expect(stored[0].author).toBe('Ada Lovelace')
   })
 })

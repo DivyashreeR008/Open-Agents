@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const mocks = vi.hoisted(() => ({ importAgent: vi.fn() }))
 
@@ -89,7 +90,7 @@ describe('MarketplacePage publish details and import outcomes', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: /publish anonymously/i }))
     await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
 
-    const stored = JSON.parse(localStorage.getItem(LISTINGS_KEY))
+    const stored = readStoredList(LISTINGS_KEY)
     expect(stored).toHaveLength(1)
     expect(stored[0]).toMatchObject({
       name: 'Research Pack',

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+import { readStoredList } from '../test/storageTestHelpers'
 import {
   COLLECTIONS_STORAGE_KEY,
   DEFAULT_COLLECTION_ID,
@@ -50,7 +51,7 @@ describe('useCollections editing', () => {
       const hook = setup()
       const a = create(hook, 'Reads').collection
       run(hook, (c) => c.renameCollection(a.id, 'Renamed'))
-      const stored = JSON.parse(localStorage.getItem(COLLECTIONS_STORAGE_KEY))
+      const stored = readStoredList(COLLECTIONS_STORAGE_KEY)
       expect(stored.find((c) => c.id === a.id).name).toBe('Renamed')
     })
 

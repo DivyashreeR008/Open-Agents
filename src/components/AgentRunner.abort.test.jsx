@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { readStoredList, matchesStorageKey } from '../test/storageTestHelpers'
 
 // Heavy / irrelevant presentational children are stubbed so these tests focus on
 // the run lifecycle. AgentRunner, useApiKey, useHistory, usePromptHistory,
@@ -80,9 +81,8 @@ const flush = (ms = 30) =>
     await new Promise((r) => setTimeout(r, ms))
   })
 
-const history = () => JSON.parse(localStorage.getItem('OpenAgents_history') || '[]')
-const analyticsFor = (id) =>
-  JSON.parse(localStorage.getItem('oa_analytics') || '[]').filter((e) => e.agentId === id)
+const history = () => readStoredList('OpenAgents_history')
+const analyticsFor = (id) => readStoredList('oa_analytics').filter((e) => e.agentId === id)
 
 async function startRun() {
   const user = userEvent.setup()
@@ -128,7 +128,7 @@ describe('AgentRunner: stream cancellation lifecycle', () => {
     const realSetItem = Storage.prototype.setItem
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
-      if (key === 'OpenAgents_history') {
+      if (matchesStorageKey(key, 'OpenAgents_history')) {
         throw new DOMException('Quota exceeded', 'QuotaExceededError')
       }
       return realSetItem.call(this, key, value)

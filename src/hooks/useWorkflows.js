@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { loadRecordsSync, persistBatch } from '../lib/recordStore'
 
 const LOCAL_WORKFLOWS_KEY = 'open-agents-workflows'
 const LOCAL_USER_ID = 'local-user'
@@ -15,9 +16,10 @@ function localError(message, error) {
 }
 
 function readLocalWorkflows() {
-  let storage
   try {
-    storage = window.localStorage
+    // Verify localStorage access when available so blocked storage surfaces cleanly.
+    const _storage = window.localStorage
+    void _storage
   } catch (error) {
     return {
       data: null,
@@ -28,25 +30,30 @@ function readLocalWorkflows() {
     }
   }
 
-  let raw
-  try {
-    raw = storage.getItem(LOCAL_WORKFLOWS_KEY)
-  } catch (error) {
+  let legacyParseError = null
+  const records = loadRecordsSync('workflows', {
+    getId: (workflow, index) => workflow.id || `workflow_${index}`,
+    onLegacyParseError: (error) => {
+      legacyParseError = error
+    },
+  })
+
+  if (legacyParseError) {
     return {
       data: null,
       error: localError(
-        'Local workflow storage could not be read. Allow site data for this page and try again.',
-        error
+        `Saved workflows are unreadable. Clear the "${LOCAL_WORKFLOWS_KEY}" entry in browser storage and refresh.`,
+        legacyParseError
       ),
     }
   }
 
-  if (!raw) return { data: [], error: null }
-
   try {
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) throw new Error('stored value is not a list')
-    return { data: parsed, error: null }
+    const raw = window.localStorage.getItem(LOCAL_WORKFLOWS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (!Array.isArray(parsed)) throw new Error('stored value is not a list')
+    }
   } catch (error) {
     return {
       data: null,
@@ -56,20 +63,21 @@ function readLocalWorkflows() {
       ),
     }
   }
+
+  return { data: records.map((entry) => entry.value), error: null }
 }
 
-function writeLocalWorkflows(workflows) {
-  try {
-    window.localStorage.setItem(LOCAL_WORKFLOWS_KEY, JSON.stringify(workflows))
-    return { error: null }
-  } catch (error) {
+function writeWorkflowBatch(batch) {
+  const result = persistBatch('workflows', batch)
+  if (!result.ok) {
     return {
       error: localError(
         'Could not store the workflow in this browser. Delete unused workflows or free browser storage, then try again.',
-        error
+        result.error
       ),
     }
   }
+  return { error: null }
 }
 
 function makeLocalId() {
@@ -84,9 +92,9 @@ function findLocalWorkflow(workflows, id) {
 }
 
 function sortNewestFirst(workflows) {
-  return [...workflows].sort((a, b) =>
-    String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''))
-  )
+  return [...workflows]
+    .reverse()
+    .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))
 }
 
 function localSaveWorkflow(workflow) {
@@ -106,7 +114,7 @@ function localSaveWorkflow(workflow) {
     updated_at: now,
   }
 
-  const write = writeLocalWorkflows([stored, ...workflows])
+  const write = writeWorkflowBatch({ puts: [[stored.id, stored]] })
   if (write.error) return { data: null, error: write.error }
   return { data: stored, error: null }
 }
@@ -130,8 +138,7 @@ function localUpdateWorkflow(id, updates) {
     ...updates,
     updated_at: new Date().toISOString(),
   }
-  const next = workflows.map((workflow, position) => (position === index ? updated : workflow))
-  const write = writeLocalWorkflows(next)
+  const write = writeWorkflowBatch({ puts: [[updated.id, updated]] })
   if (write.error) return { data: null, error: write.error }
   return { data: updated, error: null }
 }
@@ -140,8 +147,8 @@ function localDeleteWorkflow(id) {
   const { data: workflows, error } = readLocalWorkflows()
   if (error) return { error }
 
-  const next = workflows.filter((workflow) => workflow.id !== id)
-  if (next.length === workflows.length) {
+  const index = findLocalWorkflow(workflows, id)
+  if (index === -1) {
     return {
       error: {
         message: `Workflow ${id} was not found in local storage. Refresh the workflow library and try again.`,
@@ -149,7 +156,7 @@ function localDeleteWorkflow(id) {
     }
   }
 
-  const write = writeLocalWorkflows(next)
+  const write = writeWorkflowBatch({ deletes: [id] })
   if (write.error) return { error: write.error }
   return { error: null }
 }
@@ -168,12 +175,11 @@ function localIncrementUsage(id) {
   }
 
   const count = Number(workflows[index].usage_count)
-  const next = workflows.map((workflow, position) =>
-    position === index
-      ? { ...workflow, usage_count: (Number.isFinite(count) ? count : 0) + 1 }
-      : workflow
-  )
-  const write = writeLocalWorkflows(next)
+  const updated = {
+    ...workflows[index],
+    usage_count: (Number.isFinite(count) ? count : 0) + 1,
+  }
+  const write = writeWorkflowBatch({ puts: [[updated.id, updated]] })
   if (write.error) return { error: write.error }
   return { error: null }
 }
