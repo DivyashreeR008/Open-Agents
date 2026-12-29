@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const KEY = 'sidebar-category-collapsed-state'
 // The collection link, told apart from the Workflows link by its count.
-const WORK = /Work\s*2$/
+// Its two saved ids do not resolve to the test agents, so both are announced unavailable.
+const WORK = /Work\s*2\s*\(2 unavailable\)$/
 const state = vi.hoisted(() => ({ agents: [], move: null }))
 
 vi.mock('../lib/useAgents', () => ({ useAgents: () => ({ agents: state.agents }) }))

@@ -75,6 +75,10 @@ export const STORAGE_REGISTRY = Object.freeze([
     status: 'grandfathered',
     note: 'Legacy OpenAgents_* prefix retained for Settings provider preference.',
   }),
+  defineEntry('OpenAgents_key_meta', 'localStorage', 'globalKeys.js', {
+    status: 'grandfathered',
+    note: 'Legacy OpenAgents_* prefix retained for non-secret API key savedAt/lastUsedAt metadata.',
+  }),
   defineEntry('OpenAgents_battle_execution_mode', 'localStorage', 'battleExecutionMode.js', {
     status: 'grandfathered',
     note: 'Legacy OpenAgents_* prefix retained for Battle Mode preference.',
