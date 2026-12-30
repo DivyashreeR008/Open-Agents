@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { ChevronDown, CheckCircle2, XCircle, Timer, Loader2 } from 'lucide-react'
+import { ChevronDown, CheckCircle2, XCircle, Timer, Loader2, CircleSlash } from 'lucide-react'
 import { formatDuration } from '../lib/executionTrace'
 
 const BAR_COLORS = {
   done: 'bg-emerald-500/80',
   failed: 'bg-red-500',
   running: 'bg-amber-500',
+  stopped: 'bg-gray-400 dark:bg-zinc-500',
 }
 
 const STATUS_META = {
@@ -21,11 +22,23 @@ const STATUS_META = {
     label: 'Running',
     className: 'border-amber-600/30 bg-amber-500/10 text-amber-800 dark:text-amber-300',
   },
+  stopped: {
+    label: 'Stopped',
+    className: 'border-zinc-400/30 bg-zinc-500/10 text-gray-600 dark:text-text-secondary',
+  },
 }
 
 function StepStatusIcon({ status }) {
   if (status === 'failed')
     return <XCircle size={14} className="text-red-700 dark:text-red-300" aria-hidden="true" />
+  if (status === 'stopped')
+    return (
+      <CircleSlash
+        size={14}
+        className="text-gray-600 dark:text-text-secondary"
+        aria-hidden="true"
+      />
+    )
   if (status === 'running')
     return (
       <Loader2
