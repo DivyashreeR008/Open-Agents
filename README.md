@@ -14,6 +14,7 @@ Open-Agents is a local-first web app for discovering, running, and composing AI 
 - **Batch mode:** Run an agent across rows from a CSV file and export the results as CSV or Markdown.
 - **Local marketplace:** Publish, import, and rate agent configurations. Credential-like fields are sanitized before a listing is stored.
 - **Browser storage:** Favorites, collections, history, automations, analytics, and marketplace data stay in the browser unless a feature explicitly uses a configured backend.
+- **Theming:** The UI follows your system theme by default and provides a manual light/dark toggle in the header. Screenshots in this README reflect the dark theme; the app supports both.
 
 ## Supported providers
 
