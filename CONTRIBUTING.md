@@ -190,6 +190,43 @@ In summary, every change must satisfy:
 
 Consult [MERGE_REQUIREMENTS.md](MERGE_REQUIREMENTS.md) for detailed descriptions, local reproduction commands, failure surfaces, and the synchronization policy for configuration changes.
 
+## Running a Single Test File
+
+During development, you can run a specific test file without running the entire test suite.
+
+From the project root, run:
+
+```bash
+npx vitest run src/path/to/file.test.js
+```
+
+Replace `src/path/to/file.test.js` with the path to your test file.
+For example, to run only the agent icon tests:
+
+```bash
+npx vitest run src/agents/icons.test.js
+```
+
+### Watch Mode
+
+For test-driven development (TDD), you can use watch mode to automatically
+rerun affected tests whenever you save changes.
+
+```bash
+npm run test:watch
+```
+
+You can also restrict watch mode to a single test file:
+
+```bash
+npm run test:watch -- src/agents/icons.test.js
+```
+
+This is useful when writing a failing test, implementing the required changes
+and checking whether the test passes without manually rerunning the command.
+
+Press `q` to exit watch mode.
+
 ## Test Coverage
 
 `npm run test:coverage` runs the suite with V8 coverage over `src/` (test files

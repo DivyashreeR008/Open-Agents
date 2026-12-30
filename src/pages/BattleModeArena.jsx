@@ -26,6 +26,8 @@ import {
   normalizeBattleExecutionMode,
   setBattleExecutionMode,
 } from '../lib/battleExecutionMode'
+import { loadBattle, saveBattle } from '../lib/battleResults'
+import BattleUnavailable from '../components/BattleUnavailable'
 
 // Timeout configuration for LLM requests (in milliseconds)
 // Prevents runaway API calls from indefinitely blocking the UI
@@ -163,25 +165,71 @@ function buildInitialResults(apiKeys, mode) {
   )
 }
 
+// Entries written by an older build may lack a provider that is listed now.
+function restoreResults(saved) {
+  return Object.fromEntries(
+    PROVIDERS.map(({ id }) => [
+      id,
+      ['done', 'failed'].includes(saved[id]?.status)
+        ? saved[id]
+        : {
+            status: 'failed',
+            loading: false,
+            content: null,
+            error: 'No saved result for this provider.',
+            duration: null,
+          },
+    ])
+  )
+}
+
+// Opening another battle's URL remounts the arena. A run adding its own id to the URL does not.
 export default function BattleModeArena() {
+  const urlId = new URLSearchParams(useLocation().search).get('battle')
+  const openView = () => ({
+    urlId,
+    battleId: urlId || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+  })
+  const [view, setView] = useState(openView)
+  if (urlId !== view.urlId && urlId !== view.battleId) setView(openView())
+
+  return <Arena key={view.battleId} battleId={view.battleId} isSavedView={view.urlId !== null} />
+}
+
+function Arena({ battleId, isSavedView }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { agent, inputs, apiKeys, executionMode: routeExecutionMode } = location.state || {}
-  useDocumentTitle(agent?.name ? `${agent.name} Battle` : 'Battle Arena')
+  const canRun = Boolean(agent && inputs && apiKeys)
+
+  const [restored] = useState(() => (isSavedView ? loadBattle(battleId) : null))
+  const shownAgent = restored?.agent ?? agent
+  useDocumentTitle(shownAgent?.name ? `${shownAgent.name} Battle` : 'Battle Arena')
+
+  // True from the moment this page sends a request until its outcome is saved.
+  const unsavedRunRef = useRef(false)
+  const [savedId, setSavedId] = useState(restored?.id ?? null)
+  const [saveFailed, setSaveFailed] = useState(false)
 
   const [executionMode, setExecutionMode] = useState(() =>
     routeExecutionMode ? normalizeBattleExecutionMode(routeExecutionMode) : getBattleExecutionMode()
   )
 
-  const [results, setResults] = useState(() => buildInitialResults(apiKeys, executionMode))
+  const [results, setResults] = useState(() =>
+    restored ? restoreResults(restored.results) : buildInitialResults(apiKeys, executionMode)
+  )
 
   const [promptViewerOpen, setPromptViewerOpen] = useState(false)
-  const [prompts, setPrompts] = useState({
-    openai: null,
-    anthropic: null,
-    gemini: null,
-    openrouter: null,
-  })
+  const [prompts, setPrompts] = useState(() =>
+    Object.fromEntries(
+      PROVIDERS.map(({ id }) => [
+        id,
+        restored && canRun && (apiKeys[id] || '').trim()
+          ? { systemPrompt: agent.systemPrompt, userMessage: buildUserMessage(agent, inputs) }
+          : null,
+      ])
+    )
+  )
 
   const [copiedProvider, setCopiedProvider] = useTimedState(null)
   const [copyAnnouncement, setCopyAnnouncement] = useTimedState('')
@@ -196,10 +244,11 @@ export default function BattleModeArena() {
 
   // Generation token and per-run started set keep sequential loops, re-runs, and unmounts race-free
   const runGenerationRef = useRef(0)
-  const startedInRunRef = useRef(new Set())
+  // A restored battle has nothing left to start, so a mode change must not send requests
+  const startedInRunRef = useRef(new Set(restored ? PROVIDERS.map((p) => p.id) : []))
 
   // Tracks which provider finished (success or error) first
-  const [firstFinisher, setFirstFinisher] = useState(null)
+  const [firstFinisher, setFirstFinisher] = useState(restored?.firstFinisher ?? null)
   // Flips to true once all four are done, triggers the reveal animation
   const [revealTriggered, setRevealTriggered] = useState(false)
   const [modeAnnouncement, setModeAnnouncement] = useState('')
@@ -214,10 +263,25 @@ export default function BattleModeArena() {
 
   // Redirect if no state
   useEffect(() => {
-    if (!agent || !inputs || !apiKeys) {
+    if (!isSavedView && !canRun) {
       navigate('/battle/setup', { replace: true })
     }
-  }, [agent, inputs, apiKeys, navigate])
+  }, [isSavedView, canRun, navigate])
+
+  useEffect(() => {
+    if (!allDone || !unsavedRunRef.current) return
+    if (!PROVIDERS.some((p) => results[p.id].status === 'done')) return
+    unsavedRunRef.current = false
+    const ok = saveBattle({ id: battleId, agent, results, firstFinisher })
+    setSaveFailed(!ok)
+    setSavedId(ok ? battleId : null)
+    if (ok) {
+      navigate(`/battle/arena?battle=${encodeURIComponent(battleId)}`, {
+        replace: true,
+        state: location.state,
+      })
+    }
+  }, [allDone, results]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Runs (or re-runs) a single provider's request. Shared by the initial
   // battle runner (parallel or sequential) and by the per-panel retry button,
@@ -243,6 +307,7 @@ export default function BattleModeArena() {
       }
 
       const userMessage = buildUserMessage(agent, inputs)
+      unsavedRunRef.current = true
 
       setPrompts((prev) => ({
         ...prev,
@@ -371,9 +436,7 @@ export default function BattleModeArena() {
 
   // Fire provider API calls according to the selected execution mode on mount
   useEffect(() => {
-    if (!agent || !inputs || !apiKeys) return
-
-    startBattle(executionMode)
+    if (!isSavedView && canRun) startBattle(executionMode)
 
     // Cleanup: cancel sequential queue and abort all pending requests on unmount
     return () => {
@@ -438,12 +501,16 @@ export default function BattleModeArena() {
 
   const handlePickWinner = (providerId) => {
     const prov = PROVIDERS.find((p) => p.id === providerId)
-    navigate('/battle/winner', {
+    const query =
+      savedId && !unsavedRunRef.current
+        ? `?${new URLSearchParams({ battle: savedId, provider: providerId })}`
+        : ''
+    navigate(`/battle/winner${query}`, {
       state: {
         provider: prov,
         content: results[providerId].content,
         duration: results[providerId].duration,
-        agentName: agent?.name,
+        agentName: shownAgent?.name,
       },
     })
   }
@@ -465,7 +532,11 @@ export default function BattleModeArena() {
     }
   }
 
-  if (!agent) return null
+  if (isSavedView && !restored) {
+    return <BattleUnavailable onNewBattle={() => navigate('/battle/setup')} />
+  }
+
+  if (!shownAgent) return null
 
   return (
     <div className="min-h-screen transition-colors duration-300 dark:bg-surface bg-gray-50 dark:text-text-primary text-gray-900 battle-page-transition">
@@ -535,250 +606,265 @@ export default function BattleModeArena() {
             Battle Arena
           </h1>
           <p className="text-base dark:text-text-primary text-gray-900 [overflow-wrap:anywhere]">
-            Running{' '}
-            <span className="dark:text-text-primary text-gray-900 font-semibold">{agent.name}</span>{' '}
-            across your configured providers
+            {restored ? 'Saved results for' : 'Running'}{' '}
+            <span className="dark:text-text-primary text-gray-900 font-semibold">
+              {shownAgent.name}
+            </span>
+            {!restored && ' across your configured providers'}
           </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-            <div
-              role="group"
-              aria-label="Execution mode"
-              className="inline-flex border dark:border-border border-gray-300 dark:bg-surface-card bg-white"
+          {saveFailed && (
+            <p
+              role="status"
+              aria-label="Battle not saved"
+              className="mt-3 text-xs font-medium dark:text-red-400 text-red-700"
             >
+              This battle could not be saved and will be lost on reload.
+            </p>
+          )}
+          {canRun && (
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              <div
+                role="group"
+                aria-label="Execution mode"
+                className="inline-flex border dark:border-border border-gray-300 dark:bg-surface-card bg-white"
+              >
+                <button
+                  type="button"
+                  aria-pressed={executionMode === EXECUTION_MODES.PARALLEL}
+                  onClick={() => handleExecutionModeChange(EXECUTION_MODES.PARALLEL)}
+                  className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    executionMode === EXECUTION_MODES.PARALLEL
+                      ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white'
+                      : 'dark:text-text-muted text-gray-700 hover:dark:text-white hover:text-gray-900'
+                  }`}
+                >
+                  Parallel
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={executionMode === EXECUTION_MODES.SEQUENTIAL}
+                  onClick={() => handleExecutionModeChange(EXECUTION_MODES.SEQUENTIAL)}
+                  className={`px-3 py-1.5 text-xs font-semibold border-l dark:border-border border-gray-300 transition-colors ${
+                    executionMode === EXECUTION_MODES.SEQUENTIAL
+                      ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white'
+                      : 'dark:text-text-muted text-gray-700 hover:dark:text-white hover:text-gray-900'
+                  }`}
+                >
+                  Sequential
+                </button>
+              </div>
+              <p aria-live="polite" aria-atomic="true" className="sr-only">
+                {modeAnnouncement}
+              </p>
               <button
                 type="button"
-                aria-pressed={executionMode === EXECUTION_MODES.PARALLEL}
-                onClick={() => handleExecutionModeChange(EXECUTION_MODES.PARALLEL)}
-                className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  executionMode === EXECUTION_MODES.PARALLEL
-                    ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white'
-                    : 'dark:text-text-muted text-gray-700 hover:dark:text-white hover:text-gray-900'
-                }`}
+                onClick={() => startBattle(executionMode, { resetResults: true })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border dark:border-border border-gray-300 dark:bg-surface-card bg-white dark:text-text-secondary text-gray-800 hover:border-gray-400 transition-colors"
               >
-                Parallel
-              </button>
-              <button
-                type="button"
-                aria-pressed={executionMode === EXECUTION_MODES.SEQUENTIAL}
-                onClick={() => handleExecutionModeChange(EXECUTION_MODES.SEQUENTIAL)}
-                className={`px-3 py-1.5 text-xs font-semibold border-l dark:border-border border-gray-300 transition-colors ${
-                  executionMode === EXECUTION_MODES.SEQUENTIAL
-                    ? 'dark:bg-zinc-400/20 bg-gray-900 dark:text-white text-white'
-                    : 'dark:text-text-muted text-gray-700 hover:dark:text-white hover:text-gray-900'
-                }`}
-              >
-                Sequential
+                <RefreshCw size={12} aria-hidden="true" />
+                Re-run Battle
               </button>
             </div>
-            <p aria-live="polite" aria-atomic="true" className="sr-only">
-              {modeAnnouncement}
-            </p>
-            <button
-              type="button"
-              onClick={() => startBattle(executionMode, { resetResults: true })}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border dark:border-border border-gray-300 dark:bg-surface-card bg-white dark:text-text-secondary text-gray-800 hover:border-gray-400 transition-colors"
-            >
-              <RefreshCw size={12} aria-hidden="true" />
-              Re-run Battle
-            </button>
-          </div>
+          )}
         </div>
 
         {/* Prompt Comparison Viewer */}
-        <div className="max-w-7xl mx-auto mb-6">
-          <div className="sr-only" role="status" aria-live="polite">
-            {copyAnnouncement}
-          </div>
-          <button
-            onClick={() => setPromptViewerOpen(!promptViewerOpen)}
-            className="w-full flex items-center justify-between px-5 py-3 dark:bg-surface-card bg-white dark:border-border border-gray-200 hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200"
-          >
-            <span className="text-base font-semibold dark:text-text-primary text-gray-900">
-              Prompt Comparison Viewer
-            </span>
-            {promptViewerOpen ? (
-              <ChevronDown size={18} className="dark:text-text-muted text-gray-700" />
-            ) : (
-              <ChevronRight size={18} className="dark:text-text-muted text-gray-700" />
-            )}
-          </button>
+        {canRun && (
+          <div className="max-w-7xl mx-auto mb-6">
+            <div className="sr-only" role="status" aria-live="polite">
+              {copyAnnouncement}
+            </div>
+            <button
+              onClick={() => setPromptViewerOpen(!promptViewerOpen)}
+              className="w-full flex items-center justify-between px-5 py-3 dark:bg-surface-card bg-white dark:border-border border-gray-200 hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200"
+            >
+              <span className="text-base font-semibold dark:text-text-primary text-gray-900">
+                Prompt Comparison Viewer
+              </span>
+              {promptViewerOpen ? (
+                <ChevronDown size={18} className="dark:text-text-muted text-gray-700" />
+              ) : (
+                <ChevronRight size={18} className="dark:text-text-muted text-gray-700" />
+              )}
+            </button>
 
-          {promptViewerOpen && (
-            <div className="mt-4 battle-fade-in">
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-                {/* OpenAI Column */}
-                <div className="min-w-0 border dark:border-border border-gray-200 dark:bg-surface-card bg-white flex flex-col overflow-hidden">
-                  <div className="dark:bg-surface-card bg-white border-b dark:border-border border-gray-200 px-4 py-3 flex items-center justify-between">
-                    <span className="text-base font-bold text-zinc-400">OpenAI</span>
-                    <button
-                      onClick={() => handleCopyPrompt('openai', 'OpenAI', prompts.openai)}
-                      className="flex items-center gap-1.5 px-2 py-1 dark:hover:bg-surface hover:bg-gray-100 transition-all duration-200"
-                      aria-label="Copy OpenAI prompt"
-                    >
-                      {copiedProvider === 'openai' ? (
-                        <>
-                          <Check size={14} className="text-zinc-400" />
-                          <span className="text-xs text-zinc-400">Copied</span>
-                        </>
-                      ) : (
-                        <Copy
-                          size={14}
-                          className="dark:text-text-muted text-gray-700 hover:text-gray-800"
-                        />
-                      )}
-                    </button>
-                  </div>
-                  <div className="p-4 space-y-4">
-                    <div>
-                      <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
-                        System Prompt
-                      </span>
-                      <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
-                        {prompts.openai?.systemPrompt || 'Prompt not available yet.'}
-                      </pre>
+            {promptViewerOpen && (
+              <div className="mt-4 battle-fade-in">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+                  {/* OpenAI Column */}
+                  <div className="min-w-0 border dark:border-border border-gray-200 dark:bg-surface-card bg-white flex flex-col overflow-hidden">
+                    <div className="dark:bg-surface-card bg-white border-b dark:border-border border-gray-200 px-4 py-3 flex items-center justify-between">
+                      <span className="text-base font-bold text-zinc-400">OpenAI</span>
+                      <button
+                        onClick={() => handleCopyPrompt('openai', 'OpenAI', prompts.openai)}
+                        className="flex items-center gap-1.5 px-2 py-1 dark:hover:bg-surface hover:bg-gray-100 transition-all duration-200"
+                        aria-label="Copy OpenAI prompt"
+                      >
+                        {copiedProvider === 'openai' ? (
+                          <>
+                            <Check size={14} className="text-zinc-400" />
+                            <span className="text-xs text-zinc-400">Copied</span>
+                          </>
+                        ) : (
+                          <Copy
+                            size={14}
+                            className="dark:text-text-muted text-gray-700 hover:text-gray-800"
+                          />
+                        )}
+                      </button>
                     </div>
-                    <div>
-                      <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
-                        User Prompt
-                      </span>
-                      <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
-                        {prompts.openai?.userMessage || 'Prompt not available yet.'}
-                      </pre>
+                    <div className="p-4 space-y-4">
+                      <div>
+                        <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
+                          System Prompt
+                        </span>
+                        <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
+                          {prompts.openai?.systemPrompt || 'Prompt not available yet.'}
+                        </pre>
+                      </div>
+                      <div>
+                        <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
+                          User Prompt
+                        </span>
+                        <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
+                          {prompts.openai?.userMessage || 'Prompt not available yet.'}
+                        </pre>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Claude Column */}
-                <div className="min-w-0 border dark:border-border border-gray-200 dark:bg-surface-card bg-white flex flex-col overflow-hidden">
-                  <div className="dark:bg-surface-card bg-white border-b dark:border-border border-gray-200 px-4 py-3 flex items-center justify-between">
-                    <span className="text-base font-bold text-zinc-400">Claude</span>
-                    <button
-                      onClick={() => handleCopyPrompt('anthropic', 'Claude', prompts.anthropic)}
-                      className="flex items-center gap-1.5 px-2 py-1 dark:hover:bg-surface hover:bg-gray-100 transition-all duration-200"
-                      aria-label="Copy Claude prompt"
-                    >
-                      {copiedProvider === 'anthropic' ? (
-                        <>
-                          <Check size={14} className="text-zinc-400" />
-                          <span className="text-xs text-zinc-400">Copied</span>
-                        </>
-                      ) : (
-                        <Copy
-                          size={14}
-                          className="dark:text-text-muted text-gray-700 hover:text-gray-800"
-                        />
-                      )}
-                    </button>
-                  </div>
-                  <div className="p-4 space-y-4">
-                    <div>
-                      <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
-                        System Prompt
-                      </span>
-                      <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
-                        {prompts.anthropic?.systemPrompt || 'Prompt not available yet.'}
-                      </pre>
+                  {/* Claude Column */}
+                  <div className="min-w-0 border dark:border-border border-gray-200 dark:bg-surface-card bg-white flex flex-col overflow-hidden">
+                    <div className="dark:bg-surface-card bg-white border-b dark:border-border border-gray-200 px-4 py-3 flex items-center justify-between">
+                      <span className="text-base font-bold text-zinc-400">Claude</span>
+                      <button
+                        onClick={() => handleCopyPrompt('anthropic', 'Claude', prompts.anthropic)}
+                        className="flex items-center gap-1.5 px-2 py-1 dark:hover:bg-surface hover:bg-gray-100 transition-all duration-200"
+                        aria-label="Copy Claude prompt"
+                      >
+                        {copiedProvider === 'anthropic' ? (
+                          <>
+                            <Check size={14} className="text-zinc-400" />
+                            <span className="text-xs text-zinc-400">Copied</span>
+                          </>
+                        ) : (
+                          <Copy
+                            size={14}
+                            className="dark:text-text-muted text-gray-700 hover:text-gray-800"
+                          />
+                        )}
+                      </button>
                     </div>
-                    <div>
-                      <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
-                        User Prompt
-                      </span>
-                      <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
-                        {prompts.anthropic?.userMessage || 'Prompt not available yet.'}
-                      </pre>
+                    <div className="p-4 space-y-4">
+                      <div>
+                        <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
+                          System Prompt
+                        </span>
+                        <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
+                          {prompts.anthropic?.systemPrompt || 'Prompt not available yet.'}
+                        </pre>
+                      </div>
+                      <div>
+                        <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
+                          User Prompt
+                        </span>
+                        <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
+                          {prompts.anthropic?.userMessage || 'Prompt not available yet.'}
+                        </pre>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Gemini Column */}
-                <div className="min-w-0 border dark:border-border border-gray-200 dark:bg-surface-card bg-white flex flex-col overflow-hidden">
-                  <div className="dark:bg-surface-card bg-white border-b dark:border-border border-gray-200 px-4 py-3 flex items-center justify-between">
-                    <span className="text-base font-bold text-zinc-400">Gemini</span>
-                    <button
-                      onClick={() => handleCopyPrompt('gemini', 'Gemini', prompts.gemini)}
-                      className="flex items-center gap-1.5 px-2 py-1 dark:hover:bg-surface hover:bg-gray-100 transition-all duration-200"
-                      aria-label="Copy Gemini prompt"
-                    >
-                      {copiedProvider === 'gemini' ? (
-                        <>
-                          <Check size={14} className="text-zinc-400" />
-                          <span className="text-xs text-zinc-400">Copied</span>
-                        </>
-                      ) : (
-                        <Copy
-                          size={14}
-                          className="dark:text-text-primary text-gray-800 hover:text-gray-800"
-                        />
-                      )}
-                    </button>
-                  </div>
-                  <div className="p-4 space-y-4">
-                    <div>
-                      <span className="text-base font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
-                        System Prompt
-                      </span>
-                      <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-base dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
-                        {prompts.gemini?.systemPrompt || 'Prompt not available yet.'}
-                      </pre>
+                  {/* Gemini Column */}
+                  <div className="min-w-0 border dark:border-border border-gray-200 dark:bg-surface-card bg-white flex flex-col overflow-hidden">
+                    <div className="dark:bg-surface-card bg-white border-b dark:border-border border-gray-200 px-4 py-3 flex items-center justify-between">
+                      <span className="text-base font-bold text-zinc-400">Gemini</span>
+                      <button
+                        onClick={() => handleCopyPrompt('gemini', 'Gemini', prompts.gemini)}
+                        className="flex items-center gap-1.5 px-2 py-1 dark:hover:bg-surface hover:bg-gray-100 transition-all duration-200"
+                        aria-label="Copy Gemini prompt"
+                      >
+                        {copiedProvider === 'gemini' ? (
+                          <>
+                            <Check size={14} className="text-zinc-400" />
+                            <span className="text-xs text-zinc-400">Copied</span>
+                          </>
+                        ) : (
+                          <Copy
+                            size={14}
+                            className="dark:text-text-primary text-gray-800 hover:text-gray-800"
+                          />
+                        )}
+                      </button>
                     </div>
-                    <div>
-                      <span className="text-base font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
-                        User Prompt
-                      </span>
-                      <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-base dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
-                        {prompts.gemini?.userMessage || 'Prompt not available yet.'}
-                      </pre>
+                    <div className="p-4 space-y-4">
+                      <div>
+                        <span className="text-base font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
+                          System Prompt
+                        </span>
+                        <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-base dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
+                          {prompts.gemini?.systemPrompt || 'Prompt not available yet.'}
+                        </pre>
+                      </div>
+                      <div>
+                        <span className="text-base font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
+                          User Prompt
+                        </span>
+                        <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-base dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
+                          {prompts.gemini?.userMessage || 'Prompt not available yet.'}
+                        </pre>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* OpenRouter Column */}
-                <div className="min-w-0 border dark:border-border border-gray-200 dark:bg-surface-card bg-white flex flex-col overflow-hidden">
-                  <div className="dark:bg-surface-card bg-white border-b dark:border-border border-gray-200 px-4 py-3 flex items-center justify-between">
-                    <span className="text-base font-bold text-zinc-400">OpenRouter</span>
-                    <button
-                      onClick={() =>
-                        handleCopyPrompt('openrouter', 'OpenRouter', prompts.openrouter)
-                      }
-                      className="flex items-center gap-1.5 px-2 py-1 dark:hover:bg-surface hover:bg-gray-100 transition-all duration-200"
-                      aria-label="Copy OpenRouter prompt"
-                    >
-                      {copiedProvider === 'openrouter' ? (
-                        <>
-                          <Check size={14} className="text-zinc-400" />
-                          <span className="text-xs text-zinc-400">Copied</span>
-                        </>
-                      ) : (
-                        <Copy
-                          size={14}
-                          className="dark:text-text-muted text-gray-700 hover:text-gray-800"
-                        />
-                      )}
-                    </button>
-                  </div>
-                  <div className="p-4 space-y-4">
-                    <div>
-                      <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
-                        System Prompt
-                      </span>
-                      <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
-                        {prompts.openrouter?.systemPrompt || 'Prompt not available yet.'}
-                      </pre>
+                  {/* OpenRouter Column */}
+                  <div className="min-w-0 border dark:border-border border-gray-200 dark:bg-surface-card bg-white flex flex-col overflow-hidden">
+                    <div className="dark:bg-surface-card bg-white border-b dark:border-border border-gray-200 px-4 py-3 flex items-center justify-between">
+                      <span className="text-base font-bold text-zinc-400">OpenRouter</span>
+                      <button
+                        onClick={() =>
+                          handleCopyPrompt('openrouter', 'OpenRouter', prompts.openrouter)
+                        }
+                        className="flex items-center gap-1.5 px-2 py-1 dark:hover:bg-surface hover:bg-gray-100 transition-all duration-200"
+                        aria-label="Copy OpenRouter prompt"
+                      >
+                        {copiedProvider === 'openrouter' ? (
+                          <>
+                            <Check size={14} className="text-zinc-400" />
+                            <span className="text-xs text-zinc-400">Copied</span>
+                          </>
+                        ) : (
+                          <Copy
+                            size={14}
+                            className="dark:text-text-muted text-gray-700 hover:text-gray-800"
+                          />
+                        )}
+                      </button>
                     </div>
-                    <div>
-                      <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
-                        User Prompt
-                      </span>
-                      <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
-                        {prompts.openrouter?.userMessage || 'Prompt not available yet.'}
-                      </pre>
+                    <div className="p-4 space-y-4">
+                      <div>
+                        <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
+                          System Prompt
+                        </span>
+                        <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
+                          {prompts.openrouter?.systemPrompt || 'Prompt not available yet.'}
+                        </pre>
+                      </div>
+                      <div>
+                        <span className="text-xs font-semibold dark:text-text-muted text-gray-700 uppercase tracking-wide">
+                          User Prompt
+                        </span>
+                        <pre className="whitespace-pre-wrap break-words overflow-x-auto mt-2 text-xs dark:text-text-secondary text-gray-800 dark:bg-surface-input bg-gray-50 p-3 border dark:border-border border-gray-200">
+                          {prompts.openrouter?.userMessage || 'Prompt not available yet.'}
+                        </pre>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
 
         {/* Four Columns */}
         <p id="arena-pane-hint" className="sr-only">
@@ -850,14 +936,16 @@ export default function BattleModeArena() {
                             {(r.duration / 1000).toFixed(1)}s
                           </span>
                         )}
-                        <button
-                          onClick={() => handleRetryProvider(prov.id)}
-                          className={`p-1 ${prov.textColor} hover:bg-white/10 transition-colors`}
-                          aria-label={`Retry ${prov.label}`}
-                          title={`Retry ${prov.label}`}
-                        >
-                          <RefreshCw size={14} />
-                        </button>
+                        {canRun && (
+                          <button
+                            onClick={() => handleRetryProvider(prov.id)}
+                            className={`p-1 ${prov.textColor} hover:bg-white/10 transition-colors`}
+                            aria-label={`Retry ${prov.label}`}
+                            title={`Retry ${prov.label}`}
+                          >
+                            <RefreshCw size={14} />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -903,7 +991,7 @@ export default function BattleModeArena() {
 
                     {r.content && (
                       <div className="markdown-output min-w-0 overflow-x-auto text-base dark:text-text-primary text-gray-900 leading-relaxed">
-                        {agent.outputType === 'markdown' ? (
+                        {shownAgent.outputType === 'markdown' ? (
                           <OutputMarkdown>{r.content}</OutputMarkdown>
                         ) : (
                           <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-sans">

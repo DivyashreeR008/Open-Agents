@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertTriangle, X } from 'lucide-react'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 
@@ -27,7 +28,8 @@ export default function ConfirmDialog({
   const descriptionId = useId()
   useDialogFocus(panelRef, { onClose })
 
-  return (
+  // Rendered on the body: a faded-in ancestor keeps its transform and would box the overlay in.
+  return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
       <div
         ref={panelRef}
@@ -78,6 +80,7 @@ export default function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
