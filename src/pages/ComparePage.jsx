@@ -1,12 +1,15 @@
+
 import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Plus, X, ArrowRight } from 'lucide-react'
+import { Plus, X, ArrowRight, Copy, Check } from 'lucide-react'
 import PageHeader from '../components/layout/PageHeader'
 import EmptyState from '../components/layout/EmptyState'
 import { useAgents } from '../lib/useAgents'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useTimedState } from '../lib/useTimedState'
 import {
   MAX_COMPARE,
+  compareUrl,
   describeAgent,
   parseCompareIds,
   resolveCompareAgents,
@@ -42,15 +45,24 @@ export default function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [announcement, setAnnouncement] = useState('')
+  const [copied, setCopied] = useTimedState(false)
+  const [copyError, setCopyError] = useState(false)
   const filterRef = useRef(null)
 
   const ids = useMemo(() => parseCompareIds(searchParams.get('ids')), [searchParams])
-  const { selected, missing } = useMemo(() => resolveCompareAgents(ids, agents), [ids, agents])
-  const rows = useMemo(() => selected.map((agent) => describeAgent(agent)), [selected])
+  const { selected, missing } = useMemo(
+    () => resolveCompareAgents(ids, agents),
+    [ids, agents]
+  )
+  const rows = useMemo(
+    () => selected.map((agent) => describeAgent(agent)),
+    [selected]
+  )
 
   const candidates = useMemo(() => {
     const chosen = new Set(selected.map((agent) => agent.id))
     const q = query.trim().toLowerCase()
+
     return agents.filter(
       (agent) =>
         !chosen.has(agent.id) &&
@@ -62,21 +74,75 @@ export default function ComparePage() {
             .includes(q))
     )
   }, [agents, selected, query])
+
   const shownCandidates = candidates.slice(0, PICKER_LIMIT)
   const full = selected.length >= MAX_COMPARE
 
   const setIds = (next) => {
-    setSearchParams(next.length ? { ids: next.join(',') } : {}, { replace: true })
+    setSearchParams(next.length ? { ids: next.join(',') } : {}, {
+      replace: true,
+    })
+  }
+
+  // Copy the current comparison URL.
+  const handleCopyComparisonLink = async () => {
+    const relativeUrl = compareUrl(selected.map((agent) => agent.id))
+    const shareUrl = `${window.location.origin}${relativeUrl}`
+
+    setCopyError(false)
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl)
+        setCopied(true, 2000)
+        return
+      }
+
+      throw new Error('Clipboard API unavailable')
+    } catch {
+      // Try the fallback for browsers where Clipboard API is unavailable.
+    }
+
+    let textarea
+
+    try {
+      textarea = document.createElement('textarea')
+      textarea.value = shareUrl
+      textarea.setAttribute('readonly', '')
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+
+      document.body.appendChild(textarea)
+      textarea.select()
+
+      const successful = document.execCommand('copy')
+
+      if (!successful) {
+        throw new Error('Copy command was unsuccessful')
+      }
+
+      setCopied(true, 2000)
+    } catch {
+      setCopyError(true)
+    } finally {
+      textarea?.remove()
+    }
   }
 
   const handleAdd = (event) => {
     const id = event.target.value
     if (!id) return
+
     const agent = agents.find((item) => item.id === id)
-    // Keep unresolved ids out of the URL once the user edits the comparison.
-    const next = [...selected.map((item) => item.id), id].slice(0, MAX_COMPARE)
+
+    const next = [
+      ...selected.map((item) => item.id),
+      id,
+    ].slice(0, MAX_COMPARE)
+
     setIds(next)
     setQuery('')
+
     setAnnouncement(
       `Added ${agent?.name ?? id}. Comparing ${next.length} agent${next.length === 1 ? '' : 's'}.`
     )
@@ -89,8 +155,12 @@ export default function ComparePage() {
   }
 
   const handleRemove = (agent) => {
-    const next = selected.filter((item) => item.id !== agent.id).map((item) => item.id)
+    const next = selected
+      .filter((item) => item.id !== agent.id)
+      .map((item) => item.id)
+
     setIds(next)
+
     setAnnouncement(
       `Removed ${agent.name}. Comparing ${next.length} agent${next.length === 1 ? '' : 's'}.`
     )
@@ -119,17 +189,58 @@ export default function ComparePage() {
     <div className="animate-fade-in">
       <PageHeader
         title="Compare agents"
-        description={`Put two or three agents side by side before choosing. They appear in the order you add them.`}
+        description="Put two or three agents side by side before choosing. They appear in the order you add them."
         actions={
-          <Link to="/agents" className="btn-secondary">
-            Browse agents
-          </Link>
+          <>
+            {selected.length >= 2 && (
+              <button
+                type="button"
+                onClick={handleCopyComparisonLink}
+                className="btn-secondary"
+              >
+                {copied ? (
+                  <>
+                    <Check size={14} aria-hidden="true" />
+                    Link copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy size={14} aria-hidden="true" />
+                    Copy comparison link
+                  </>
+                )}
+              </button>
+            )}
+
+            <Link to="/agents" className="btn-secondary">
+              Browse agents
+            </Link>
+          </>
         }
       />
 
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
+
+      {copyError && selected.length >= 2 && (
+        <div className="mb-4 space-y-2 border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          <p>
+            Could not copy the comparison link automatically. Copy it manually:
+          </p>
+
+          <input
+            type="text"
+            aria-label="Comparison link"
+            readOnly
+            value={`${window.location.origin}${compareUrl(
+              selected.map((agent) => agent.id)
+            )}`}
+            onFocus={(event) => event.target.select()}
+            className="w-full border border-amber-400 bg-white px-2 py-1 text-zinc-900 dark:border-amber-800 dark:bg-surface-card dark:text-text-primary"
+          />
+        </div>
+      )}
 
       {missing.length > 0 && (
         <p
@@ -152,6 +263,7 @@ export default function ComparePage() {
         >
           Choose agents ({selected.length} of {MAX_COMPARE})
         </h2>
+
         {full ? (
           <p className="mt-1 text-xs text-zinc-500 dark:text-text-secondary">
             You are comparing the maximum of {MAX_COMPARE}. Remove one to add another.
@@ -165,6 +277,7 @@ export default function ComparePage() {
               >
                 Filter agents
               </label>
+
               <div className="relative">
                 <input
                   id="compare-filter"
@@ -176,6 +289,7 @@ export default function ComparePage() {
                   aria-describedby="compare-count"
                   className={`${inputClass} pr-9`}
                 />
+
                 {query && (
                   <button
                     type="button"
@@ -189,6 +303,7 @@ export default function ComparePage() {
                 )}
               </div>
             </div>
+
             <div>
               <label
                 htmlFor="compare-add"
@@ -196,6 +311,7 @@ export default function ComparePage() {
               >
                 Add an agent
               </label>
+
               <select
                 id="compare-add"
                 value=""
@@ -204,6 +320,7 @@ export default function ComparePage() {
                 className={inputClass}
               >
                 <option value="">Select an agent...</option>
+
                 {shownCandidates.map((agent) => (
                   <option key={agent.id} value={agent.id}>
                     {agent.name}
@@ -211,6 +328,7 @@ export default function ComparePage() {
                 ))}
               </select>
             </div>
+
             <p
               id="compare-count"
               className="text-[11px] text-zinc-500 sm:col-span-2 dark:text-text-muted"
@@ -238,6 +356,7 @@ export default function ComparePage() {
               Add at least one more agent to compare them side by side.
             </p>
           )}
+
           <div
             role="region"
             aria-label="Agent comparison table"
@@ -246,12 +365,13 @@ export default function ComparePage() {
           >
             <table className="w-full border-collapse">
               <caption className="sr-only">
-                Comparison of {selected.map((agent) => agent.name).join(', ')}, listed in the order
-                added
+                Comparison of {selected.map((agent) => agent.name).join(', ')}, listed in the order added
               </caption>
+
               <thead>
                 <tr>
                   <td className="w-28 p-3" />
+
                   {selected.map((agent) => (
                     <th
                       key={agent.id}
@@ -259,6 +379,7 @@ export default function ComparePage() {
                       className="min-w-[14rem] p-3 text-left align-top text-[13px] font-semibold text-zinc-900 dark:text-text-primary"
                     >
                       <span className="block">{agent.name}</span>
+
                       <span className="mt-2 flex flex-wrap items-center gap-2 font-normal">
                         <Link
                           to={`/agent/${agent.id}`}
@@ -268,6 +389,7 @@ export default function ComparePage() {
                           Open
                           <ArrowRight size={11} aria-hidden="true" />
                         </Link>
+
                         <button
                           type="button"
                           onClick={() => handleRemove(agent)}
@@ -282,37 +404,49 @@ export default function ComparePage() {
                   ))}
                 </tr>
               </thead>
+
               <tbody>
                 <tr>
                   <RowHeader>Description</RowHeader>
                   {rows.map((row, i) => (
-                    <Cell key={selected[i].id}>{row.description || NOT_PROVIDED}</Cell>
+                    <Cell key={selected[i].id}>
+                      {row.description || NOT_PROVIDED}
+                    </Cell>
                   ))}
                 </tr>
+
                 <tr>
                   <RowHeader>Category</RowHeader>
                   {rows.map((row, i) => (
-                    <Cell key={selected[i].id}>{row.category || NOT_PROVIDED}</Cell>
+                    <Cell key={selected[i].id}>
+                      {row.category || NOT_PROVIDED}
+                    </Cell>
                   ))}
                 </tr>
+
                 <tr>
                   <RowHeader>Provider</RowHeader>
                   {rows.map((row, i) => (
                     <Cell key={selected[i].id}>{row.provider}</Cell>
                   ))}
                 </tr>
+
                 <tr>
                   <RowHeader>Model</RowHeader>
                   {rows.map((row, i) => (
-                    <Cell key={selected[i].id}>{row.model || NOT_PROVIDED}</Cell>
+                    <Cell key={selected[i].id}>
+                      {row.model || NOT_PROVIDED}
+                    </Cell>
                   ))}
                 </tr>
+
                 <tr>
                   <RowHeader>Output type</RowHeader>
                   {rows.map((row, i) => (
                     <Cell key={selected[i].id}>{row.outputType}</Cell>
                   ))}
                 </tr>
+
                 <tr>
                   <RowHeader>Inputs</RowHeader>
                   {rows.map((row, i) => (
@@ -334,6 +468,7 @@ export default function ComparePage() {
                     </Cell>
                   ))}
                 </tr>
+
                 <tr>
                   <RowHeader>Example inputs</RowHeader>
                   {rows.map((row, i) => (
@@ -347,7 +482,9 @@ export default function ComparePage() {
                               <dt className="font-medium text-zinc-900 dark:text-text-primary">
                                 {example.label}
                               </dt>
-                              <dd className="whitespace-pre-wrap break-words">{example.value}</dd>
+                              <dd className="whitespace-pre-wrap break-words">
+                                {example.value}
+                              </dd>
                             </div>
                           ))}
                         </dl>
