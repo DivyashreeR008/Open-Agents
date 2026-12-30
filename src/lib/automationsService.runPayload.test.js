@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { webcrypto } from 'node:crypto'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const keyStoreState = vi.hoisted(() => ({ key: null }))
 const provider = vi.hoisted(() => ({ runAgent: vi.fn() }))
@@ -99,7 +100,7 @@ describe('automation run request payload', () => {
       expect(analytics.recordAnalyticsRun).toHaveBeenCalledWith(
         expect.objectContaining({ runId: run.id, agentId: 'agent-a' })
       )
-      const saved = JSON.parse(localStorage.getItem('oa_automation_runs_v2'))[0]
+      const saved = readStoredList('oa_automation_runs_v2')[0]
       expect(saved).toMatchObject({ id: run.id, agentId: 'agent-a', trigger: run.trigger })
     }
   )

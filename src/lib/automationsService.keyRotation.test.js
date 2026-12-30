@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { webcrypto } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const keyStoreState = vi.hoisted(() => ({ key: null }))
 
@@ -53,9 +54,9 @@ describe('automation API key rotation', () => {
     expect(updated.apiKey).toBeUndefined()
     await expect(retrieveAutomationKey(created.id)).resolves.toBe('sk-first-key')
 
-    const stored = localStorage.getItem('oa_automations_v2')
-    expect(stored).not.toContain('sk-first-key')
-    expect(JSON.parse(stored)[0].apiKey).toBeUndefined()
+    const stored = readStoredList('oa_automations_v2')
+    expect(JSON.stringify(stored)).not.toContain('sk-first-key')
+    expect(stored[0].apiKey).toBeUndefined()
   })
 
   it('replaces an existing key without keeping the previous secret', async () => {

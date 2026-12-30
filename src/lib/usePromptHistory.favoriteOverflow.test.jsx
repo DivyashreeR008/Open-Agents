@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePromptHistory } from './usePromptHistory'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const STORAGE_KEY = 'oa_prompt_history'
 
@@ -14,7 +15,7 @@ function favorite(index) {
 }
 
 function storedPrompts() {
-  return JSON.parse(localStorage.getItem(STORAGE_KEY))
+  return readStoredList(STORAGE_KEY).sort((a, b) => b.createdAt - a.createdAt)
 }
 
 describe('prompt history when favorites consume the cap', () => {

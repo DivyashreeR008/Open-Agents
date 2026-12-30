@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useAgentRatings } from './useAgentRatings'
+import { matchesStorageKey, readStoredMap } from '../test/storageTestHelpers'
 
 const RATINGS_KEY = 'oa_ratings'
 const VOTES_KEY = 'oa_rating_votes'
@@ -97,7 +98,7 @@ describe('useAgentRatings malformed storage and write failures', () => {
   it('still persists totals when saving the vote ledger fails', () => {
     const originalSetItem = Storage.prototype.setItem
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
-      if (key === VOTES_KEY) throw new Error('votes blocked')
+      if (matchesStorageKey(key, VOTES_KEY)) throw new Error('votes blocked')
       return originalSetItem.call(this, key, value)
     })
 
@@ -111,7 +112,7 @@ describe('useAgentRatings malformed storage and write failures', () => {
       'Error saving rating votes to localStorage:',
       expect.any(Error)
     )
-    expect(JSON.parse(localStorage.getItem(RATINGS_KEY))).toEqual({
+    expect(readStoredMap(RATINGS_KEY)).toEqual({
       a1: { up: 1, down: 0 },
     })
     expect(result.current.getAgentRatingInfo('a1')).toMatchObject({

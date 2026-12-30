@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePromptHistory } from './usePromptHistory'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const STORAGE_KEY = 'oa_prompt_history'
 
@@ -35,6 +36,6 @@ describe('usePromptHistory id collisions', () => {
       text: 'Second prompt',
       favorite: true,
     })
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toHaveLength(1)
+    expect(readStoredList(STORAGE_KEY)).toHaveLength(1)
   })
 })

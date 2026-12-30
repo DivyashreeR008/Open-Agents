@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rateAgent } from './marketplace'
+import { matchesStorageKey, readStoredList, readStoredMap } from '../test/storageTestHelpers'
 
 const LISTINGS_KEY = 'oa_marketplace_listings'
 const VOTES_KEY = 'oa_marketplace_votes'
@@ -27,12 +28,12 @@ describe('rating rollback when the aggregate write fails', () => {
   it('restores the personal vote and reports no success', () => {
     const originalSetItem = Storage.prototype.setItem
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
-      if (key === LISTINGS_KEY) throw new Error('QuotaExceededError')
+      if (matchesStorageKey(key, LISTINGS_KEY)) throw new Error('QuotaExceededError')
       return originalSetItem.call(this, key, value)
     })
 
     expect(rateAgent(listing.id, 5)).toBeNull()
-    expect(JSON.parse(localStorage.getItem(VOTES_KEY))).toEqual({ [listing.id]: 4 })
-    expect(JSON.parse(localStorage.getItem(LISTINGS_KEY))).toEqual([listing])
+    expect(readStoredMap(VOTES_KEY)).toEqual({ [listing.id]: 4 })
+    expect(readStoredList(LISTINGS_KEY)).toEqual([listing])
   })
 })

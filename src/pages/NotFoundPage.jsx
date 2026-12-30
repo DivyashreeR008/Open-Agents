@@ -19,7 +19,10 @@ function focusAgentSearch(attempt = 0) {
   schedule(() => focusAgentSearch(attempt + 1))
 }
 
-export default function NotFoundPage({  title = 'Page not found',  message = "That page doesn't exist, or it moved somewhere else.",}) {
+export default function NotFoundPage({
+  title = 'Page not found',
+  message = "That page doesn't exist, or it moved somewhere else.",
+}) {
   const navigate = useNavigate()
   useDocumentTitle(title)
 

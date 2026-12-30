@@ -8,9 +8,7 @@
  * throwing.
  */
 
-const LISTINGS_KEY = 'oa_marketplace_listings'
-const DRAFTS_KEY = 'oa_marketplace_drafts'
-const VOTES_KEY = 'oa_marketplace_votes'
+import { loadRecordsSync, persistBatch } from './recordStore'
 
 export const MARKETPLACE_CATEGORIES = ['Data Processing', 'Content Generation', 'Research']
 
@@ -172,9 +170,7 @@ export function publishAgent(entry) {
     reportCount: 0,
     publishedAt: new Date().toISOString(),
   }
-  const listings = loadListings()
-  listings.unshift(listing)
-  const persisted = saveJson(LISTINGS_KEY, listings)
+  const persisted = persistBatch('marketplace_listings', { puts: [[listing.id, listing]] }).ok
   return { ...listing, persisted }
 }
 
@@ -183,8 +179,13 @@ export function publishAgent(entry) {
  * @returns {Array<object>}
  */
 export function loadListings() {
-  const listings = loadJson(LISTINGS_KEY, [])
-  const normalized = Array.isArray(listings) ? listings.map(normalizeListing).filter(Boolean) : []
+  const records = loadRecordsSync('marketplace_listings', {
+    getId: (item, index) => item.id || `listing_${index}`,
+  })
+  const normalized = records
+    .map((entry) => normalizeListing(entry.value))
+    .filter(Boolean)
+    .sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || '')))
   return reconcileListingsWithVotes(normalized)
 }
 
@@ -244,33 +245,40 @@ export function normalizeListing(listing) {
 }
 
 function loadVotes() {
-  const votes = loadJson(VOTES_KEY, {})
-  return votes && typeof votes === 'object' && !Array.isArray(votes) ? votes : {}
+  const records = loadRecordsSync('marketplace_votes')
+  const votes = {}
+  for (const { id, value } of records) {
+    if (id && id !== '__proto__' && id !== 'constructor' && id !== 'prototype') {
+      votes[id] = value
+    }
+  }
+  return votes
 }
 
 function reconcileListingsWithVotes(listings) {
   const votes = loadVotes()
-  let listingsChanged = false
+  const changedListingPuts = []
   const nextListings = listings.map((listing) => {
     const vote = votes[listing.id]
     if (!isRating(vote)) return listing
     if (listing.ratingCount > 0) return listing
     // A personal vote without an aggregate is a partial write or a cleared
     // listing record. Rebuild the smallest consistent aggregate from the vote.
-    listingsChanged = true
-    return { ...listing, ratingCount: 1, ratingTotal: vote }
+    const updated = { ...listing, ratingCount: 1, ratingTotal: vote }
+    changedListingPuts.push([updated.id, updated])
+    return updated
   })
 
-  if (listingsChanged) {
-    saveJson(LISTINGS_KEY, nextListings)
+  if (changedListingPuts.length > 0) {
+    persistBatch('marketplace_listings', { puts: changedListingPuts })
   }
 
   const listingIds = new Set(nextListings.map((listing) => listing.id))
-  const nextVotes = Object.fromEntries(
-    Object.entries(votes).filter(([id, vote]) => listingIds.has(id) && isRating(vote))
-  )
-  if (Object.keys(nextVotes).length !== Object.keys(votes).length) {
-    saveJson(VOTES_KEY, nextVotes)
+  const staleVoteIds = Object.entries(votes)
+    .filter(([id, vote]) => !listingIds.has(id) || !isRating(vote))
+    .map(([id]) => id)
+  if (staleVoteIds.length > 0) {
+    persistBatch('marketplace_votes', { deletes: staleVoteIds })
   }
 
   return nextListings
@@ -312,16 +320,14 @@ export function importAgent(listingId) {
     importedAt: new Date().toISOString(),
   }
 
-  if (!saveJson(DRAFTS_KEY, [draft, ...drafts])) {
+  if (!persistBatch('marketplace_drafts', { puts: [[draft.id, draft]] }).ok) {
     return { ...draft, persisted: false }
   }
 
-  const nextListings = listings.map((item) =>
-    item.id === listing.id ? { ...item, importCount: item.importCount + 1 } : item
-  )
-  if (!saveJson(LISTINGS_KEY, nextListings)) {
+  const updatedListing = { ...listing, importCount: listing.importCount + 1 }
+  if (!persistBatch('marketplace_listings', { puts: [[listing.id, updatedListing]] }).ok) {
     // Do not leave a draft whose source count was never recorded.
-    saveJson(DRAFTS_KEY, drafts)
+    persistBatch('marketplace_drafts', { deletes: [draft.id] })
     return { ...draft, persisted: false }
   }
 
@@ -361,8 +367,13 @@ function normalizeDraft(draft) {
  * @returns {Array<object>}
  */
 export function loadDrafts() {
-  const drafts = loadJson(DRAFTS_KEY, [])
-  return Array.isArray(drafts) ? drafts.map(normalizeDraft).filter(Boolean) : []
+  const records = loadRecordsSync('marketplace_drafts', {
+    getId: (item, index) => item.id || `draft_${index}`,
+  })
+  return records
+    .map((entry) => normalizeDraft(entry.value))
+    .filter(Boolean)
+    .sort((a, b) => String(b.importedAt || '').localeCompare(String(a.importedAt || '')))
 }
 
 /**
@@ -381,9 +392,8 @@ export function getDraft(draftId) {
  */
 export function removeDraft(draftId) {
   const drafts = loadDrafts()
-  const next = drafts.filter((d) => d.id !== draftId)
-  if (next.length === drafts.length) return false
-  return saveJson(DRAFTS_KEY, next)
+  if (!drafts.some((d) => d.id === draftId)) return false
+  return persistBatch('marketplace_drafts', { deletes: [draftId] }).ok
 }
 
 /**
@@ -522,17 +532,15 @@ export function rateAgent(listingId, stars) {
     ratingTotal: base.total + (value ?? 0),
     ratingCount: base.count + (value === null ? 0 : 1),
   }
-  const nextVotes = { ...votes }
-  if (value === null) delete nextVotes[listingId]
-  else nextVotes[listingId] = value
+  const voteBatch = value === null ? { deletes: [listingId] } : { puts: [[listingId, value]] }
+  if (!persistBatch('marketplace_votes', voteBatch).ok) return null
 
-  if (!saveJson(VOTES_KEY, nextVotes)) return null
-
-  const nextListings = listings.map((item) => (item.id === listingId ? nextListing : item))
-  if (!saveJson(LISTINGS_KEY, nextListings)) {
+  if (!persistBatch('marketplace_listings', { puts: [[listingId, nextListing]] }).ok) {
     // Put the personal vote back so a failed aggregate write does not leave
     // the two stores diverged by this operation.
-    saveJson(VOTES_KEY, votes)
+    const rollbackBatch =
+      rawPrevious === undefined ? { deletes: [listingId] } : { puts: [[listingId, rawPrevious]] }
+    persistBatch('marketplace_votes', rollbackBatch)
     return null
   }
 
@@ -665,25 +673,5 @@ export function sortListings(listings, sort = 'newest') {
     case 'newest':
     default:
       return copy.sort(compareNewest)
-  }
-}
-
-function loadJson(key, fallback) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) ?? 'null')
-    return parsed ?? fallback
-  } catch {
-    return fallback
-  }
-}
-
-function saveJson(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-    return true
-  } catch {
-    // Storage unavailable or full. Callers must not report success unless
-    // this returns true.
-    return false
   }
 }

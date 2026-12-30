@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 
 vi.mock('./ApiKeyBar', () => ({ default: () => null }))
 vi.mock('./ApiKeyInfo', () => ({ default: () => null }))
@@ -66,7 +67,7 @@ describe('AgentRunner prompt history', () => {
     await user.type(screen.getByLabelText('Title'), 'Write a launch plan')
     await user.click(screen.getByRole('button', { name: /save prompt/i }))
 
-    const saved = JSON.parse(localStorage.getItem('oa_prompt_history'))
+    const saved = readStoredList('oa_prompt_history')
     expect(saved).toEqual([
       expect.objectContaining({
         text: 'Write a launch plan',

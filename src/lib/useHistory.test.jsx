@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HISTORY_LIMITS, useHistory } from './useHistory'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const STORAGE_KEY = 'OpenAgents_history'
 
@@ -96,10 +97,11 @@ describe('useHistory recording', () => {
       output: 'world',
     })
     expect(result.current.history[1].id).toBe('older')
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).map((run) => run.id)).toEqual([
-      'writer_1700',
-      'older',
-    ])
+    expect(
+      readStoredList(STORAGE_KEY)
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .map((run) => run.id)
+    ).toEqual(['writer_1700', 'older'])
   })
 
   it('uses a supplied run id without storing it as a duplicate field', () => {
@@ -140,9 +142,7 @@ describe('useHistory recording', () => {
     expect(run.inputs.token).toBeUndefined()
     expect(run.inputs.nested.password).toBeUndefined()
     expect(run.inputs.nested.note).toBe('keep this')
-    expect(JSON.stringify(JSON.parse(localStorage.getItem(STORAGE_KEY)))).not.toMatch(
-      /sk-live|secret-token|hunter2/
-    )
+    expect(JSON.stringify(readStoredList(STORAGE_KEY))).not.toMatch(/sk-live|secret-token|hunter2/)
   })
 
   it('caps history at ten runs and removes the oldest entry', () => {
@@ -159,7 +159,7 @@ describe('useHistory recording', () => {
     expect(result.current.history).toHaveLength(10)
     expect(result.current.history[0].agentId).toBe('newest')
     expect(result.current.history.map((run) => run.id)).not.toContain('old-9')
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toHaveLength(10)
+    expect(readStoredList(STORAGE_KEY)).toHaveLength(10)
   })
 
   it('merges with a run written after this hook mounted instead of overwriting it', () => {
@@ -171,10 +171,11 @@ describe('useHistory recording', () => {
     })
 
     expect(result.current.history.map((run) => run.id)).toEqual(['this-tab', 'other-tab'])
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).map((run) => run.id)).toEqual([
-      'this-tab',
-      'other-tab',
-    ])
+    expect(
+      readStoredList(STORAGE_KEY)
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .map((run) => run.id)
+    ).toEqual(['this-tab', 'other-tab'])
   })
 
   it('truncates long output and marks the stored copy as incomplete', () => {
@@ -201,7 +202,9 @@ describe('useHistory recording', () => {
       }
     })
 
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    const stored = readStoredList(STORAGE_KEY)
+      .reverse()
+      .sort((a, b) => b.timestamp - a.timestamp)
     expect(stored.length).toBeLessThanOrEqual(HISTORY_LIMITS.items)
     expect(JSON.stringify(stored).length).toBeLessThanOrEqual(HISTORY_LIMITS.totalCharacters)
     expect(stored[0].agentId).toBe('large-14')
@@ -211,8 +214,10 @@ describe('useHistory recording', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const realSetItem = Storage.prototype.setItem
     localStorage.setItem(STORAGE_KEY, JSON.stringify([storedRun('old-1'), storedRun('old-2')]))
+    let firstAttempt = true
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
-      if (key === STORAGE_KEY && value.length > 200) {
+      if (firstAttempt && key.startsWith(`${STORAGE_KEY}:newest_`)) {
+        firstAttempt = false
         throw new DOMException('Quota exceeded', 'QuotaExceededError')
       }
       return realSetItem.call(this, key, value)
@@ -226,9 +231,7 @@ describe('useHistory recording', () => {
 
     expect(outcome).toMatchObject({ ok: true, pruned: true })
     expect(result.current.history.map((run) => run.agentId)).toEqual(['newest'])
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).map((run) => run.agentId)).toEqual([
-      'newest',
-    ])
+    expect(readStoredList(STORAGE_KEY).map((run) => run.agentId)).toEqual(['newest'])
   })
 })
 
@@ -240,7 +243,7 @@ describe('useHistory deletion and clearing', () => {
     act(() => result.current.deleteRun('remove'))
 
     expect(result.current.history.map((run) => run.id)).toEqual(['keep'])
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).map((run) => run.id)).toEqual(['keep'])
+    expect(readStoredList(STORAGE_KEY).map((run) => run.id)).toEqual(['keep'])
   })
 
   it('leaves history untouched when the requested run is absent', () => {
@@ -259,7 +262,7 @@ describe('useHistory deletion and clearing', () => {
     act(() => result.current.clearHistory())
 
     expect(result.current.history).toEqual([])
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toEqual([])
+    expect(readStoredList(STORAGE_KEY)).toEqual([])
     expect(result.current.getHistory()).toEqual([])
   })
 })

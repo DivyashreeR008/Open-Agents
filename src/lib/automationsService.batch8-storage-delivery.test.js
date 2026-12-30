@@ -6,6 +6,7 @@ import {
   loadRuns,
   sendResendNotification,
 } from './automationsService'
+import { readStoredList } from '../test/storageTestHelpers'
 
 beforeEach(() => {
   localStorage.clear()
@@ -26,7 +27,7 @@ describe('automation storage shape recovery', () => {
 
     expect(Array.isArray(automations)).toBe(true)
     expect(automations[0]).toHaveProperty('id')
-    expect(JSON.parse(localStorage.getItem('oa_automations_v2'))).toEqual(automations)
+    expect(readStoredList('oa_automations_v2')).toEqual(automations)
   })
 
   it('rejects run lists containing primitive entries', () => {

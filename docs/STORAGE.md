@@ -67,9 +67,10 @@ Older builds wrote plaintext provider keys to `localStorage`. The key helpers mi
 
 ## IndexedDB
 
-The automation vault uses database `open-agents-secure-keystore`, version `1`, object store `crypto-keys`, record id `automation-vault-v2`. The record is a non-extractable AES-GCM `CryptoKey`; the encrypted values are the `oa_encrypted_vault_v2` entry in `localStorage`.
+- **Automation vault keystore**: database `open-agents-secure-keystore`, version `1`, object store `crypto-keys`, record id `automation-vault-v2`. The record is a non-exportable AES-GCM `CryptoKey`; the encrypted values are the `oa_encrypted_vault_v2` entry in `localStorage`.
+- **Per-record feature datasets**: database `open-agents-data`, version `1`, managed by `src/lib/recordStore.js` with separate object stores (`history`, `analytics`, `scheduled_jobs`, `scheduler_results`, `automations`, `automation_runs`, `automation_email_logs`, `automation_run_locks`, `prompt_history`, `execution_traces`, `collections`, `workflows`, `marketplace_listings`, `marketplace_drafts`, `marketplace_votes`, `marketplace_reports`, `ratings`, `rating_votes`, `run_rating_votes`). Each write, update, or deletion operates only on the changed record(s) inside an atomic transaction. When IndexedDB is unavailable, `recordStore.js` falls back to per-record `localStorage` entries (`<key>:<id>`) with atomic batch rollback.
 
-Deleting the IndexedDB record makes existing vault ciphertext unreadable. Clearing only `localStorage` leaves the device key behind but removes the ciphertext.
+Deleting the `open-agents-secure-keystore` IndexedDB record makes existing vault ciphertext unreadable. Clearing only `localStorage` leaves the device key behind but removes the ciphertext.
 
 ## Supabase and service worker storage
 

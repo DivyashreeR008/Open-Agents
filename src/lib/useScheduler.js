@@ -1,12 +1,11 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { streamAgent } from './llmAdapter'
 import { resolveAgentModel } from './resolveAgentModel'
 import { recordAnalyticsRun } from './useAnalytics'
 import { ACTIVITY_EVENT } from './agentActivity'
 import { notifyRun } from './runNotifications'
+import { hasIndexedDB, hydrateStore, loadRecordsSync, persistBatch } from './recordStore'
 
-const STORAGE_KEY = 'oa_scheduled_jobs'
-const HISTORY_KEY = 'oa_scheduler_results'
 const API_KEY_PREFIX = 'oa_scheduler_key_'
 const MAX_RESULTS = 50
 
@@ -44,33 +43,51 @@ function stripJobSecret(job) {
   return safeJob
 }
 
-function loadJobs() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]').map((job) => ({
+function normalizeJobs(records) {
+  return records
+    .map((entry) => entry?.value ?? entry)
+    .filter(
+      (job) => job && typeof job === 'object' && !Array.isArray(job) && typeof job.id === 'string'
+    )
+    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+    .map((job) => ({
       ...job,
       apiKey: getStoredJobKey(job.id),
     }))
+}
+
+function loadJobs() {
+  try {
+    return normalizeJobs(
+      loadRecordsSync('scheduled_jobs', {
+        getId: (job, index) => job.id || `job_${index}`,
+      })
+    )
   } catch {
     return []
   }
 }
 
-function saveJobs(jobs) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs.map(stripJobSecret)))
-  window.dispatchEvent(new Event(ACTIVITY_EVENT))
+function normalizeResults(records) {
+  return records
+    .map((entry) => entry?.value ?? entry)
+    .filter(
+      (res) => res && typeof res === 'object' && !Array.isArray(res) && typeof res.id === 'string'
+    )
+    .sort((a, b) => (Number(b.ranAt) || 0) - (Number(a.ranAt) || 0))
+    .slice(0, MAX_RESULTS)
 }
 
 function loadResults() {
   try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]')
+    return normalizeResults(
+      loadRecordsSync('scheduler_results', {
+        getId: (res, index) => res.id || `result_${index}`,
+      })
+    )
   } catch {
     return []
   }
-}
-
-function saveResults(results) {
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(results))
-  window.dispatchEvent(new Event(ACTIVITY_EVENT))
 }
 
 /**
@@ -110,14 +127,32 @@ export function useScheduler({ autoRun = true } = {}) {
   const [jobs, setJobs] = useState(loadJobs)
   const [results, setResults] = useState(loadResults)
   const [running, setRunning] = useState({}) // jobId → boolean
+  const jobsRef = useRef(jobs)
+  const resultsRef = useRef(results)
+  jobsRef.current = jobs
+  resultsRef.current = results
 
-  // ── Persist whenever state changes
+  // ── Hydrate from IndexedDB on mount when available
   useEffect(() => {
-    saveJobs(jobs)
-  }, [jobs])
-  useEffect(() => {
-    saveResults(results)
-  }, [results])
+    let active = true
+    if (hasIndexedDB()) {
+      hydrateStore('scheduled_jobs', { getId: (job, index) => job.id || `job_${index}` }).then(
+        (records) => {
+          if (!active) return
+          setJobs(normalizeJobs(records))
+        }
+      )
+      hydrateStore('scheduler_results', {
+        getId: (res, index) => res.id || `result_${index}`,
+      }).then((records) => {
+        if (!active) return
+        setResults(normalizeResults(records))
+      })
+    }
+    return () => {
+      active = false
+    }
+  }, [])
 
   // ── Add a new scheduled job
   const addJob = useCallback((jobData) => {
@@ -134,28 +169,47 @@ export function useScheduler({ autoRun = true } = {}) {
       apiKey,
     }
     setStoredJobKey(job.id, apiKey)
+    persistBatch('scheduled_jobs', { puts: [[job.id, stripJobSecret(job)]] })
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
     setJobs((prev) => [job, ...prev])
     return job
   }, [])
 
   // ── Toggle enabled/disabled
   const toggleJob = useCallback((jobId) => {
-    setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, enabled: !j.enabled } : j)))
+    setJobs((prev) =>
+      prev.map((j) => {
+        if (j.id !== jobId) return j
+        const updated = { ...j, enabled: !j.enabled }
+        persistBatch('scheduled_jobs', { puts: [[updated.id, stripJobSecret(updated)]] })
+        window.dispatchEvent(new Event(ACTIVITY_EVENT))
+        return updated
+      })
+    )
   }, [])
 
   // ── Delete a job
   const deleteJob = useCallback((jobId) => {
     removeStoredJobKey(jobId)
+    persistBatch('scheduled_jobs', { deletes: [jobId] })
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
     setJobs((prev) => prev.filter((j) => j.id !== jobId))
   }, [])
 
   // ── Delete a result
   const deleteResult = useCallback((resultId) => {
+    persistBatch('scheduler_results', { deletes: [resultId] })
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
     setResults((prev) => prev.filter((r) => r.id !== resultId))
   }, [])
 
   // ── Clear all results for a job
   const clearResultsForJob = useCallback((jobId) => {
+    const idsToDelete = resultsRef.current.filter((r) => r.jobId === jobId).map((r) => r.id)
+    if (idsToDelete.length > 0) {
+      persistBatch('scheduler_results', { deletes: idsToDelete })
+      window.dispatchEvent(new Event(ACTIVITY_EVENT))
+    }
     setResults((prev) => prev.filter((r) => r.jobId !== jobId))
   }, [])
 
@@ -241,20 +295,27 @@ export function useScheduler({ autoRun = true } = {}) {
       error: errorMsg,
     }
 
+    const evictedResultIds = resultsRef.current.slice(MAX_RESULTS - 1).map((r) => r.id)
+    persistBatch('scheduler_results', {
+      puts: [[newResult.id, newResult]],
+      deletes: evictedResultIds,
+    })
     setResults((prev) => [newResult, ...prev].slice(0, MAX_RESULTS))
 
     // Update job timestamps
     setJobs((prev) =>
-      prev.map((j) =>
-        j.id === job.id
-          ? {
-              ...j,
-              lastRunAt: now,
-              nextRunAt: now + (interval?.ms ?? 86_400_000),
-            }
-          : j
-      )
+      prev.map((j) => {
+        if (j.id !== job.id) return j
+        const updated = {
+          ...j,
+          lastRunAt: now,
+          nextRunAt: now + (interval?.ms ?? 86_400_000),
+        }
+        persistBatch('scheduled_jobs', { puts: [[updated.id, stripJobSecret(updated)]] })
+        return updated
+      })
     )
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
 
     return newResult
   }, [])
@@ -265,7 +326,7 @@ export function useScheduler({ autoRun = true } = {}) {
 
     const checkDue = () => {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return
-      const currentJobs = loadJobs()
+      const currentJobs = hasIndexedDB() ? jobsRef.current : loadJobs()
       const now = Date.now()
       currentJobs.forEach((job) => {
         if (!job.enabled) return

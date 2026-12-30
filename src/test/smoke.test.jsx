@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { readStoredList } from './storageTestHelpers'
 import App from '../App'
 import { AgentsProvider } from '../lib/useAgents'
 import { loadAllAgents } from '../agents/registry'
@@ -108,10 +109,8 @@ describe('End-to-End Application Smoke Path', () => {
     )
     expect(outputElement).toBeInTheDocument()
 
-    // 6. Find it in history: verify stored in localStorage and visible in recent history
-    const savedHistoryRaw = localStorage.getItem('OpenAgents_history')
-    expect(savedHistoryRaw).toBeTruthy()
-    const savedHistory = JSON.parse(savedHistoryRaw)
+    // 6. Find it in history: verify stored and visible in recent history
+    const savedHistory = readStoredList('OpenAgents_history')
     expect(savedHistory.length).toBeGreaterThan(0)
     expect(savedHistory[0].agentName).toBe('A/B Test Analyzer')
     expect(savedHistory[0].output).toContain('Smoke Test Output')

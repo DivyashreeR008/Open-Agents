@@ -6,6 +6,7 @@ import { useCollections, COLLECTIONS_STORAGE_KEY } from '../lib/useCollections'
 import { serializeCollection } from '../lib/collectionTransfer'
 import { expectNoA11yViolations } from '../test/a11y'
 import { renderHook, act } from '@testing-library/react'
+import { readStoredList } from '../test/storageTestHelpers'
 
 vi.mock('../lib/useAgents', () => {
   const agents = [
@@ -24,7 +25,7 @@ function seed() {
 }
 
 const names = () =>
-  JSON.parse(localStorage.getItem(COLLECTIONS_STORAGE_KEY))
+  readStoredList(COLLECTIONS_STORAGE_KEY)
     .filter((c) => !c.isDefault)
     .map((c) => c.name)
 
@@ -53,7 +54,7 @@ describe('collections export, duplicate and import', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Duplicate Reads' }))
     expect(screen.getByRole('status')).toHaveTextContent('Reads (copy)')
-    expect(names()).toEqual(['Reads (copy)', 'Reads'])
+    expect(new Set(names())).toEqual(new Set(['Reads (copy)', 'Reads']))
   })
 
   it('exports a collection as a json download', async () => {
@@ -94,8 +95,7 @@ describe('collections export, duplicate and import', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Import' }))
     expect(names()).toEqual(['Shared set'])
     expect(
-      JSON.parse(localStorage.getItem(COLLECTIONS_STORAGE_KEY)).find((c) => c.name === 'Shared set')
-        .agentIds
+      readStoredList(COLLECTIONS_STORAGE_KEY).find((c) => c.name === 'Shared set').agentIds
     ).toEqual(['a1', 'a2'])
   })
 

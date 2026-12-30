@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sendResendNotification } from './automationsService'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const EMAIL_LOGS_KEY = 'oa_automation_email_logs_v2'
 
@@ -102,7 +103,7 @@ describe('automation email HTML safety', () => {
       error: null,
     })
 
-    const logs = JSON.parse(localStorage.getItem(EMAIL_LOGS_KEY))
+    const logs = readStoredList(EMAIL_LOGS_KEY)
     expect(logs[0]).toMatchObject({
       to: 'user@example.com',
       automationName: 'Local only',

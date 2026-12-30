@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadListings, publishAgent, sanitizeAgentConfig } from './marketplace'
+import { readStoredList } from '../test/storageTestHelpers'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => localStorage.clear())
@@ -29,7 +30,9 @@ describe('marketplace sanitization edge cases', () => {
 
     expect(published.persisted).toBe(true)
     expect(published.config.nested.token).toContain('HERE')
-    expect(localStorage.getItem('oa_marketplace_listings')).not.toContain('super-secret-token')
+    expect(JSON.stringify(readStoredList('oa_marketplace_listings'))).not.toContain(
+      'super-secret-token'
+    )
     expect(loadListings()[0].name).toBe('Secret holder')
   })
 })

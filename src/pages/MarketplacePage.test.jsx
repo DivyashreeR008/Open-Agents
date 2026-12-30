@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import { readStoredList, readStoredMap } from '../test/storageTestHelpers'
 import MarketplacePage from './MarketplacePage'
 
 vi.mock('../lib/useAgents', () => {
@@ -156,7 +157,7 @@ describe('MarketplacePage publishing and import', () => {
     expect(screen.getByText('alpha')).toBeInTheDocument()
     expect(screen.getByText('beta')).toBeInTheDocument()
 
-    const stored = JSON.parse(localStorage.getItem(LISTINGS_KEY))
+    const stored = readStoredList(LISTINGS_KEY)
     expect(stored).toHaveLength(1)
     expect(stored[0]).toMatchObject({
       name: 'My Pack',
@@ -205,7 +206,7 @@ describe('MarketplacePage publishing and import', () => {
     expect(screen.getByRole('button', { name: 'Imported' })).toBeInTheDocument()
     expect(screen.getByText('1 import')).toBeInTheDocument()
 
-    const drafts = JSON.parse(localStorage.getItem(DRAFTS_KEY))
+    const drafts = readStoredList(DRAFTS_KEY)
     expect(drafts).toHaveLength(1)
     expect(drafts[0]).toMatchObject({
       sourceListingId: 'mkt_seed',
@@ -231,7 +232,7 @@ describe('MarketplacePage publishing and import', () => {
     expect(
       screen.getByText('Imported "Seed Agent (imported)". Open it from My drafts to run it.')
     ).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(DRAFTS_KEY))[0].readyToRun).toBe(true)
+    expect(readStoredList(DRAFTS_KEY)[0].readyToRun).toBe(true)
   })
 
   it('shows a published listing again after remounting', async () => {
@@ -342,7 +343,7 @@ describe('MarketplacePage publishing and import', () => {
     )
     expect(screen.getByRole('button', { name: 'Imported' })).toBeDisabled()
     expect(screen.getByText('1 import')).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem(DRAFTS_KEY))).toHaveLength(1)
+    expect(readStoredList(DRAFTS_KEY)).toHaveLength(1)
   })
 
   it('skips a damaged stored record and keeps the valid listings visible', () => {
@@ -422,7 +423,7 @@ describe('MarketplacePage rating display', () => {
     await user.click(screen.getByRole('button', { name: 'Remove your rating for Seed Agent' }))
 
     expect(screen.getByText('No ratings')).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem('oa_marketplace_votes'))).toEqual({})
+    expect(readStoredMap('oa_marketplace_votes')).toEqual({})
   })
 
   it('draws fractional fills from the same average as the text', () => {

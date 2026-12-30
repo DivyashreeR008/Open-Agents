@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react'
+import {
+  getRecordPrefix,
+  hasIndexedDB,
+  hydrateStore,
+  loadRecordsSync,
+  persistBatch,
+} from './recordStore'
 
 const STORAGE_KEY = 'oa_ratings'
-const VOTES_KEY = 'oa_rating_votes'
-const RUN_VOTES_KEY = 'oa_run_rating_votes'
+const RECORD_PREFIX = getRecordPrefix('ratings')
 const listeners = new Set()
 
 function isPlainObject(value) {
@@ -49,8 +55,13 @@ function sanitizeRunVotes(value) {
 const getStoredRatings = () => {
   if (typeof window === 'undefined') return {}
   try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? sanitizeRatings(JSON.parse(saved)) : {}
+    const records = loadRecordsSync('ratings', {
+      onLegacyParseError: (error) => {
+        console.error('Error parsing ratings from localStorage:', error)
+      },
+    })
+    const raw = Object.fromEntries(records.map((entry) => [entry.id, entry.value]))
+    return sanitizeRatings(raw)
   } catch (error) {
     console.error('Error parsing ratings from localStorage:', error)
     return {}
@@ -60,8 +71,9 @@ const getStoredRatings = () => {
 const getStoredVotes = () => {
   if (typeof window === 'undefined') return {}
   try {
-    const saved = localStorage.getItem(VOTES_KEY)
-    return saved ? sanitizeVotes(JSON.parse(saved)) : {}
+    const records = loadRecordsSync('rating_votes')
+    const raw = Object.fromEntries(records.map((entry) => [entry.id, entry.value]))
+    return sanitizeVotes(raw)
   } catch {
     return {}
   }
@@ -70,30 +82,11 @@ const getStoredVotes = () => {
 const getStoredRunVotes = () => {
   if (typeof window === 'undefined') return {}
   try {
-    const saved = localStorage.getItem(RUN_VOTES_KEY)
-    return saved ? sanitizeRunVotes(JSON.parse(saved)) : {}
+    const records = loadRecordsSync('run_rating_votes')
+    const raw = Object.fromEntries(records.map((entry) => [entry.id, entry.value]))
+    return sanitizeRunVotes(raw)
   } catch {
     return {}
-  }
-}
-
-const saveVotes = (votes) => {
-  try {
-    localStorage.setItem(VOTES_KEY, JSON.stringify(votes))
-    return true
-  } catch (error) {
-    console.error('Error saving rating votes to localStorage:', error)
-    return false
-  }
-}
-
-const saveRunVotes = (votes) => {
-  try {
-    localStorage.setItem(RUN_VOTES_KEY, JSON.stringify(votes))
-    return true
-  } catch (error) {
-    console.error('Error saving run rating votes to localStorage:', error)
-    return false
   }
 }
 
@@ -101,14 +94,35 @@ export function useAgentRatings() {
   const [ratings, setRatings] = useState(() => getStoredRatings())
 
   useEffect(() => {
-    const handleChange = () => {
-      setRatings(getStoredRatings())
+    let active = true
+    if (hasIndexedDB()) {
+      Promise.all([
+        hydrateStore('ratings'),
+        hydrateStore('rating_votes'),
+        hydrateStore('run_rating_votes'),
+      ]).then(([ratingRecords]) => {
+        if (!active) return
+        setRatings(sanitizeRatings(Object.fromEntries(ratingRecords.map((e) => [e.id, e.value]))))
+      })
+    }
+
+    const handleChange = (e) => {
+      if (
+        !e ||
+        e.type !== 'storage' ||
+        e.key === STORAGE_KEY ||
+        e.key === null ||
+        (e.key && e.key.startsWith(RECORD_PREFIX))
+      ) {
+        setRatings(getStoredRatings())
+      }
     }
 
     listeners.add(handleChange)
     window.addEventListener('storage', handleChange)
 
     return () => {
+      active = false
       listeners.delete(handleChange)
       window.removeEventListener('storage', handleChange)
     }
@@ -116,9 +130,7 @@ export function useAgentRatings() {
 
   const applyVote = (agentId, value, previous, runId) => {
     const currentRatings = getStoredRatings()
-    const votes = getStoredVotes()
-    const runVotes = getStoredRunVotes()
-    const agentData = currentRatings[agentId] || { up: 0, down: 0 }
+    const agentData = { ...(currentRatings[agentId] || { up: 0, down: 0 }) }
 
     // Repeating the same choice confirms it. It must not remove a vote or add
     // a second point for a run the user already rated.
@@ -130,23 +142,29 @@ export function useAgentRatings() {
       agentData[previous] = Math.max(0, agentData[previous] - 1)
     }
     agentData[value] += 1
-    currentRatings[agentId] = agentData
-    votes[agentId] = value
 
-    if (runId) {
-      runVotes[runId] = { agentId, value }
-    }
-
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(currentRatings))
-    } catch (error) {
-      console.error('Error saving ratings to localStorage:', error)
+    const ratingRes = persistBatch('ratings', { puts: [[agentId, agentData]] })
+    if (!ratingRes.ok) {
+      console.error('Error saving ratings to localStorage:', ratingRes.error)
       return { ok: false, value, error: 'Ratings could not be saved.' }
     }
 
-    if (!saveVotes(votes) || (runId && !saveRunVotes(runVotes))) {
+    const voteRes = persistBatch('rating_votes', { puts: [[agentId, value]] })
+    if (!voteRes.ok) {
+      console.error('Error saving rating votes to localStorage:', voteRes.error)
       listeners.forEach((listener) => listener())
       return { ok: false, value, error: 'Rating votes could not be saved.' }
+    }
+
+    if (runId) {
+      const runVoteRes = persistBatch('run_rating_votes', {
+        puts: [[runId, { agentId, value }]],
+      })
+      if (!runVoteRes.ok) {
+        console.error('Error saving run rating votes to localStorage:', runVoteRes.error)
+        listeners.forEach((listener) => listener())
+        return { ok: false, value, error: 'Rating votes could not be saved.' }
+      }
     }
 
     listeners.forEach((listener) => listener())
