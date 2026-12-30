@@ -19,6 +19,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- Automation run history is bounded to the newest 25 runs per automation and 100 runs overall with long outputs/errors shortened, storage-capacity failures are reported with cleanup options, and users can archive a JSON copy or deliberately clear all or one automation's history without removing the schedule (#104).
 - Collection counts now use one shared definition on the sidebar, collection list, collection detail view, and pickers: stored IDs occupy capacity, while IDs that no longer match a catalogue agent are identified once and explained as unavailable instead of being counted as runnable agents (#148).
 - A runner input shows one token estimate instead of two different numbers for the same text: the characters-divided-by-four figure is gone, and the remaining estimate says which text it covers. Request totals stay in the cost estimate, and reported provider usage is still labelled separately (#7).
 - With the app open in more than one tab, a scheduled automation runs once: only one tab checks the schedule at a time (Web Locks API, with a renewed localStorage lease where it is missing), and each automation is read again from storage just before it is checked, so a run or an edit made in another tab is respected (#107).

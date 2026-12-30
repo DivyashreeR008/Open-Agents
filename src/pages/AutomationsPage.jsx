@@ -24,6 +24,7 @@ import {
   RefreshCw,
   CalendarX,
   X,
+  Download,
 } from 'lucide-react'
 import {
   loadAutomations,
@@ -32,7 +33,14 @@ import {
   deleteAutomation,
   runAutomationNow,
   initAutomationEngine,
+  clearAllAutomationRuns,
+  downloadRunsArchive,
 } from '../lib/automationsService'
+import {
+  AUTOMATION_HISTORY_STORAGE_FULL_MESSAGE,
+  AUTOMATION_RUN_HISTORY_LIMITS,
+  AUTOMATION_STORAGE_ERROR_EVENT,
+} from '../lib/automationHistoryRetention'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useOnlineStatus } from '../lib/useOnlineStatus'
 import CreateAutomationModal from '../components/CreateAutomationModal'
@@ -47,6 +55,44 @@ function readDismissedAt() {
   } catch {
     return 0
   }
+}
+
+function ClearHistoryControls({ confirmed, disabled, onAsk, onConfirm, onCancel }) {
+  if (!confirmed) {
+    return (
+      <button
+        type="button"
+        onClick={onAsk}
+        disabled={disabled}
+        className="flex items-center gap-1.5 h-8 px-3 text-xs font-semibold border border-zinc-500/30 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-500/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+      >
+        <Trash2 size={13} aria-hidden="true" />
+        Clear history
+      </button>
+    )
+  }
+  return (
+    <>
+      <span role="status" className="text-[11px] font-medium text-gray-600 dark:text-gray-300">
+        Clear all saved run logs?
+      </span>
+      <button
+        type="button"
+        onClick={onConfirm}
+        disabled={disabled}
+        className="h-8 px-3 text-xs font-semibold bg-zinc-600 text-white hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+      >
+        Confirm clear history
+      </button>
+      <button
+        type="button"
+        onClick={onCancel}
+        className="h-8 px-3 text-xs font-semibold border border-gray-200 dark:border-border text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-surface-hover transition-colors"
+      >
+        Cancel
+      </button>
+    </>
+  )
 }
 
 export default function AutomationsPage() {
@@ -68,6 +114,9 @@ export default function AutomationsPage() {
   const [notificationBanner, setNotificationBanner] = useState(
     'Notification' in window ? Notification.permission : 'unsupported'
   )
+  const [storageError, setStorageError] = useState(null)
+  const [archiveStatus, setArchiveStatus] = useState('')
+  const [clearConfirmSource, setClearConfirmSource] = useState(null)
 
   const reloadData = () => {
     setAutomations(loadAutomations())
@@ -78,8 +127,47 @@ export default function AutomationsPage() {
     reloadData()
     initAutomationEngine()
     const interval = setInterval(reloadData, 5000)
-    return () => clearInterval(interval)
+    const handleStorageError = (event) => {
+      const detail = event?.detail
+      if (!detail?.message) return
+      setStorageError({ reason: detail.reason || 'storage', message: detail.message })
+    }
+    window.addEventListener(AUTOMATION_STORAGE_ERROR_EVENT, handleStorageError)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener(AUTOMATION_STORAGE_ERROR_EVENT, handleStorageError)
+    }
   }, [])
+
+  const handleArchiveHistory = () => {
+    const result = downloadRunsArchive()
+    if (result?.ok) {
+      setArchiveStatus(
+        `Archived ${result.count} ${result.count === 1 ? 'run' : 'runs'} to ${result.filename}.`
+      )
+    } else {
+      setArchiveStatus(result?.message || 'Automation history could not be archived.')
+    }
+  }
+
+  const handleClearHistory = () => {
+    const result = clearAllAutomationRuns()
+    setClearConfirmSource(null)
+    if (result?.ok) {
+      setStorageError(null)
+      setArchiveStatus(
+        `Cleared ${result.removed} saved ${result.removed === 1 ? 'run' : 'runs'}. Automations remain configured.`
+      )
+      reloadData()
+    } else {
+      setArchiveStatus('')
+      setStorageError({
+        reason: result?.reason || 'storage',
+        message: result?.message || AUTOMATION_HISTORY_STORAGE_FULL_MESSAGE,
+      })
+      reloadData()
+    }
+  }
 
   const handleToggle = async (id) => {
     const target = automations.find((item) => item.id === id)
@@ -271,6 +359,49 @@ export default function AutomationsPage() {
         </div>
       )}
 
+      {storageError && (
+        <div
+          role="alert"
+          className="p-4 border border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100 flex items-start gap-3"
+        >
+          <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div>
+              <h4 className="text-sm font-bold">Automation history was not saved</h4>
+              <p className="text-xs mt-0.5">{storageError.message}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleArchiveHistory}
+                disabled={runs.length === 0}
+                className="flex items-center gap-1.5 h-8 px-3 text-xs font-semibold border border-amber-600/40 hover:bg-amber-500/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <Download size={13} aria-hidden="true" />
+                Archive history
+              </button>
+              <ClearHistoryControls
+                confirmed={clearConfirmSource === 'banner'}
+                disabled={runs.length === 0}
+                onAsk={() => setClearConfirmSource('banner')}
+                onConfirm={handleClearHistory}
+                onCancel={() => setClearConfirmSource(null)}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setStorageError(null)
+                  if (clearConfirmSource === 'banner') setClearConfirmSource(null)
+                }}
+                className="h-8 px-3 text-xs font-semibold hover:bg-amber-500/10 transition-colors"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {recentUnexecuted.length > 0 && (
         <div
           id="missed-runs-banner"
@@ -356,6 +487,55 @@ export default function AutomationsPage() {
               : `All executed runs · ${successfulRuns} of ${totalRunsCount} succeeded`}
           </p>
         </div>
+      </div>
+
+      {/* Run history retention and cleanup */}
+      <div className="p-4 border dark:border-border/80 border-gray-200 dark:bg-surface-card bg-white space-y-3">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
+              Automation history retention
+            </h2>
+            <p className="text-xs text-gray-600 dark:text-gray-300">
+              Run history keeps the newest {AUTOMATION_RUN_HISTORY_LIMITS.runsPerAutomation} runs
+              per automation and up to {AUTOMATION_RUN_HISTORY_LIMITS.totalRuns} runs overall.
+              Outputs and errors longer than{' '}
+              {AUTOMATION_RUN_HISTORY_LIMITS.outputCharacters.toLocaleString()} characters are
+              shortened when saved.
+            </p>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              Clearing history removes saved run logs; automations and schedules stay configured.
+              Archive a JSON copy first if you need an audit record. Individual runs can still be
+              deleted from an automation&apos;s history.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleArchiveHistory}
+              disabled={runs.length === 0}
+              className="flex items-center gap-1.5 h-8 px-3 text-xs font-semibold border border-zinc-500/30 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-500/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <Download size={13} aria-hidden="true" />
+              Archive history
+            </button>
+            <ClearHistoryControls
+              confirmed={clearConfirmSource === 'panel'}
+              disabled={runs.length === 0}
+              onAsk={() => setClearConfirmSource('panel')}
+              onConfirm={handleClearHistory}
+              onCancel={() => setClearConfirmSource(null)}
+            />
+          </div>
+        </div>
+        {archiveStatus && (
+          <p
+            role="status"
+            className="text-xs text-gray-600 dark:text-gray-300 border-t dark:border-border/60 border-gray-100 pt-2"
+          >
+            {archiveStatus}
+          </p>
+        )}
       </div>
 
       {/* Filter and Search Bar */}
