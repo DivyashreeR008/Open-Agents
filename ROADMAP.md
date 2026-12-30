@@ -148,6 +148,5 @@ Historical record of previously delivered roadmap milestones:
   - Introduced Battle Mode arena for side-by-side agent comparison.
   - Created WorkflowBuilder and WorkflowRunner for multi-agent chains.
   - Established Vitest test harness for unit and component testing.
-
 - **NSoC 2026 – Previous Season:**
   - NSoC 2026 was the previous community season; its notes are kept here as history while KWoC 2026 is the current season.
