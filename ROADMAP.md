@@ -2,7 +2,7 @@
 
 Welcome to the Open-Agents roadmap! This document publicly communicates the project's direction, active priorities, and specific areas where community contributions make the greatest impact.
 
-> **Current Season:** NSoC 2026 (Updated October 2026)  
+> **Current Season:** KWoC 2026 (Updated December 2026)  
 > **Review Cadence:** Reviewed monthly by maintainers; refreshed seasonally / quarterly.  
 > **Maintained by:** [@DivyashreeR008](https://github.com/DivyashreeR008) and the Open-Agents community.
 
@@ -41,7 +41,7 @@ Our technical direction is anchored in three core principles:
 
 | Status               | Meaning                                                                   |
 | -------------------- | ------------------------------------------------------------------------- |
-| ðŸŸ¢ **Now**         | Active focus for the current season (NSoC 2026). Highest review priority. |
+| ðŸŸ¢ **Now**         | Active focus for the current season (KWoC 2026). Highest review priority. |
 | ðŸŸ¡ **Next**        | Planned for upcoming cycles once current milestones land.                 |
 | ðŸ”µ **Later**       | Exploratory or community-requested features under investigation.          |
 | ðŸŸ£ **Help Wanted** | High-priority area explicitly seeking community contributors.             |
@@ -108,7 +108,7 @@ Building a reliable foundation where contributors can ship code with high confid
 
 ## Areas Seeking Help (Where Contributors Count Most)
 
-If you are looking for an issue to pick upâ€”especially during **NSoC 2026**â€”these areas are actively looking for contributions:
+If you are looking for an issue to pick upâ€”especially during **KWoC 2026**â€”these areas are actively looking for contributions: For KWoC 2026, look for issues with the [`kwoc2026` label](https://github.com/DivyashreeR008/Open-Agents/issues?q=is%3Aissue+is%3Aopen+label%3Akwoc2026).
 
 1. **Test Coverage (`labels: documentation, test, good first issue`):**
    - Writing Vitest tests for components that lack coverage (voice components, collections, settings, marketplace).
@@ -148,3 +148,6 @@ Historical record of previously delivered roadmap milestones:
   - Introduced Battle Mode arena for side-by-side agent comparison.
   - Created WorkflowBuilder and WorkflowRunner for multi-agent chains.
   - Established Vitest test harness for unit and component testing.
+
+- **NSoC 2026 – Previous Season:**
+  - NSoC 2026 was the previous community season; its notes are kept here as history while KWoC 2026 is the current season.
