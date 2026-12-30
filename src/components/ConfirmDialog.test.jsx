@@ -26,6 +26,14 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
   })
 
+  it('renders outside its parent, which may be transformed', () => {
+    const { container } = render(
+      <ConfirmDialog title="Delete item?" onConfirm={vi.fn()} onClose={vi.fn()} />
+    )
+
+    expect(container).not.toContainElement(screen.getByRole('alertdialog'))
+  })
+
   it('runs the confirm handler only after the destructive button is pressed', () => {
     const props = renderDialog()
 

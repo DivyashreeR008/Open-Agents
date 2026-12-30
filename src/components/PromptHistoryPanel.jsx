@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useTimedState } from '../lib/useTimedState'
 import { X, Search, Star, Trash2, Copy, Check, RotateCcw, History } from 'lucide-react'
 import { usePromptHistory } from '../lib/usePromptHistory'
+import { countRunsUsing, deleteRunsUsing } from '../lib/useHistory'
 import { useDialogFocus } from '../hooks/useDialogFocus'
 import { formatExactTime, formatRelativeTime, useNow } from '../lib/formatting'
 
@@ -69,7 +70,7 @@ function PromptItem({ entry, now, onUse, onToggleFavorite, onDelete, onCopy, cop
           </button>
           <button
             type="button"
-            onClick={() => onDelete(entry.id)}
+            onClick={() => onDelete(entry)}
             title="Delete"
             aria-label="Delete prompt"
             className="p-1 dark:text-text-muted text-gray-500 hover:text-zinc-500 hover:bg-zinc-500/10 transition-colors"
@@ -98,12 +99,19 @@ export default function PromptHistoryPanel({ open, onClose, onUsePrompt }) {
   const [copiedId, setCopiedId] = useTimedState(null, open)
   const [copyError, setCopyError] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
+  const [deleteRunsToo, setDeleteRunsToo] = useState(false)
+  const [notice, setNotice] = useState('')
   const panelRef = useRef(null)
 
   useDialogFocus(panelRef, { active: open, onClose })
 
   useEffect(() => {
-    if (open) setCopyError('')
+    if (open) {
+      setCopyError('')
+      setNotice('')
+      setConfirmClear(false)
+      setDeleteRunsToo(false)
+    }
   }, [open])
 
   if (!open) return null
@@ -111,6 +119,32 @@ export default function PromptHistoryPanel({ open, onClose, onUsePrompt }) {
   const nonFavorites = prompts.filter((p) => !p.favorite)
   const filteredFavorites = query ? searchPrompts(query).filter((p) => p.favorite) : favorites
   const filteredHistory = query ? searchPrompts(query).filter((p) => !p.favorite) : nonFavorites
+
+  const matchingRuns = confirmClear ? countRunsUsing(nonFavorites.map((p) => p.text)) : 0
+
+  const handleDelete = (entry) => {
+    if (deletePrompt(entry.id)?.ok === false) {
+      setNotice('The prompt could not be deleted.')
+      return
+    }
+    const count = countRunsUsing([entry.text])
+    setNotice(
+      count === 0
+        ? ''
+        : `Prompt deleted. ${count} recent ${count === 1 ? 'run still contains' : 'runs still contain'} it. Delete ${count === 1 ? 'it' : 'them'} from Recent runs on the home page.`
+    )
+  }
+
+  const handleClearAll = () => {
+    const texts = nonFavorites.map((p) => p.text)
+    setConfirmClear(false)
+    if (clearHistory()?.ok === false) {
+      setNotice('The prompts could not be deleted.')
+      return
+    }
+    const failed = deleteRunsToo && matchingRuns > 0 && !deleteRunsUsing(texts).ok
+    setNotice(failed ? 'Recent runs could not be deleted. They still contain these prompts.' : '')
+  }
 
   const handleUse = (entry) => {
     onUsePrompt(entry.text)
@@ -179,6 +213,17 @@ export default function PromptHistoryPanel({ open, onClose, onUsePrompt }) {
           </div>
         </div>
 
+        <p
+          role="status"
+          className={
+            notice
+              ? 'px-4 py-2 border-b text-xs leading-relaxed dark:border-border border-gray-200 dark:text-text-secondary text-gray-700'
+              : 'sr-only'
+          }
+        >
+          {notice}
+        </p>
+
         {/* Content */}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-5">
           <p role="status" className="sr-only">
@@ -209,7 +254,7 @@ export default function PromptHistoryPanel({ open, onClose, onUsePrompt }) {
                     now={now}
                     onUse={handleUse}
                     onToggleFavorite={toggleFavorite}
-                    onDelete={deletePrompt}
+                    onDelete={handleDelete}
                     onCopy={handleCopy}
                     copied={copiedId === entry.id}
                   />
@@ -232,10 +277,7 @@ export default function PromptHistoryPanel({ open, onClose, onUsePrompt }) {
                         Clear {nonFavorites.length} prompts?
                       </span>
                       <button
-                        onClick={() => {
-                          clearHistory()
-                          setConfirmClear(false)
-                        }}
+                        onClick={handleClearAll}
                         className="text-[10px] font-semibold text-zinc-500 hover:underline"
                       >
                         Confirm
@@ -249,13 +291,39 @@ export default function PromptHistoryPanel({ open, onClose, onUsePrompt }) {
                     </span>
                   ) : (
                     <button
-                      onClick={() => setConfirmClear(true)}
+                      onClick={() => {
+                        setDeleteRunsToo(false)
+                        setConfirmClear(true)
+                      }}
                       className="text-[10px] text-zinc-900 hover:underline dark:text-white"
                     >
                       Clear all
                     </button>
                   ))}
               </div>
+              {!query && confirmClear && (
+                <div className="mb-2 space-y-2 text-[10px] leading-relaxed dark:text-text-secondary text-gray-600">
+                  <p>
+                    Favorites are kept. Recent runs on the home page keep their own copy of any
+                    prompt that was run.
+                  </p>
+                  {matchingRuns > 0 && (
+                    <label className="flex items-start gap-2 border p-2 dark:border-border border-gray-200">
+                      <input
+                        type="checkbox"
+                        checked={deleteRunsToo}
+                        onChange={(e) => setDeleteRunsToo(e.target.checked)}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        Also delete {matchingRuns} recent {matchingRuns === 1 ? 'run' : 'runs'} that
+                        used these prompts, including{' '}
+                        {matchingRuns === 1 ? 'its output' : 'their outputs'}
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
               <div className="space-y-2">
                 {filteredHistory.map((entry) => (
                   <PromptItem
@@ -264,7 +332,7 @@ export default function PromptHistoryPanel({ open, onClose, onUsePrompt }) {
                     now={now}
                     onUse={handleUse}
                     onToggleFavorite={toggleFavorite}
-                    onDelete={deletePrompt}
+                    onDelete={handleDelete}
                     onCopy={handleCopy}
                     copied={copiedId === entry.id}
                   />
