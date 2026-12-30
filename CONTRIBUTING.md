@@ -267,3 +267,28 @@ Versioning, tagging and release notes are described in [RELEASING.md](RELEASING.
 ## Thank You!
 
 Your contributions help make Open-Agents better for everyone.
+
+## Winter of Code Social 2026
+
+Open-Agents takes part in Winter of Code Social (WOCS) 2026. WOCS contributors should follow the process below, together with the setup, checks, and pull request rules in the rest of this guide.
+
+### Claiming an issue
+
+Browse the [open WOCS issues](https://github.com/DivyashreeR008/Open-Agents/issues?q=is%3Aissue+is%3Aopen+label%3Awocs) and choose an issue that is not already assigned. Comment on the issue with a short plan for how you will approach it, and wait for a maintainer or mentor to assign it to you before you start work. This avoids duplicated effort and makes sure the approach fits the project.
+
+### Points and labels
+
+Only merged pull requests count for WOCS points. A pull request must be labelled `wocs` and one of `level 1`, `level 2`, or `level 3` to count. Maintainers add these labels before merge, so you do not need to label your own pull request; if you believe the labels are missing, politely mention it in a comment on the pull request.
+
+### Making a pull request
+
+Use one focused branch per issue, and keep each pull request limited to the changes needed for that issue. Link the issue in the pull request description with `Closes #<number>` so it closes automatically when the pull request is merged. Run the project checks before pushing (see the Development Process and Pull Request Guidelines sections above), complete the pull request template, and respond to review feedback on the same branch.
+
+## AI Policy
+
+AI-assisted contributions are allowed in Open-Agents, including during WOCS 2026, subject to the following rules:
+
+- You must understand and be able to explain every change you submit, whether or not an AI tool helped produce it.
+- Disclose AI tool use in the pull request description.
+- Review, test, and verify AI-generated output yourself before submitting it; you are responsible for its correctness, licensing, and security, just as you would be for code or documentation you wrote unaided.
+
