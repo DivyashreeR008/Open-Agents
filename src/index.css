@@ -268,6 +268,14 @@ html:not(.dark) ::-webkit-scrollbar-thumb {
 
 /* ===== Focus Ring ===== */
 /* ===== Global Keyboard Focus Ring ===== */
+:root {
+  --accent: #000000;
+}
+
+.dark {
+  --accent: #ffffff;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
