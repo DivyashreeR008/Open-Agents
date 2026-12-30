@@ -8,9 +8,37 @@
  * throwing.
  */
 
+import { CATEGORIES } from '../agents/categories'
 import { loadRecordsSync, persistBatch } from './recordStore'
 
-export const MARKETPLACE_CATEGORIES = ['Data Processing', 'Content Generation', 'Research']
+const LEGACY_MARKETPLACE_CATEGORIES = ['Data Processing', 'Content Generation', 'Research']
+
+export const MARKETPLACE_CATEGORIES = Array.from(
+  new Set([...LEGACY_MARKETPLACE_CATEGORIES, ...CATEGORIES])
+)
+
+/**
+ * Return preset marketplace categories followed by unique, trimmed,
+ * non-empty categories found in existing listings.
+ * @param {Array<object>} [listings]
+ * @returns {string[]}
+ */
+export function getMarketplaceCategories(listings = []) {
+  const seen = new Set(MARKETPLACE_CATEGORIES)
+  const result = [...MARKETPLACE_CATEGORIES]
+  if (!Array.isArray(listings)) return result
+
+  for (const listing of listings) {
+    if (!listing || typeof listing !== 'object') continue
+    if (typeof listing.category !== 'string') continue
+    const category = listing.category.trim()
+    if (!category || seen.has(category)) continue
+    seen.add(category)
+    result.push(category)
+  }
+
+  return result
+}
 
 export const MARKETPLACE_SORTS = [
   { value: 'newest', label: 'Newest first' },
@@ -152,13 +180,14 @@ export function createAgentSnapshot(agent) {
 export function publishAgent(entry) {
   const safeEntry = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {}
   const { config, sanitizedFields } = sanitizeAgentConfig(safeEntry.config)
+  const trimmedCategory = typeof safeEntry.category === 'string' ? safeEntry.category.trim() : ''
   const listing = {
     id: `mkt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     name: String(safeEntry.name ?? '').trim(),
     description: String(safeEntry.description ?? '').trim(),
     tags: normalizeTags(safeEntry.tags, { stringify: true }),
-    category: MARKETPLACE_CATEGORIES.includes(safeEntry.category)
-      ? safeEntry.category
+    category: MARKETPLACE_CATEGORIES.includes(trimmedCategory)
+      ? trimmedCategory
       : MARKETPLACE_CATEGORIES[0],
     readme: safeEntry.readme ? String(safeEntry.readme) : '',
     author: String(safeEntry.author ?? 'Anonymous').trim() || 'Anonymous',
@@ -205,6 +234,8 @@ export function normalizeListing(listing) {
     ratingCount > 0 && rawTotal >= ratingCount && rawTotal <= ratingCount * 5
   const ratingTotal = aggregateIsPlausible ? rawTotal : 0
 
+  const trimmedCategory = typeof listing.category === 'string' ? listing.category.trim() : ''
+
   return {
     ...listing,
     id,
@@ -214,10 +245,7 @@ export function normalizeListing(listing) {
         : 'Untitled listing',
     description: typeof listing.description === 'string' ? listing.description : '',
     tags: normalizeTags(listing.tags),
-    category:
-      typeof listing.category === 'string' && listing.category
-        ? listing.category
-        : MARKETPLACE_CATEGORIES[0],
+    category: trimmedCategory || MARKETPLACE_CATEGORIES[0],
     readme: typeof listing.readme === 'string' ? listing.readme : '',
     author:
       typeof listing.author === 'string' && listing.author.trim()
