@@ -4,6 +4,7 @@ import ConfirmDialog from './ConfirmDialog'
 import { formatExactTime, formatRelativeTime, useNow } from '../lib/formatting'
 import { useTimedState } from '../lib/useTimedState'
 import { clearAnalyticsEvents } from '../lib/useAnalytics'
+import { countPromptsMatching, deletePromptsMatching } from '../lib/usePromptHistory'
 
 const providerDot = (provider) => {
   const p = provider?.toLowerCase() || ''
@@ -17,20 +18,40 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
   const now = useNow()
   const [confirmingClear, setConfirmingClear] = useState(false)
   const [clearAnalyticsToo, setClearAnalyticsToo] = useState(true)
+  const [deletePromptsToo, setDeletePromptsToo] = useState(false)
   const [clearNotice, setClearNotice] = useTimedState(null)
 
   const runCount = history?.length || 0
 
+  const matchingPrompts = confirmingClear ? countPromptsMatching(history || []) : 0
+
+  const handleDelete = (run) => {
+    const result = onDelete(run.id)
+    if (result?.ok !== false && countPromptsMatching([run], { includeFavorites: true }) > 0) {
+      setClearNotice('Run deleted. Its prompt is still saved in Prompt History.', 4000)
+    }
+  }
+
   const handleClear = () => {
-    onClearAll?.()
+    if (onClearAll?.()?.ok === false) {
+      setConfirmingClear(false)
+      setClearNotice('Run history could not be cleared. Nothing was deleted.', 4000)
+      return
+    }
+    const promptResult =
+      deletePromptsToo && matchingPrompts > 0 ? deletePromptsMatching(history) : null
     const analyticsCleared = clearAnalyticsToo ? clearAnalyticsEvents() : false
     setConfirmingClear(false)
-    setClearNotice(
+    const notice =
       clearAnalyticsToo && analyticsCleared
         ? 'Run history and analytics usage records cleared.'
-        : 'Run history cleared. Analytics usage records were kept.',
-      4000
-    )
+        : 'Run history cleared. Analytics usage records were kept.'
+    const promptNotice = !promptResult
+      ? ''
+      : promptResult.ok
+        ? ' Matching prompts deleted from Prompt History.'
+        : ' Matching prompts could not be deleted from Prompt History.'
+    setClearNotice(notice + promptNotice, 4000)
   }
 
   if (runCount === 0) {
@@ -59,6 +80,7 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
     runCount === 1
       ? 'This removes the saved run, including its input and output. This cannot be undone.'
       : `This removes all ${runCount} saved runs, including their inputs and outputs. This cannot be undone.`
+  const keptSeparately = 'Prompts saved in Prompt History are kept separately.'
 
   return (
     <div className="animate-fade-in">
@@ -72,6 +94,7 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
         <button
           onClick={() => {
             setClearAnalyticsToo(true)
+            setDeletePromptsToo(false)
             setConfirmingClear(true)
           }}
           className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 transition-colors hover:text-black dark:hover:text-white dark:text-text-muted"
@@ -124,7 +147,7 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
               </div>
 
               <button
-                onClick={() => onDelete(run.id)}
+                onClick={() => handleDelete(run)}
                 className="btn-icon h-6 w-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                 title="Delete run"
                 aria-label="Delete run"
@@ -160,7 +183,7 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
       {confirmingClear && (
         <ConfirmDialog
           title="Clear run history?"
-          description={clearDescription}
+          description={`${clearDescription} ${keptSeparately}`}
           confirmLabel="Clear history"
           onConfirm={handleClear}
           onClose={() => setConfirmingClear(false)}
@@ -177,6 +200,21 @@ export default function RecentRuns({ history, onRerun, onCopy, onDelete, onClear
               history.
             </span>
           </label>
+          {matchingPrompts > 0 && (
+            <label className="mt-2 flex items-start gap-2 border border-zinc-200 p-3 text-xs leading-relaxed text-zinc-700 dark:border-border dark:text-text-secondary">
+              <input
+                type="checkbox"
+                checked={deletePromptsToo}
+                onChange={(event) => setDeletePromptsToo(event.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                Also delete {matchingPrompts} matching{' '}
+                {matchingPrompts === 1 ? 'prompt' : 'prompts'} from Prompt History. Favorites are
+                kept.
+              </span>
+            </label>
+          )}
         </ConfirmDialog>
       )}
     </div>

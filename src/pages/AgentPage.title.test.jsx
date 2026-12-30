@@ -59,7 +59,7 @@ describe('AgentPage title and remount', () => {
 
   it('uses a not-found title once loading has finished without a match', () => {
     renderPage('missing')
-    expect(mocks.useDocumentTitle).toHaveBeenCalledWith('Page not found')
+    expect(mocks.useDocumentTitle).toHaveBeenCalledWith('Agent not found')
   })
 
   it('remounts the runner and updates the title when the id changes', () => {

@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
+import { runUsesPrompt } from './promptCopies'
 
 export const PROMPT_HISTORY_STORAGE_KEY = 'oa_prompt_history'
 export const MAX_PROMPTS = 100
@@ -134,12 +135,14 @@ function loadPrompts() {
 function savePrompts(prompts) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(prompts))
+    return true
   } catch (error) {
     if (error.name === 'QuotaExceededError') {
       console.error('LocalStorage quota exceeded. Prompt history might be truncated.')
     } else {
       console.error('Error saving prompt history to localStorage:', error)
     }
+    return false
   }
 }
 
@@ -147,6 +150,22 @@ function savePrompts(prompts) {
 const listeners = new Set()
 function notify() {
   listeners.forEach((fn) => fn())
+}
+
+const usedBy = (prompt, runs) => runs.some((run) => runUsesPrompt(run, prompt.text))
+
+export function countPromptsMatching(runs, { includeFavorites = false } = {}) {
+  return loadPrompts().filter((p) => (includeFavorites || !p.favorite) && usedBy(p, runs)).length
+}
+
+/** Favorites are never removed this way. */
+export function deletePromptsMatching(runs) {
+  const current = loadPrompts()
+  const kept = current.filter((p) => p.favorite || !usedBy(p, runs))
+  if (kept.length === current.length) return { ok: true }
+  const ok = savePrompts(kept)
+  notify()
+  return { ok }
 }
 
 /**
@@ -220,17 +239,19 @@ export function usePromptHistory() {
 
   const deletePrompt = useCallback((id) => {
     const updated = loadPrompts().filter((p) => p.id !== id)
-    savePrompts(updated)
+    const ok = savePrompts(updated)
     setPrompts(updated)
     notify()
+    return { ok }
   }, [])
 
   const clearHistory = useCallback(() => {
     // Preserve favorites when clearing history
     const favoritesOnly = loadPrompts().filter((p) => p.favorite)
-    savePrompts(favoritesOnly)
+    const ok = savePrompts(favoritesOnly)
     setPrompts(favoritesOnly)
     notify()
+    return { ok }
   }, [])
 
   const toggleFavorite = useCallback((id) => {

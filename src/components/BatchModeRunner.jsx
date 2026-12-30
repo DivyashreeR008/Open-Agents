@@ -50,6 +50,7 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
   const [csvRawRows, setCsvRawRows] = useState(null) // string[][] from parseCSV, before header decision
   const [csvHasHeader, setCsvHasHeader] = useState(false)
   const [csvColumnIndex, setCsvColumnIndex] = useState(0)
+  const [importError, setImportError] = useState('')
   const [results, setResults] = useState([]) // [{input, status, output, error}]
   const [running, setRunning] = useState(false)
   const [hasRun, setHasRun] = useState(false)
@@ -87,26 +88,37 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
     const file = e.target.files?.[0]
     if (!file) return
 
+    const rejectFile = (reason) => setImportError(`${file.name} was not loaded: ${reason}`)
+
     const reader = new FileReader()
+    reader.onerror = () => rejectFile('the browser could not read it.')
     reader.onload = (evt) => {
       const text = evt.target.result
       if (file.name.toLowerCase().endsWith('.csv')) {
         const parsed = parseCSV(text)
+        if (parsed.error) return rejectFile(parsed.error)
+        if (parsed.rows.length === 0) return rejectFile('it has no items.')
         setCsvRawRows(parsed.rows)
         setCsvHasHeader(false) // safe default: never assume a header, never drop the first row
         setCsvColumnIndex(0)
         setItems(parsed.rows.map((r) => r[0]).filter(Boolean))
       } else {
+        const lines = parsePastedLines(text)
+        if (lines.length === 0) return rejectFile('it has no items.')
         setCsvRawRows(null)
-        setItems(parsePastedLines(text))
+        setItems(lines)
       }
+      setImportError('')
     }
     reader.readAsText(file)
+    // Without this, picking the same file again after correcting it fires no change event.
+    e.target.value = ''
   }
 
   const handlePasteChange = (val) => {
     setRawPaste(val)
     setCsvRawRows(null)
+    setImportError('')
     setItems(parsePastedLines(val))
   }
 
@@ -365,6 +377,12 @@ export default function BatchModeRunner({ agent, provider, apiKey, selectedModel
             </span>
           )}
         </div>
+
+        {importError && (
+          <p role="alert" className="mt-2 text-xs text-amber-700 dark:text-amber-200">
+            {importError}
+          </p>
+        )}
 
         {/* Header confirmation (always shown for CSVs) + column picker (multi-column only) */}
         {csvRawRows && csvRawRows.length > 0 && (

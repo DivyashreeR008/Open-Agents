@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { stripCredentialFields } from './secretPolicy'
 import { ACTIVITY_EVENT } from './agentActivity'
+import { runUsesPrompt } from './promptCopies'
 
 const STORAGE_KEY = 'OpenAgents_history'
 
@@ -72,6 +73,16 @@ function persistHistory(history) {
     }
     return { ok: false, error }
   }
+}
+
+const usesAny = (run, texts) => texts.some((text) => runUsesPrompt(run, text))
+
+export function countRunsUsing(texts) {
+  return loadHistory().filter((run) => usesAny(run, texts)).length
+}
+
+export function deleteRunsUsing(texts) {
+  return persistHistory(loadHistory().filter((run) => !usesAny(run, texts)))
 }
 
 /**
