@@ -126,7 +126,7 @@ We welcome contributions.
 4. Run `npm run verify` to run the format check, tests, production build, and bundle-size checks.
 5. Submit a pull request. See [Merge Requirements](MERGE_REQUIREMENTS.md) for the required checks and merge gates.
 
-For setup details, test commands, and the agent authoring guide, read [CONTRIBUTING.md](./CONTRIBUTING.md).
+For setup details, test commands, and the agent authoring guide, read [CONTRIBUTING.md](./CONTRIBUTING.md). Winter of Code Social 2026 participants should browse the [open `wocs` issues](https://github.com/DivyashreeR008/Open-Agents/issues?q=is%3Aissue+is%3Aopen+label%3Awocs) and follow the [WOCS 2026 contribution process and AI policy](./CONTRIBUTING.md#winter-of-code-social-2026) in CONTRIBUTING.md.
 
 ### Dependency update policy
 
