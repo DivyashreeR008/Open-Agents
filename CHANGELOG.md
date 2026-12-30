@@ -50,6 +50,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - Per-agent activity joins retained manual and scheduled outputs with visible trigger types and original run IDs, including conservative matching of older scheduler records (#299).
 - Catalogue saved-key filter and per-agent key requirements that refresh on key changes and expiry (#259).
 - Similar-name context in catalogue, collections, sidebar and global search, showing original IDs and distinguishing input metadata, with an advisory maintainer report (#260).
+- Finished battles survive a reload: the arena and winner links restore the answers from this browser without calling any provider again. The 5 most recent battles are kept, without keys, prompts or inputs (#71).
 
 - Accessibility statement, known limitations, and barrier reporting guidance linked from the About resources and support documentation (#358).
 - Global command palette accessible via Ctrl/Cmd+K to jump directly to agents, collections, workflows, and settings pages (#473).

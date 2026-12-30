@@ -3,6 +3,9 @@ import { useTimedState } from '../lib/useTimedState'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Trophy, Copy, Check, RotateCcw, ArrowLeft } from 'lucide-react'
 import BattleNavbar from '../components/BattleNavbar'
+import BattleUnavailable from '../components/BattleUnavailable'
+import { loadBattle } from '../lib/battleResults'
+import { PROVIDERS } from './BattleModeArena'
 import OutputMarkdown from '../components/OutputMarkdown'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
@@ -16,20 +19,34 @@ const winnerTheme = {
   lightBg: 'bg-zinc-400/5',
 }
 
+function savedWinner(battleId, providerId) {
+  const battle = loadBattle(battleId)
+  const provider = PROVIDERS.find((p) => p.id === providerId)
+  const result = battle?.results[providerId]
+  if (!provider || !result?.content) return {}
+  const { content, duration } = result
+  return { provider, content, duration, agentName: battle.agent.name }
+}
+
 export default function BattleModeWinner() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { provider, content, duration, agentName } = location.state || {}
+  const params = new URLSearchParams(location.search)
+  const fromState = Boolean(location.state?.provider && location.state?.content)
+  const fromUrl = !fromState && (params.has('battle') || params.has('provider'))
+  const { provider, content, duration, agentName } =
+    (fromUrl ? savedWinner(params.get('battle'), params.get('provider')) : location.state) || {}
   const [copied, setCopied] = useTimedState(false)
   useDocumentTitle(agentName ? `${agentName} Battle Winner` : 'Battle Winner')
 
   useEffect(() => {
-    if (!provider || !content) {
+    if (!fromUrl && (!provider || !content)) {
       navigate('/battle', { replace: true })
     }
-  }, [provider, content, navigate])
+  }, [fromUrl, provider, content, navigate])
 
   if (!provider || !content) {
+    if (fromUrl) return <BattleUnavailable onNewBattle={() => navigate('/battle/setup')} />
     return null
   }
 
