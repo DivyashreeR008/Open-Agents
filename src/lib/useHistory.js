@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { stripCredentialFields } from './secretPolicy'
 import { ACTIVITY_EVENT } from './agentActivity'
+import { runUsesPrompt } from './promptCopies'
 import {
   clearPersistedStore,
   getRecordPrefix,
@@ -73,6 +74,25 @@ function loadHistory() {
   }
 }
 
+const usesAny = (run, texts) => texts.some((text) => runUsesPrompt(run, text))
+
+export function countRunsUsing(texts) {
+  return loadHistory().filter((run) => usesAny(run, texts)).length
+}
+
+export function deleteRunsUsing(texts) {
+  const existing = loadHistory()
+  const deleteIds = existing.filter((run) => usesAny(run, texts)).map((run) => run.id)
+  if (deleteIds.length === 0) {
+    return { ok: true, history: existing }
+  }
+  const result = persistBatch('history', { deletes: deleteIds })
+  if (result.ok) {
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
+    return { ok: true, history: existing.filter((run) => !usesAny(run, texts)) }
+  }
+  return { ok: false, error: result.error }
+}
 /**
  * Custom hook to manage agent execution history with per-record persistence
  * (IndexedDB when available, per-record localStorage fallback otherwise).

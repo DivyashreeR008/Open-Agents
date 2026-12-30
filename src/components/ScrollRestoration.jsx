@@ -63,6 +63,10 @@ export default function ScrollRestoration() {
 
     if (isFirstEntry) return
 
+    // The arena adds the saved battle id in place once a run ends; the reader must not jump.
+    if (navigationType === 'REPLACE' && !pathChanged && location.pathname === '/battle/arena')
+      return
+
     // Leave in-page anchors to the browser so links such as #section still work.
     if (!pathChanged && hashChanged && location.hash) return
 

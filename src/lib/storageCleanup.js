@@ -41,6 +41,7 @@ export const RECOGNIZED_LOCAL_STORAGE_KEYS = new Set([
   'oa_scheduled_jobs',
   'oa_scheduler_results',
   'oa_execution_traces',
+  'oa_battle_results',
   'oa_theme',
   'sidebar-category-collapsed-state',
   'open-agents-workflows',

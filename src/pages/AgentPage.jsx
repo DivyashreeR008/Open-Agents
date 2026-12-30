@@ -19,7 +19,7 @@ export default function AgentPage() {
 
   const agent = agents.find((a) => a.id === id)
 
-  useDocumentTitle(agent?.name ?? (isLoading || error ? 'Agent' : 'Page not found'))
+  useDocumentTitle(agent?.name ?? (isLoading || error ? 'Agent' : 'Agent not found'))
 
   const listing = useMemo(() => {
     if (!agent) return null
@@ -60,7 +60,12 @@ export default function AgentPage() {
   }
 
   if (!agent) {
-    return <NotFoundPage />
+    return (
+      <NotFoundPage
+        title="Agent not found"
+        message="That agent could not be found. It may have been renamed or removed, or the link may be incorrect."
+      />
+    )
   }
 
   return (

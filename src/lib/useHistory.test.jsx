@@ -202,7 +202,9 @@ describe('useHistory recording', () => {
       }
     })
 
-    const stored = readStoredList(STORAGE_KEY).sort((a, b) => b.timestamp - a.timestamp)
+    const stored = readStoredList(STORAGE_KEY)
+      .reverse()
+      .sort((a, b) => b.timestamp - a.timestamp)
     expect(stored.length).toBeLessThanOrEqual(HISTORY_LIMITS.items)
     expect(JSON.stringify(stored).length).toBeLessThanOrEqual(HISTORY_LIMITS.totalCharacters)
     expect(stored[0].agentId).toBe('large-14')

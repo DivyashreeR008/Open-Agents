@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
+import { runUsesPrompt } from './promptCopies'
 import {
   getRecordPrefix,
   hasIndexedDB,
@@ -151,6 +152,22 @@ function notify() {
   listeners.forEach((fn) => fn())
 }
 
+const usedBy = (prompt, runs) => runs.some((run) => runUsesPrompt(run, prompt.text))
+
+export function countPromptsMatching(runs, { includeFavorites = false } = {}) {
+  return loadPrompts().filter((p) => (includeFavorites || !p.favorite) && usedBy(p, runs)).length
+}
+
+/** Favorites are never removed this way. */
+export function deletePromptsMatching(runs) {
+  const current = loadPrompts()
+  const deleteIds = current.filter((p) => !p.favorite && usedBy(p, runs)).map((p) => p.id)
+  if (deleteIds.length === 0) return { ok: true }
+  const res = persistBatch('prompt_history', { deletes: deleteIds })
+  notify()
+  return { ok: Boolean(res.ok) }
+}
+
 /**
  * Hook to manage a reusable prompt library, independent of any single
  * agent — prompts can be saved while using one agent and reused with
@@ -253,20 +270,23 @@ export function usePromptHistory() {
   )
 
   const deletePrompt = useCallback((id) => {
-    persistBatch('prompt_history', { deletes: [id] })
+    const res = persistBatch('prompt_history', { deletes: [id] })
     setPrompts((prev) => prev.filter((p) => p.id !== id))
     notify()
+    return { ok: Boolean(res.ok) }
   }, [])
 
   const clearHistory = useCallback(() => {
     // Preserve favorites when clearing history
     const current = hasIndexedDB() ? prompts : loadPrompts()
     const nonFavoriteIds = current.filter((p) => !p.favorite).map((p) => p.id)
-    if (nonFavoriteIds.length > 0) {
-      persistBatch('prompt_history', { deletes: nonFavoriteIds })
-    }
+    const res =
+      nonFavoriteIds.length > 0
+        ? persistBatch('prompt_history', { deletes: nonFavoriteIds })
+        : { ok: true }
     setPrompts((prev) => prev.filter((p) => p.favorite))
     notify()
+    return { ok: Boolean(res.ok) }
   }, [prompts])
 
   const toggleFavorite = useCallback(

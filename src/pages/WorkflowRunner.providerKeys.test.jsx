@@ -59,11 +59,11 @@ vi.mock('../components/RunRating', () => ({ default: () => null }))
 
 import WorkflowRunner from './WorkflowRunner'
 
-function renderWorkflow(agentId) {
+function renderWorkflow(...agentIds) {
   const workflow = {
     id: 'w-provider',
     title: 'Fixed provider workflow',
-    agents: [agentId],
+    agents: agentIds,
   }
   return render(
     <MemoryRouter initialEntries={[{ pathname: '/workflows/w-provider/run', state: { workflow } }]}>
@@ -136,10 +136,40 @@ describe('WorkflowRunner provider keys', () => {
 
     expect(
       await screen.findByText(
-        'An API key for Anthropic is missing. Add it in Settings and retry the workflow.'
+        'No usable API key for Anthropic. The key is missing or has expired. Add it in Settings, then try again. Nothing was sent to a provider.'
       )
     ).toBeInTheDocument()
     expect(mocks.runAgent).not.toHaveBeenCalled()
     expect(sessionStorage.getItem('oa_apikey_anthropic')).toBeNull()
+  })
+
+  it('runs a mixed-provider workflow with each step on its own key', async () => {
+    for (const provider of ['anthropic', 'gemini']) {
+      sessionStorage.setItem(
+        `oa_apikey_${provider}`,
+        JSON.stringify({ key: `sk-${provider}`, expiresAt: Date.now() + 60_000 })
+      )
+    }
+    mocks.runAgent
+      .mockResolvedValueOnce({ content: 'Claude output', duration: 1 })
+      .mockResolvedValueOnce({ content: 'Gemini output', duration: 1 })
+    renderWorkflow('claude-agent', 'gemini-agent')
+    await startRun()
+
+    expect(await screen.findByText('Gemini output')).toBeInTheDocument()
+    expect(mocks.runAgent.mock.calls.map(([req]) => [req.provider, req.apiKey])).toEqual([
+      ['anthropic', 'sk-anthropic'],
+      ['gemini', 'sk-gemini'],
+    ])
+  })
+
+  it('names every provider without a key', async () => {
+    renderWorkflow('claude-agent', 'gemini-agent')
+    await startRun()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No usable API key for Anthropic, Google Gemini. The keys are missing or have expired. Add them in Settings, then try again. Nothing was sent to a provider.'
+    )
+    expect(mocks.runAgent).not.toHaveBeenCalled()
   })
 })

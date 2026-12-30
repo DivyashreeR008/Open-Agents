@@ -20,13 +20,20 @@ export function parsePastedLines(raw) {
 /**
  * Minimal CSV parser — no external dependency.
  * Handles quoted fields, escaped quotes (""), and commas inside quotes.
- * Returns { headers: string[]|null, rows: string[][] }
+ * The first row is returned like any other row; the caller decides whether it
+ * is a header. `error` is only set when a quoted field is never closed, because
+ * everything after that quote has then been read as one cell.
+ *
+ * @param {string} text
+ * @returns {{ rows: string[][], error?: string }}
  */
 export function parseCSV(text) {
   const rows = []
   let row = []
   let field = ''
   let inQuotes = false
+  let line = 1
+  let quoteLine = 1
 
   const pushField = () => {
     row.push(field)
@@ -41,6 +48,7 @@ export function parseCSV(text) {
   for (let i = 0; i < text.length; i++) {
     const char = text[i]
     const next = text[i + 1]
+    if (char === '\n') line++
 
     if (inQuotes) {
       if (char === '"' && next === '"') {
@@ -54,6 +62,7 @@ export function parseCSV(text) {
     } else {
       if (char === '"' && field === '') {
         inQuotes = true
+        quoteLine = line
       } else if (char === ',') {
         pushField()
       } else if (char === '\r') {
@@ -71,6 +80,12 @@ export function parseCSV(text) {
   }
 
   const nonEmptyRows = rows.filter((r) => r.some((cell) => cell.trim() !== ''))
+  if (inQuotes) {
+    return {
+      rows: nonEmptyRows,
+      error: `the quote opened on line ${quoteLine} is never closed.`,
+    }
+  }
   return { rows: nonEmptyRows }
 }
 
