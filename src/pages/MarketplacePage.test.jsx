@@ -1,8 +1,10 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { readStoredList, readStoredMap } from '../test/storageTestHelpers'
+import ScrollRestoration from '../components/ScrollRestoration'
+import ListingDetailPage from './ListingDetailPage'
 import MarketplacePage from './MarketplacePage'
 
 vi.mock('../lib/useAgents', () => {
@@ -626,5 +628,152 @@ describe('MarketplacePage listing order and dates', () => {
 
     expect(cardNames()).toEqual(['Gamma', 'Alpha'])
     expect(screen.getByText('2 of 3 listings')).toBeInTheDocument()
+  })
+})
+
+function HistoryControls() {
+  const navigate = useNavigate()
+  return (
+    <div>
+      <button type="button" onClick={() => navigate(-1)}>
+        Browser back
+      </button>
+      <button type="button" onClick={() => navigate(1)}>
+        Browser forward
+      </button>
+    </div>
+  )
+}
+
+function renderWithDetailRoutes() {
+  return render(
+    <MemoryRouter initialEntries={['/marketplace']}>
+      <ScrollRestoration />
+      <HistoryControls />
+      <Routes>
+        <Route path="/marketplace" element={<MarketplacePage />} />
+        <Route path="/marketplace/listings/:id" element={<ListingDetailPage />} />
+        <Route path="/marketplace/drafts" element={<div>Drafts index</div>} />
+      </Routes>
+    </MemoryRouter>
+  )
+}
+
+describe('MarketplacePage listing detail navigation', () => {
+  const seedNavCatalog = () => {
+    localStorage.setItem(
+      LISTINGS_KEY,
+      JSON.stringify([
+        seedListing({
+          id: 'mkt_alpha',
+          name: 'Alpha',
+          description: 'Alpha complete description text',
+          category: 'Research',
+          publishedAt: '2026-03-01T12:00:00.000Z',
+        }),
+        seedListing({
+          id: 'mkt_beta',
+          name: 'Beta',
+          description: 'Beta complete description text',
+          category: 'Data Processing',
+          publishedAt: '2026-02-01T12:00:00.000Z',
+        }),
+        seedListing({
+          id: 'mkt_gamma',
+          name: 'Gamma',
+          description: 'Gamma complete description text',
+          category: 'Research',
+          publishedAt: '2026-01-01T12:00:00.000Z',
+        }),
+      ])
+    )
+  }
+
+  const cardNames = () =>
+    screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+
+  let originalScrollY
+  let originalScrollTo
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0)
+      return 1
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+    originalScrollY = Object.getOwnPropertyDescriptor(window, 'scrollY')
+    originalScrollTo = window.scrollTo
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+    window.scrollTo = vi.fn((_x, y) => {
+      window.scrollY = y
+    })
+  })
+
+  afterEach(() => {
+    window.scrollTo = originalScrollTo
+    if (originalScrollY) {
+      Object.defineProperty(window, 'scrollY', originalScrollY)
+    } else {
+      delete window.scrollY
+    }
+  })
+
+  it('opens a listing detail page from its card title link and View details link', async () => {
+    seedNavCatalog()
+    const user = userEvent.setup()
+    renderWithDetailRoutes()
+
+    await user.click(screen.getByRole('link', { name: 'Alpha' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Alpha' })).toBeVisible()
+    expect(screen.getByText('Alpha complete description text')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: /back to marketplace/i }))
+    await user.click(screen.getByRole('link', { name: 'View details for Beta' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Beta' })).toBeVisible()
+    expect(screen.getByText('Beta complete description text')).toBeVisible()
+  })
+
+  it('preserves search, category, sort, and scroll position when navigating back', async () => {
+    seedNavCatalog()
+    const user = userEvent.setup()
+    renderWithDetailRoutes()
+
+    await user.type(screen.getByLabelText('Search marketplace'), 'a')
+    await user.selectOptions(screen.getByLabelText('Filter by category'), 'Research')
+    await user.selectOptions(screen.getByLabelText('Sort listings'), 'oldest')
+    expect(cardNames()).toEqual(['Gamma', 'Alpha'])
+
+    window.scrollY = 420
+    window.dispatchEvent(new Event('scroll'))
+
+    await user.click(screen.getByRole('link', { name: 'Gamma' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Gamma' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: /back to marketplace/i }))
+    expect(screen.getByLabelText('Search marketplace')).toHaveValue('a')
+    expect(screen.getByLabelText('Filter by category')).toHaveValue('Research')
+    expect(screen.getByLabelText('Sort listings')).toHaveValue('oldest')
+    expect(cardNames()).toEqual(['Gamma', 'Alpha'])
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 420)
+  })
+
+  it('supports browser Back and Forward without creating history entries while typing', async () => {
+    seedNavCatalog()
+    const user = userEvent.setup()
+    renderWithDetailRoutes()
+
+    await user.type(screen.getByLabelText('Search marketplace'), 'Alpha')
+    await user.selectOptions(screen.getByLabelText('Filter by category'), 'Research')
+    await user.click(screen.getByRole('link', { name: 'Alpha' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Alpha' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Browser back' }))
+    expect(screen.getByLabelText('Search marketplace')).toHaveValue('Alpha')
+    expect(screen.getByLabelText('Filter by category')).toHaveValue('Research')
+    expect(cardNames()).toEqual(['Alpha'])
+
+    await user.click(screen.getByRole('button', { name: 'Browser forward' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Alpha' })).toBeVisible()
   })
 })
