@@ -1,12 +1,14 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Plus, X, ArrowRight } from 'lucide-react'
+import { Plus, X, ArrowRight, Copy, Check } from 'lucide-react'
 import PageHeader from '../components/layout/PageHeader'
 import EmptyState from '../components/layout/EmptyState'
 import { useAgents } from '../lib/useAgents'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useTimedState } from '../lib/useTimedState'
 import {
   MAX_COMPARE,
+  compareUrl,
   describeAgent,
   parseCompareIds,
   resolveCompareAgents,
@@ -35,6 +37,37 @@ function RowHeader({ children }) {
 
 const NOT_PROVIDED = <span className="text-zinc-400 dark:text-text-muted">Not provided</span>
 
+async function copyToClipboard(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Fall through to execCommand fallback.
+    }
+  }
+
+  if (typeof document.execCommand !== 'function') {
+    return false
+  }
+
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  try {
+    textarea.select()
+    textarea.setSelectionRange?.(0, text.length)
+    return document.execCommand('copy') === true
+  } catch {
+    return false
+  } finally {
+    textarea.remove()
+  }
+}
+
 export default function ComparePage() {
   useDocumentTitle('Compare agents')
 
@@ -42,11 +75,22 @@ export default function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [announcement, setAnnouncement] = useState('')
+  const [fallbackUrl, setFallbackUrl] = useState('')
   const filterRef = useRef(null)
 
   const ids = useMemo(() => parseCompareIds(searchParams.get('ids')), [searchParams])
   const { selected, missing } = useMemo(() => resolveCompareAgents(ids, agents), [ids, agents])
   const rows = useMemo(() => selected.map((agent) => describeAgent(agent)), [selected])
+  const canCopy = selected.length >= 2
+  const [copied, setCopied] = useTimedState(false, canCopy)
+  const selectionKey = selected.map((agent) => agent.id).join(',')
+  const selectionKeyRef = useRef(selectionKey)
+  selectionKeyRef.current = selectionKey
+
+  useEffect(() => {
+    setCopied(false)
+    setFallbackUrl('')
+  }, [selectionKey, setCopied])
 
   const candidates = useMemo(() => {
     const chosen = new Set(selected.map((agent) => agent.id))
@@ -96,6 +140,25 @@ export default function ComparePage() {
     )
   }
 
+  const handleCopyLink = async () => {
+    if (!canCopy) return
+    const keyAtStart = selectionKeyRef.current
+    const url = window.location.origin + compareUrl(selected.map((agent) => agent.id))
+    const ok = await copyToClipboard(url)
+    if (selectionKeyRef.current !== keyAtStart) return
+    if (ok) {
+      setFallbackUrl('')
+      setAnnouncement('')
+      setCopied(true, 2000)
+    } else {
+      setCopied(false)
+      setFallbackUrl(url)
+      setAnnouncement(
+        'Could not copy automatically. Copy the comparison link from the field below.'
+      )
+    }
+  }
+
   if (loading) {
     return (
       <p role="status" className="p-6 text-sm text-zinc-500 dark:text-text-secondary">
@@ -121,15 +184,63 @@ export default function ComparePage() {
         title="Compare agents"
         description={`Put two or three agents side by side before choosing. They appear in the order you add them.`}
         actions={
-          <Link to="/agents" className="btn-secondary">
-            Browse agents
-          </Link>
+          <>
+            {canCopy && (
+              <button type="button" onClick={handleCopyLink} className="btn-secondary">
+                {copied ? (
+                  <Check size={14} aria-hidden="true" />
+                ) : (
+                  <Copy size={14} aria-hidden="true" />
+                )}
+                Copy Comparison Link
+              </button>
+            )}
+            <Link to="/agents" className="btn-secondary">
+              Browse agents
+            </Link>
+          </>
         }
       />
 
-      <p role="status" aria-live="polite" className="sr-only">
-        {announcement}
+      <p
+        role="status"
+        aria-live="polite"
+        className={
+          copied
+            ? 'mb-4 border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-800 dark:border-border dark:bg-surface-card dark:text-text-primary'
+            : 'sr-only'
+        }
+      >
+        {copied ? 'Comparison link copied!' : announcement}
       </p>
+
+      {fallbackUrl && (
+        <div className="mb-4 border border-zinc-200 bg-zinc-50 p-3 dark:border-border dark:bg-surface-card">
+          <label
+            htmlFor="compare-fallback-link"
+            className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-text-secondary"
+          >
+            Copy comparison link manually
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              id="compare-fallback-link"
+              type="text"
+              readOnly
+              value={fallbackUrl}
+              onFocus={(e) => e.target.select()}
+              className={`${inputClass} sm:flex-1 font-mono text-xs`}
+            />
+            <button
+              type="button"
+              onClick={() => setFallbackUrl('')}
+              className="btn-secondary self-start sm:self-auto"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {missing.length > 0 && (
         <p
