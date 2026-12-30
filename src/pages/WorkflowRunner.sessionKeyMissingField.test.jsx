@@ -76,7 +76,7 @@ describe('WorkflowRunner session key shape', () => {
 
     expect(
       await screen.findByText(
-        'An API key for Anthropic is missing. Add it in Settings and retry the workflow.'
+        'No usable API key for Anthropic. The key is missing or has expired. Add it in Settings, then try again. Nothing was sent to a provider.'
       )
     ).toBeInTheDocument()
     expect(mocks.runAgent).not.toHaveBeenCalled()

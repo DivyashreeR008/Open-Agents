@@ -20,6 +20,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 ### Fixed
 
 - Added a central browser storage key registry (`src/lib/storageKeys.js`) with uniqueness, cross-store shadowing, and naming-convention validation (`oa_<snake_case>`), documented grandfathered legacy names in `docs/STORAGE.md`, and wired `src/lib/storageCleanup.js` directly to it so active keys (`oa_marketplace_reports`, `oa_search_history_v1`, `oa_run_notification_privacy`) are no longer dropped during cleanup (#273).
+- Batch mode now says why an uploaded file was not loaded: a CSV with a quote that is never closed (with its line number), a file with no items, or a file the browser cannot read. Before, an unclosed quote silently merged every later row into one item (#90).
 - Collection counts now use one shared definition on the sidebar, collection list, collection detail view, and pickers: stored IDs occupy capacity, while IDs that no longer match a catalogue agent are identified once and explained as unavailable instead of being counted as runnable agents (#148).
 - A runner input shows one token estimate instead of two different numbers for the same text: the characters-divided-by-four figure is gone, and the remaining estimate says which text it covers. Request totals stay in the cost estimate, and reported provider usage is still labelled separately (#7).
 - With the app open in more than one tab, a scheduled automation runs once: only one tab checks the schedule at a time (Web Locks API, with a renewed localStorage lease where it is missing), and each automation is read again from storage just before it is checked, so a run or an edit made in another tab is respected (#107).
@@ -29,9 +30,11 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - Require per-image consent before loading Markdown images in generated and saved output, including battle results (#302).
 - A slow Gemini model lookup can no longer change the selected model after the provider or API key has changed (#596).
 - Workflow failures can retry only the failed step and later steps while reusing finished outputs, and workflows can resume from a chosen step after editing the input; the controls state which steps are reused and which run again (#81).
+- Clearing or deleting saved prompts or recent runs now says which copies remain in the other store and can delete them too; this is off by default and favorite prompts are kept (#267).
 - Selecting a model that is not in the provider's known list is now rejected visibly before a run, schedule, or automation is saved instead of silently falling back to a different model. Runtime provider models such as fetched Gemini models share the single list in `src/lib/resolveAgentModel.js` (#120).
 - Streaming runs now use the token usage providers report instead of a characters / 4 estimate. OpenAI streams request usage with `stream_options`, the Anthropic, Gemini and OpenRouter usage events are read, and `streamAgent` returns `usage` in the same shape as `runAgent`. Session spend and run history record whether counts were reported or estimated, and the spend views say which runs use estimates (#35).
 - Analytics marks new history imports, preserves recorded metadata and shows unknown coverage separately from provider/category percentages; older unmarked origins remain unknown (#285).
+- A workflow checks the API key of every step it is about to run before starting, so a missing or expired key for a later provider no longer fails the run after earlier steps were paid for (#79).
 
 ### Changed
 
@@ -40,6 +43,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 ### Added
 
 - The Compare agents filter has a clear button: it appears once the field holds text, empties the field in one action, restores every candidate, and returns focus to the field when used from the keyboard (#2775).
+- Catalogue search now looks at input field labels and placeholders, example inputs, and instructions as well as names and descriptions. Results are ranked so name matches appear first, one-character letter or digit queries only match at word starts, and cards explain which descriptive field matched (#64).
 - Read-only Settings storage usage with per-feature UTF-16 size estimates, largest consumers, early planning warnings, and a separately labelled browser origin-wide quota estimate ([#264](https://github.com/DivyashreeR008/Open-Agents/issues/264)).
 - The Recent strip on the catalogue keeps the last 20 opened agents instead of 5. It previews six, expands to the full trail with per-entry removal and a clear action, and states that the trail lives in this browser (#251).
 - Settings can export the whole workspace to one JSON file: favorites, collections, recent agents, run and prompt history, automations, marketplace activity, ratings, analytics, workflows, and preferences are grouped by area and stamped with a schema version. Provider keys and the encrypted automation vault are never included (#262).
@@ -49,6 +53,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - Per-agent activity joins retained manual and scheduled outputs with visible trigger types and original run IDs, including conservative matching of older scheduler records (#299).
 - Catalogue saved-key filter and per-agent key requirements that refresh on key changes and expiry (#259).
 - Similar-name context in catalogue, collections, sidebar and global search, showing original IDs and distinguishing input metadata, with an advisory maintainer report (#260).
+- Finished battles survive a reload: the arena and winner links restore the answers from this browser without calling any provider again. The 5 most recent battles are kept, without keys, prompts or inputs (#71).
 
 - Accessibility statement, known limitations, and barrier reporting guidance linked from the About resources and support documentation (#358).
 - Global command palette accessible via Ctrl/Cmd+K to jump directly to agents, collections, workflows, and settings pages (#473).

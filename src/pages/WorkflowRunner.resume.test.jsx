@@ -35,6 +35,14 @@ const agents = [
     outputType: 'text',
   },
   {
+    id: 'claude',
+    name: 'Claude',
+    category: 'Writing',
+    provider: 'anthropic',
+    systemPrompt: 'Claude.',
+    outputType: 'text',
+  },
+  {
     id: 'classify',
     name: 'Classifier',
     category: 'Data Science',
@@ -288,5 +296,29 @@ describe('WorkflowRunner step retry and resume', () => {
     expect(screen.getByText('Researcher: First output')).toBeInTheDocument()
     expect(screen.getByText('Writer: Second recovered')).toBeInTheDocument()
     expect(screen.getByText('Editor: Third done')).toBeInTheDocument()
+  })
+
+  it('resumes without the key of a finished step, and keeps the page when blocked', async () => {
+    sessionStorage.setItem('oa_apikey_anthropic', 'sk-anthropic')
+    mocks.runAgent
+      .mockResolvedValueOnce({ content: 'First output', duration: 1 })
+      .mockRejectedValueOnce(new Error('Step two failed'))
+      .mockResolvedValueOnce({ content: 'Second recovered', duration: 1 })
+    renderPage({ ...linearWorkflow, agents: ['claude', 'a2'] })
+    startRun()
+    expect(await screen.findByText('Step two failed')).toBeInTheDocument()
+    sessionStorage.clear()
+
+    // restarting from step 1 needs the Anthropic key again, so nothing is reset
+    fireEvent.change(screen.getByLabelText('Start from step'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: /Resume from step 1/ }))
+    expect(screen.getByRole('alert')).toHaveTextContent('No usable API key for Anthropic.')
+    expect(screen.getByText('Claude: First output')).toBeInTheDocument()
+    expect(screen.getByText('Step two failed')).toBeInTheDocument()
+    expect(mocks.runAgent).toHaveBeenCalledTimes(2)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry step 2' }))
+    expect(await screen.findByText('Writer: Second recovered')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

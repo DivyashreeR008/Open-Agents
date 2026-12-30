@@ -14,6 +14,15 @@ export function missingApiKeyMessage({
   return `${subject} ${nextStep}`
 }
 
+export function unusableApiKeysMessage(providers) {
+  const labels = providers.map((provider) => PROVIDER_LABELS[provider] ?? provider).join(', ')
+  const [subject, them] =
+    providers.length > 1
+      ? ['The keys are missing or have expired', 'them']
+      : ['The key is missing or has expired', 'it']
+  return `No usable API key for ${labels}. ${subject}. Add ${them} in Settings, then try again. Nothing was sent to a provider.`
+}
+
 export const MISSING_API_KEY_MESSAGE = missingApiKeyMessage()
 
 export function missingModalApiKeyMessage(provider) {

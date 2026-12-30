@@ -13,7 +13,7 @@ vi.mock('../components/AgentRunner', () => ({
   default: ({ agent }) => <div data-testid="runner">Runner for {agent.name}</div>,
 }))
 vi.mock('./NotFoundPage', () => ({
-  default: () => <div>Missing agent page</div>,
+  default: ({ title, message }) => (<div>{title}: {message}</div>),
 }))
 
 import AgentPage from './AgentPage'
@@ -62,9 +62,9 @@ describe('AgentPage edge behavior', () => {
   it('renders not found and records nothing when the route id is missing', () => {
     renderWithoutId()
 
-    expect(screen.getByText('Missing agent page')).toBeInTheDocument()
+    expect(screen.getByText(/Agent not found: That agent could not be found/)).toBeInTheDocument()
     expect(screen.queryByTestId('runner')).not.toBeInTheDocument()
-    expect(mocks.useDocumentTitle).toHaveBeenCalledWith('Page not found')
+    expect(mocks.useDocumentTitle).toHaveBeenCalledWith('Agent not found')
     expect(localStorage.getItem('recentAgents')).toBeNull()
   })
 

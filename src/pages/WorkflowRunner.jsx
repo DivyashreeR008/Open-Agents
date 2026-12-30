@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { missingApiKeyMessage } from '../lib/apiKeyMessages'
+import { missingApiKeyMessage, unusableApiKeysMessage } from '../lib/apiKeyMessages'
 import { useTimedState } from '../lib/useTimedState'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -50,7 +50,12 @@ const STATUS_COLORS = {
 // with a legacy plaintext fallback.
 function readSessionProviderKey(provider) {
   const storageKey = `oa_apikey_${provider}`
-  const raw = sessionStorage.getItem(storageKey)
+  let raw = null
+  try {
+    raw = sessionStorage.getItem(storageKey)
+  } catch {
+    // Blocked storage holds no usable key.
+  }
   if (!raw) return ''
   try {
     const { key, expiresAt } = JSON.parse(raw)
@@ -209,6 +214,7 @@ export default function WorkflowRunner() {
   // Null means "use the default start step for this run's outcome". Set only
   // when the user picks a different step in the resume control.
   const [resumeFrom, setResumeFrom] = useState(null)
+  const [keyError, setKeyError] = useState(null)
   const runControllerRef = useRef(null)
 
   // Leaving the page stops the chain instead of letting it keep spending in
@@ -283,14 +289,6 @@ export default function WorkflowRunner() {
     if (!apiKey) return
     if (startIndex > 0 && startIndex >= steps.length) return
 
-    const controller = new AbortController()
-    runControllerRef.current = controller
-    setRunning(true)
-    setAllDone(false)
-    setStopped(false)
-    setHasRun(true)
-    setResumeFrom(null)
-
     let execSteps
     let context
     let currentInput
@@ -309,6 +307,28 @@ export default function WorkflowRunner() {
       context = replay.context
       currentInput = replay.currentInput
     }
+
+    // Check keys before anything is paid for. Conditional branches are not
+    // checked here: which one runs depends on output that does not exist yet.
+    const missingProviders = new Set()
+    for (const step of execSteps.slice(startIndex)) {
+      if (step.kind !== 'agent' || !step.agent) continue
+      const stepProvider = step.agent.provider === 'any' ? provider : step.agent.provider
+      if (!resolveStepKey(stepProvider, provider, apiKey)) missingProviders.add(stepProvider)
+    }
+    if (missingProviders.size > 0) {
+      setKeyError(unusableApiKeysMessage([...missingProviders]))
+      return
+    }
+
+    const controller = new AbortController()
+    runControllerRef.current = controller
+    setKeyError(null)
+    setRunning(true)
+    setAllDone(false)
+    setStopped(false)
+    setHasRun(true)
+    setResumeFrom(null)
     setSteps(execSteps)
 
     let failed = false
@@ -484,6 +504,7 @@ export default function WorkflowRunner() {
   }
 
   const handleRunAgain = () => {
+    setKeyError(null)
     setAllDone(false)
     setStopped(false)
     setHasRun(false)
@@ -676,6 +697,20 @@ export default function WorkflowRunner() {
           </>
         )}
       </div>
+
+      {keyError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 p-3 mb-4 bg-zinc-500/10 border border-zinc-500/20"
+        >
+          <AlertCircle
+            size={14}
+            className="text-zinc-400 flex-shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <p className="text-xs dark:text-text-secondary text-gray-700">{keyError}</p>
+        </div>
+      )}
 
       {/* Stopped summary: announced, and kept apart from the failure styling */}
       <div role="status" aria-live="polite">

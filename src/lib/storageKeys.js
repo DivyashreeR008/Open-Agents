@@ -61,6 +61,7 @@ export const STORAGE_REGISTRY = Object.freeze([
   defineEntry('oa_scheduled_jobs', 'localStorage', 'useScheduler.js'),
   defineEntry('oa_scheduler_results', 'localStorage', 'useScheduler.js'),
   defineEntry('oa_execution_traces', 'localStorage', 'executionTrace.js'),
+  defineEntry('oa_battle_results', 'localStorage', 'battleResults.js'),
 
   // ── Grandfathered non-canonical keys (localStorage) ──────────────────────
   defineEntry('OpenAgents_history', 'localStorage', 'useHistory.js', {
