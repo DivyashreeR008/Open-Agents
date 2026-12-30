@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { usePromptHistory } from './usePromptHistory'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const STORAGE_KEY = 'oa_prompt_history'
 
@@ -52,6 +53,6 @@ describe('usePromptHistory edge cases', () => {
 
     expect(result.current.prompts.map((p) => p.id)).toEqual(['p1'])
     expect(result.current.favorites.map((p) => p.id)).toEqual(['p1'])
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))).toHaveLength(1)
+    expect(readStoredList(STORAGE_KEY)).toHaveLength(1)
   })
 })

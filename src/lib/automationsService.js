@@ -13,9 +13,7 @@ import { dueWindows, normalizeMissedPolicy, planDueRuns } from './missedRuns'
 import { ACTIVITY_EVENT } from './agentActivity'
 import { notifyRun } from './runNotifications'
 
-const STORAGE_KEY = 'oa_automations_v2'
-const RUNS_KEY = 'oa_automation_runs_v2'
-const EMAIL_LOGS_KEY = 'oa_automation_email_logs_v2'
+import { clearPersistedStore, loadRecordsSync, persistBatch } from './recordStore'
 
 export const SCHEDULE_PRESETS = [
   {
@@ -238,11 +236,13 @@ export async function clearAutomationKeys(provider) {
     saveVault({})
   }
 
-  saveAutomations(
-    automations.map((automation) =>
-      affectedIds.has(automation.id) ? { ...automation, hasKey: false } : automation
-    )
-  )
+  const affectedPatches = automations
+    .filter((automation) => affectedIds.has(automation.id))
+    .map((automation) => [automation.id, { ...automation, hasKey: false }])
+  if (affectedPatches.length > 0) {
+    persistBatch('automations', { puts: affectedPatches })
+    window.dispatchEvent(new Event(ACTIVITY_EVENT))
+  }
 
   if (isSupabaseConfigured && affectedIds.size > 0) {
     try {
@@ -339,7 +339,7 @@ export async function sendResendNotification({
               </div>
               <div style="margin-bottom: 20px;">
                 <h3 style="margin: 0 0 10px 0; font-size: 16px; color: #000000;">Agent Output</h3>
-                <div style="background: #ffffff; border: 1px solid #D4D4D4; border-radius: 8px; padding: 16px; font-size: 14px; line-height: 1.6; white-space: pre-wrap;">
+                <div style="background: #ffffff; border: 1px solid #D4D4D4; border-radius: 8px; padding: 16px; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word;">
                   ${escapeEmailHtml(output || error || 'No output generated.')}
                 </div>
               </div>
@@ -365,21 +365,44 @@ export async function sendResendNotification({
     }
   }
 
-  let existingLogs = []
+  const existingLogs = getEmailLogs()
+  const evictedLogIds = existingLogs
+    .slice(49)
+    .map((entry) => entry.id)
+    .filter(Boolean)
+  persistBatch('automation_email_logs', {
+    puts: [[logEntry.id, logEntry]],
+    deletes: evictedLogIds,
+  })
   try {
-    const parsedLogs = JSON.parse(localStorage.getItem(EMAIL_LOGS_KEY) || '[]')
-    if (Array.isArray(parsedLogs)) existingLogs = parsedLogs
-  } catch {}
-  try {
-    localStorage.setItem(EMAIL_LOGS_KEY, JSON.stringify([logEntry, ...existingLogs].slice(0, 50)))
-  } catch {}
+    const raw = localStorage.getItem('oa_automation_email_logs_v2')
+    if (raw !== null) {
+      JSON.parse(raw)
+    }
+  } catch {
+    localStorage.removeItem('oa_automation_email_logs_v2')
+  }
 
   return logEntry
 }
 
 export function getEmailLogs() {
   try {
-    return JSON.parse(localStorage.getItem(EMAIL_LOGS_KEY) || '[]')
+    let parseFailed = false
+    const records = loadRecordsSync('automation_email_logs', {
+      getId: (entry, index) => entry.id || `email_${index}`,
+      onLegacyParseError: () => {
+        parseFailed = true
+      },
+    })
+    if (parseFailed) return []
+    return records
+      .map((entry) => entry.value)
+      .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+      .sort(
+        (a, b) => (Number(b.sentAt || b.timestamp) || 0) - (Number(a.sentAt || a.timestamp) || 0)
+      )
+      .slice(0, 50)
   } catch {
     return []
   }
@@ -490,46 +513,89 @@ const INITIAL_SEED_RUNS = [
 ]
 
 // ── Local Storage Load & Save Helpers ──
-function loadStoredList(key, fallback) {
+function loadStoredList(storeName, legacyKey, fallback, sortField) {
   const reset = () => {
     try {
-      localStorage.setItem(key, JSON.stringify(fallback))
+      clearPersistedStore(storeName)
+      persistBatch(storeName, { puts: fallback.map((item) => [item.id, item]) })
     } catch {}
     return fallback
   }
 
   try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return reset()
+    let parseFailed = false
+    const records = loadRecordsSync(storeName, {
+      getId: (item, index) => item.id || `${storeName}_${index}`,
+      onLegacyParseError: () => {
+        parseFailed = true
+      },
+    })
+    if (parseFailed) return reset()
 
-    const parsed = JSON.parse(raw)
-    const valid =
-      Array.isArray(parsed) &&
-      parsed.every((item) => item && typeof item === 'object' && !Array.isArray(item))
-    return valid ? parsed : reset()
+    const legacyRaw = localStorage.getItem(legacyKey)
+    if (legacyRaw !== null) {
+      let legacyParsed
+      try {
+        legacyParsed = JSON.parse(legacyRaw)
+      } catch {
+        return reset()
+      }
+      if (!Array.isArray(legacyParsed)) return reset()
+      if (legacyParsed.length === 0 && records.length === 0) return []
+      if (legacyParsed.some((item) => !item || typeof item !== 'object' || Array.isArray(item))) {
+        return reset()
+      }
+    }
+
+    if (records.length === 0) {
+      return reset()
+    }
+
+    const items = records
+      .map((entry) => entry.value)
+      .filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    return items.length > 0 ? items : reset()
   } catch {
     return reset()
   }
 }
 
 export function loadAutomations() {
-  return loadStoredList(STORAGE_KEY, INITIAL_SEED_AUTOMATIONS)
+  return loadStoredList('automations', 'oa_automations_v2', INITIAL_SEED_AUTOMATIONS, 'createdAt')
 }
 
 export function saveAutomations(automations) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(automations))
+    const existing = loadRecordsSync('automations', {
+      getId: (item, index) => item.id || `automations_${index}`,
+    })
+    const nextIds = new Set(automations.map((item) => item.id))
+    const deletes = existing.map((entry) => entry.id).filter((id) => !nextIds.has(id))
+    const puts = automations.map((item) => [item.id, item])
+    persistBatch('automations', { puts, deletes })
+    if (automations.length === 0) {
+      localStorage.setItem('oa_automations_v2', '[]')
+    }
     window.dispatchEvent(new Event(ACTIVITY_EVENT))
   } catch {}
 }
 
 export function loadRuns() {
-  return loadStoredList(RUNS_KEY, INITIAL_SEED_RUNS)
+  return loadStoredList('automation_runs', 'oa_automation_runs_v2', INITIAL_SEED_RUNS, 'startedAt')
 }
 
 export function saveRuns(runs) {
   try {
-    localStorage.setItem(RUNS_KEY, JSON.stringify(runs))
+    const existing = loadRecordsSync('automation_runs', {
+      getId: (item, index) => item.id || `automation_runs_${index}`,
+    })
+    const nextIds = new Set(runs.map((item) => item.id))
+    const deletes = existing.map((entry) => entry.id).filter((id) => !nextIds.has(id))
+    const puts = runs.map((item) => [item.id, item])
+    persistBatch('automation_runs', { puts, deletes })
+    if (runs.length === 0) {
+      localStorage.setItem('oa_automation_runs_v2', '[]')
+    }
     window.dispatchEvent(new Event(ACTIVITY_EVENT))
   } catch {}
 }
@@ -566,9 +632,9 @@ export async function createAutomation(data) {
     await storeAutomationKey(id, data.apiKey)
   }
 
-  const existing = loadAutomations()
-  const updated = [newAutomation, ...existing]
-  saveAutomations(updated)
+  loadAutomations()
+  persistBatch('automations', { puts: [[newAutomation.id, newAutomation]] })
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
 
   if (isSupabaseConfigured) {
     try {
@@ -628,8 +694,8 @@ export async function updateAutomation(id, updates) {
   }
 
   const updatedAutomation = { ...existing[index], ...updates, updatedAt: Date.now() }
-  existing[index] = updatedAutomation
-  saveAutomations(existing)
+  persistBatch('automations', { puts: [[updatedAutomation.id, updatedAutomation]] })
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
 
   if (isSupabaseConfigured) {
     try {
@@ -663,10 +729,24 @@ export async function toggleAutomation(id) {
 export async function deleteAutomation(id) {
   removeAutomationKey(id)
   const existing = loadAutomations()
-  saveAutomations(existing.filter((a) => a.id !== id))
+  persistBatch('automations', { deletes: [id] })
+  if (existing.every((a) => a.id === id)) {
+    try {
+      localStorage.setItem('oa_automations_v2', '[]')
+    } catch {}
+  }
 
   const existingRuns = loadRuns()
-  saveRuns(existingRuns.filter((r) => r.automationId !== id))
+  const runIdsToDelete = existingRuns.filter((r) => r.automationId === id).map((r) => r.id)
+  if (runIdsToDelete.length > 0) {
+    persistBatch('automation_runs', { deletes: runIdsToDelete })
+    if (runIdsToDelete.length === existingRuns.length) {
+      try {
+        localStorage.setItem('oa_automation_runs_v2', '[]')
+      } catch {}
+    }
+  }
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
 
   if (isSupabaseConfigured) {
     try {
@@ -688,8 +768,14 @@ export function getRunsForAutomation(automationId) {
 }
 
 export function deleteRun(runId) {
-  const allRuns = loadRuns()
-  saveRuns(allRuns.filter((r) => r.id !== runId))
+  const existingRuns = loadRuns()
+  persistBatch('automation_runs', { deletes: [runId] })
+  if (existingRuns.every((r) => r.id === runId)) {
+    try {
+      localStorage.setItem('oa_automation_runs_v2', '[]')
+    } catch {}
+  }
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
   if (isSupabaseConfigured) {
     try {
       Promise.resolve(supabase.from('automation_runs').delete().eq('id', runId)).catch((error) =>
@@ -710,23 +796,22 @@ const activeRunningIds = new Set()
 // in-memory set is empty again). The lock carries a heartbeat so a tab that died mid-run does
 // not block the automation forever: a lock whose heartbeat is older than
 // RUN_LOCK_HEARTBEAT_TIMEOUT_MS is stale and may be taken over.
-const RUN_LOCKS_KEY = 'oa_automation_run_locks_v2'
 export const RUN_LOCK_HEARTBEAT_INTERVAL_MS = 15_000
 export const RUN_LOCK_HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000
 
 function loadRunLocks() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(RUN_LOCKS_KEY) || '{}')
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    const records = loadRecordsSync('automation_run_locks')
+    const locks = {}
+    for (const { id, value } of records) {
+      if (id && value && typeof value === 'object' && !Array.isArray(value)) {
+        locks[id] = value
+      }
+    }
+    return locks
   } catch {
     return {}
   }
-}
-
-function saveRunLocks(locks) {
-  try {
-    localStorage.setItem(RUN_LOCKS_KEY, JSON.stringify(locks))
-  } catch {}
 }
 
 export function getRunLock(automationId) {
@@ -744,16 +829,17 @@ export function isRunLockStale(lock, now = Date.now()) {
 function failStaleRunRecord(lock, now) {
   if (!lock?.runId) return
   const runs = loadRuns()
-  const index = runs.findIndex((run) => run.id === lock.runId && run.status === 'running')
-  if (index === -1) return
-  runs[index] = {
-    ...runs[index],
+  const target = runs.find((run) => run.id === lock.runId && run.status === 'running')
+  if (!target) return
+  const updated = {
+    ...target,
     status: 'failed',
     completedAt: now,
-    duration: now - (runs[index].startedAt ?? now),
+    duration: now - (target.startedAt ?? now),
     error: 'Run did not finish: the tab stopped responding (stale run lock).',
   }
-  saveRuns(runs)
+  persistBatch('automation_runs', { puts: [[updated.id, updated]] })
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
 }
 
 export function releaseRunLock(
@@ -764,8 +850,7 @@ export function releaseRunLock(
   const lock = locks[automationId]
   if (!lock) return false
   if (runId && lock.runId !== runId) return false
-  delete locks[automationId]
-  saveRunLocks(locks)
+  persistBatch('automation_run_locks', { deletes: [automationId] })
   if (markStale) failStaleRunRecord(lock, now)
   return true
 }
@@ -775,8 +860,8 @@ export function acquireRunLock(automationId, runId, now = Date.now()) {
   const existing = locks[automationId]
   if (existing && !isRunLockStale(existing, now)) return false
   if (existing) failStaleRunRecord(existing, now)
-  locks[automationId] = { runId, startedAt: now, heartbeatAt: now }
-  saveRunLocks(locks)
+  const nextLock = { runId, startedAt: now, heartbeatAt: now }
+  persistBatch('automation_run_locks', { puts: [[automationId, nextLock]] })
   return true
 }
 
@@ -784,23 +869,25 @@ export function acquireRunLock(automationId, runId, now = Date.now()) {
 // does not keep waiting on a tab that is gone.
 export function releaseStaleRunLocks(now = Date.now()) {
   const locks = loadRunLocks()
-  let released = 0
+  const staleIds = []
   for (const automationId of Object.keys(locks)) {
     if (!isRunLockStale(locks[automationId], now)) continue
     failStaleRunRecord(locks[automationId], now)
-    delete locks[automationId]
-    released += 1
+    staleIds.push(automationId)
   }
-  if (released > 0) saveRunLocks(locks)
-  return released
+  if (staleIds.length > 0) {
+    persistBatch('automation_run_locks', { deletes: staleIds })
+  }
+  return staleIds.length
 }
 
 function refreshRunLockHeartbeat(automationId, runId, now = Date.now()) {
   const locks = loadRunLocks()
   const lock = locks[automationId]
   if (!lock || lock.runId !== runId) return
-  locks[automationId] = { ...lock, heartbeatAt: now }
-  saveRunLocks(locks)
+  persistBatch('automation_run_locks', {
+    puts: [[automationId, { ...lock, heartbeatAt: now }]],
+  })
 }
 
 export async function runAutomationNow(automationId, options = {}) {
@@ -850,8 +937,9 @@ export async function runAutomationNow(automationId, options = {}) {
       : {}),
   }
 
-  const currentRuns = loadRuns()
-  saveRuns([initialRunRecord, ...currentRuns])
+  loadRuns()
+  persistBatch('automation_runs', { puts: [[initialRunRecord.id, initialRunRecord]] })
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
 
   let outputContent = ''
   let errorMsg = null
@@ -942,8 +1030,8 @@ export async function runAutomationNow(automationId, options = {}) {
     emailError,
   }
 
-  const allRuns = loadRuns().map((r) => (r.id === runId ? finishedRunRecord : r))
-  saveRuns(allRuns)
+  persistBatch('automation_runs', { puts: [[finishedRunRecord.id, finishedRunRecord]] })
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
 
   // Update automation nextRunAt and lastRunAt. A scheduled run leaves nextRunAt alone: the
   // scheduler moved it past the windows it was handling before it started (see checkDueAutomations).
@@ -968,10 +1056,11 @@ export async function runAutomationNow(automationId, options = {}) {
 // ── Missed and skipped scheduled runs ──
 function patchAutomation(id, patch) {
   const list = loadAutomations()
-  const index = list.findIndex((a) => a.id === id)
-  if (index === -1) return
-  list[index] = { ...list[index], ...patch }
-  saveAutomations(list)
+  const target = list.find((a) => a.id === id)
+  if (!target) return
+  const updated = { ...target, ...patch }
+  persistBatch('automations', { puts: [[updated.id, updated]] })
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
 }
 
 // A scheduled window that did not run. `status` is 'missed' when the app was not running at the
@@ -1000,7 +1089,9 @@ function addUnexecutedRecord(automation, { status, count, first, last, now, poli
     policy,
     ...(reason ? { reason } : {}),
   }
-  saveRuns([record, ...loadRuns()])
+  loadRuns()
+  persistBatch('automation_runs', { puts: [[record.id, record]] })
+  window.dispatchEvent(new Event(ACTIVITY_EVENT))
   return record
 }
 

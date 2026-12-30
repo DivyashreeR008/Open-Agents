@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { importAgent, loadDrafts, loadListings, publishAgent } from './marketplace'
+import { matchesStorageKey } from '../test/storageTestHelpers'
 
 const LISTINGS_KEY = 'oa_marketplace_listings'
 const DRAFTS_KEY = 'oa_marketplace_drafts'
@@ -36,7 +37,7 @@ describe('marketplace import rollback', () => {
     const originalSetItem = Storage.prototype.setItem
     let listingsWrites = 0
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
-      if (key === LISTINGS_KEY) {
+      if (matchesStorageKey(key, LISTINGS_KEY)) {
         listingsWrites += 1
         throw new Error('QuotaExceededError')
       }

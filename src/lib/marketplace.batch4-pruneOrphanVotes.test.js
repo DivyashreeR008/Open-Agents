@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadListings, loadUserVotes } from './marketplace'
+import { readStoredMap } from '../test/storageTestHelpers'
 
 const LISTINGS_KEY = 'oa_marketplace_listings'
 const VOTES_KEY = 'oa_marketplace_votes'
@@ -18,6 +19,6 @@ describe('marketplace vote reconciliation cleanup', () => {
     loadListings()
 
     expect(loadUserVotes()).toEqual({ mkt_1: 4 })
-    expect(JSON.parse(localStorage.getItem(VOTES_KEY))).toEqual({ mkt_1: 4 })
+    expect(readStoredMap(VOTES_KEY)).toEqual({ mkt_1: 4 })
   })
 })

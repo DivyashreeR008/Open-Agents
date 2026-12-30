@@ -76,7 +76,7 @@ describe('automation email delivery log', () => {
     const logs = getEmailLogs()
     expect(logs).toHaveLength(50)
     expect(logs[0].automationName).toBe('Hourly check')
-    expect(logs.some((log) => log.id === 'old_54')).toBe(false)
+    expect(logs.some((log) => log.id === 'old_0')).toBe(false)
   })
 
   it('survives a corrupt log and reports an empty history', async () => {

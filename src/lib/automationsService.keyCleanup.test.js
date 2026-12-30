@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { webcrypto } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const keyStoreState = vi.hoisted(() => ({ key: null }))
 const db = vi.hoisted(() => {
@@ -114,6 +115,6 @@ describe('legacy server credential cleanup', () => {
       expect.objectContaining({ message: 'permission denied' })
     )
     expect(JSON.parse(localStorage.getItem(VAULT_KEY))).toEqual({})
-    expect(JSON.parse(localStorage.getItem(AUTOMATIONS_KEY))[0].hasKey).toBe(false)
+    expect(readStoredList(AUTOMATIONS_KEY)[0].hasKey).toBe(false)
   })
 })

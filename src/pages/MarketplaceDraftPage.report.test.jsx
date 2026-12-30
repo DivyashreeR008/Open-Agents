@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const state = vi.hoisted(() => ({
   draft: null,
@@ -14,7 +15,7 @@ vi.mock('../lib/marketplace', () => ({
   buildDraftAgent: () => state.draftAgent,
   getMissingDraftFields: () => state.missing,
   removeDraft: vi.fn(),
-  loadListings: () => JSON.parse(localStorage.getItem('oa_marketplace_listings') || '[]'),
+  loadListings: () => readStoredList('oa_marketplace_listings'),
 }))
 
 vi.mock('../lib/useAgents', () => ({ useAgents: () => ({ agents: [], loading: false }) }))
@@ -78,6 +79,6 @@ describe('MarketplaceDraftPage reporting', () => {
       'Report submitted (Broken or fails on import). Thank you for flagging this listing.'
     )
     expect(screen.getByRole('button', { name: 'Reported' })).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem('oa_marketplace_listings'))[0].reportCount).toBe(1)
+    expect(readStoredList('oa_marketplace_listings')[0].reportCount).toBe(1)
   })
 })

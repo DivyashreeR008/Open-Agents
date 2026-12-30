@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { countRunsUsing, deleteRunsUsing } from './useHistory'
 import { countPromptsMatching, deletePromptsMatching } from './usePromptHistory'
 import { ACTIVITY_EVENT } from './agentActivity'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const runs = [
   { id: 'exact', inputs: { topic: '  Draft a memo \n', tone: 'calm' } },
@@ -17,7 +18,7 @@ const prompts = [
   { id: 'p4', text: '', favorite: false },
 ]
 
-const stored = (key) => JSON.parse(localStorage.getItem(key))
+const stored = (key) => readStoredList(key)
 const refuseWrites = () =>
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new DOMException('full', 'QuotaExceededError')

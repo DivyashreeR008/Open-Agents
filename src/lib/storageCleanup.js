@@ -4,6 +4,7 @@
  * storageKeys.js.
  */
 
+import { DATA_STORES } from './recordStore'
 import {
   LEGACY_MIGRATABLE_LOCAL_KEYS,
   LOCAL_STORAGE_KEYS,
@@ -20,6 +21,12 @@ export const STORAGE_SCHEMA_VERSION_KEY = 'oa_storage_schema_version'
  * Re-exported from storageKeys.js so cleanup never drifts from the registry.
  */
 export const RECOGNIZED_LOCAL_STORAGE_KEYS = LOCAL_STORAGE_KEYS
+
+/**
+ * Dynamic localStorage key prefixes used by recordStore.js for per-record
+ * fallback entries when IndexedDB is unavailable.
+ */
+export const RECOGNIZED_LOCAL_STORAGE_PREFIXES = Object.values(DATA_STORES).map((key) => `${key}:`)
 
 /**
  * Exact sessionStorage keys actively read by current features.
@@ -53,6 +60,7 @@ function listKeys(storage) {
 
 function isObsoleteLocalKey(key) {
   if (RECOGNIZED_LOCAL_STORAGE_KEYS.has(key)) return false
+  if (RECOGNIZED_LOCAL_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))) return false
   if (MIGRATABLE_LEGACY_LOCAL_KEYS.has(key)) return false
   if (OBSOLETE_STORAGE_KEYS.includes(key)) return true
   return APP_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))

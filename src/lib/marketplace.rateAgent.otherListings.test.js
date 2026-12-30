@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { filterListings, rateAgent } from './marketplace'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const LISTINGS_KEY = 'oa_marketplace_listings'
 
@@ -21,7 +22,7 @@ describe('rating and filtering with neighbouring records', () => {
 
     rateAgent('a', 5)
 
-    const stored = JSON.parse(localStorage.getItem(LISTINGS_KEY))
+    const stored = readStoredList(LISTINGS_KEY)
     expect(stored.find((item) => item.id === 'b')).toMatchObject({
       ratingCount: 2,
       ratingTotal: 8,

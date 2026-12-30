@@ -20,6 +20,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 ### Fixed
 
 - Added a central browser storage key registry (`src/lib/storageKeys.js`) with uniqueness, cross-store shadowing, and naming-convention validation (`oa_<snake_case>`), documented grandfathered legacy names in `docs/STORAGE.md`, and wired `src/lib/storageCleanup.js` directly to it so active keys (`oa_marketplace_reports`, `oa_search_history_v1`, `oa_run_notification_privacy`) are no longer dropped during cleanup (#273).
+- Long unbroken model output and error messages now wrap within automation notification emails while preserving line breaks and safe HTML escaping (#96).
 - Batch mode now says why an uploaded file was not loaded: a CSV with a quote that is never closed (with its line number), a file with no items, or a file the browser cannot read. Before, an unclosed quote silently merged every later row into one item (#90).
 - Collection counts now use one shared definition on the sidebar, collection list, collection detail view, and pickers: stored IDs occupy capacity, while IDs that no longer match a catalogue agent are identified once and explained as unavailable instead of being counted as runnable agents (#148).
 - A runner input shows one token estimate instead of two different numbers for the same text: the characters-divided-by-four figure is gone, and the remaining estimate says which text it covers. Request totals stay in the cost estimate, and reported provider usage is still labelled separately (#7).
@@ -38,6 +39,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Changed
 
+- Persist growing feature datasets (history, analytics, execution traces, scheduler jobs/results, automations, prompt history, collections, local workflows, marketplace listings/drafts/votes/reports, and ratings) per record via IndexedDB (`open-agents-data`) with an atomic per-record `localStorage` fallback instead of re-serializing entire datasets on every change ([#327](https://github.com/DivyashreeR008/Open-Agents/issues/327)).
 - Distinguish reported, estimated and unknown run costs in the spend popup, including missing usage and legacy amounts; disclose estimates and omissions in retained-run totals ([#297](https://github.com/DivyashreeR008/Open-Agents/issues/297)).
 
 ### Added
@@ -66,6 +68,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 - Documented merge requirements and quality gates in [MERGE_REQUIREMENTS.md](MERGE_REQUIREMENTS.md), covering automated CI status checks, codeowner review routing, branch freshness rules, failure surfaces, and process synchronization (#401).
 - Scheduled automations now detect runs that were due while the app was closed. They are recorded in the history as missed (or skipped, when the app was open but a run could not start), shown in a notice on the Automations page, and each automation has a setting for what to do about them: run once (the previous behaviour), catch up with up to 3 runs, or skip (#94).
 - PWA Web App Manifest and Service Worker with offline caching for built static assets, update availability banner, and dark/light theme colors (#474).
+- Workflow runs are now traced: the runner lists this workflow's recent runs with per-step inputs, outputs, durations and errors, kept in this browser (latest 20 across all workflows), with an action to clear them all. Automations are not traced (#91).
 
 ### Changed
 

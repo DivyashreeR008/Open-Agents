@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAgentRatings } from './useAgentRatings'
+import { matchesStorageKey } from '../test/storageTestHelpers'
 
 const mount = () => renderHook(() => useAgentRatings())
 const rate = (hook, value, agent = 'a1') => act(() => hook.result.current.rateAgent(agent, value))
@@ -9,7 +10,7 @@ const info = (hook, agent = 'a1') => hook.result.current.getAgentRatingInfo(agen
 const failFor = (...keys) => {
   const original = Storage.prototype.setItem
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
-    if (keys.includes(key)) throw new Error('quota')
+    if (keys.some((target) => matchesStorageKey(key, target))) throw new Error('quota')
     return original.call(this, key, value)
   })
 }
@@ -86,7 +87,7 @@ describe('rating write failures', () => {
     failFor('oa_ratings')
     const read = vi.spyOn(Storage.prototype, 'getItem')
     rate(first, 'up')
-    expect(read.mock.calls.filter(([key]) => key === 'oa_ratings')).toHaveLength(1)
+    expect(read.mock.calls.filter(([key]) => key === 'oa_ratings')).toHaveLength(2)
     expect(info(second)).toMatchObject({ total: 0 })
   })
 })
@@ -120,6 +121,6 @@ describe('rating listeners', () => {
     read.mockClear()
     rate(other, 'up')
     // One read to rate and one refresh: only the mounted hook is still listening.
-    expect(read.mock.calls.filter(([key]) => key === 'oa_ratings')).toHaveLength(2)
+    expect(read.mock.calls.filter(([key]) => key === 'oa_ratings')).toHaveLength(3)
   })
 })

@@ -23,6 +23,8 @@ import { useAgents } from '../lib/useAgents'
 import OutputRenderer from '../components/OutputRenderer'
 import ApiKeyBar from '../components/ApiKeyBar'
 import RunRating from '../components/RunRating'
+import RunTraces from '../components/RunTraces'
+import { createTrace, recordStep, finalizeTrace } from '../lib/executionTrace'
 import { useApiKey } from '../lib/useApiKey'
 import { recordAnalyticsRun } from '../lib/useAnalytics'
 import { runAgent } from '../lib/llmAdapter'
@@ -216,6 +218,7 @@ export default function WorkflowRunner() {
   const [resumeFrom, setResumeFrom] = useState(null)
   const [keyError, setKeyError] = useState(null)
   const runControllerRef = useRef(null)
+  const [traceVersion, setTraceVersion] = useState(0)
 
   // Leaving the page stops the chain instead of letting it keep spending in
   // the background.
@@ -329,6 +332,7 @@ export default function WorkflowRunner() {
     setStopped(false)
     setHasRun(true)
     setResumeFrom(null)
+    const trace = createTrace({ workflowId: workflow.id, workflowTitle: workflow.title })
     setSteps(execSteps)
 
     let failed = false
@@ -342,7 +346,8 @@ export default function WorkflowRunner() {
         wasStopped = true
         break
       }
-      const step = execSteps[i]
+      const step = { ...execSteps[i], input: currentInput, durationMs: 0 }
+      execSteps[i] = step
 
       if (step.kind === 'conditional') {
         const problems = validateConditionalStep(step.stepDef, workflow.agents)
@@ -421,6 +426,7 @@ export default function WorkflowRunner() {
 
       const model = resolveAgentModel(step.agent, actualProvider)
 
+      const startedAt = Date.now()
       try {
         const result = await runAgent(
           {
@@ -435,6 +441,7 @@ export default function WorkflowRunner() {
         execSteps[i] = {
           ...execSteps[i],
           status: 'done',
+          durationMs: Date.now() - startedAt,
           output: result.content,
           retries: result.retries ?? [],
         }
@@ -459,6 +466,7 @@ export default function WorkflowRunner() {
           }
         }
       } catch (err) {
+        execSteps[i] = { ...execSteps[i], durationMs: Date.now() - startedAt }
         if (controller.signal.aborted) {
           // The user stopped the chain while this step was in flight.
           execSteps[i] = { ...execSteps[i], status: 'stopped', retries: err.retries ?? [] }
@@ -469,7 +477,8 @@ export default function WorkflowRunner() {
         execSteps[i] = {
           ...execSteps[i],
           status: 'failed',
-          error: err.message,
+          // A rejected key is thrown without a message; its detail can quote the key.
+          error: err.message || `The API key for ${actualProvider} was rejected.`,
           retries: err.retries ?? [],
         }
         syncSteps()
@@ -481,6 +490,21 @@ export default function WorkflowRunner() {
     }
 
     if (runControllerRef.current === controller) runControllerRef.current = null
+
+    for (const step of execSteps.slice(startIndex)) {
+      if (!['done', 'failed', 'stopped'].includes(step.status)) continue
+      recordStep(trace, {
+        ...step,
+        stepName: step.agentName,
+        stepType: step.kind,
+        output: step.kind === 'conditional' ? step.branchLabel : step.output,
+      })
+    }
+    finalizeTrace(trace, {
+      status: wasStopped ? 'stopped' : failed ? 'failed' : 'done',
+      finalOutput: wasStopped || failed ? null : currentInput,
+    })
+    setTraceVersion((version) => version + 1)
 
     if (wasStopped) {
       setStopped(true)
@@ -972,6 +996,12 @@ export default function WorkflowRunner() {
           </div>
         </div>
       )}
+
+      <RunTraces
+        workflowId={workflow?.id ?? null}
+        workflowTitle={workflow?.title ?? ''}
+        version={traceVersion}
+      />
     </div>
   )
 }

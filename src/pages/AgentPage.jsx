@@ -60,7 +60,12 @@ export default function AgentPage() {
   }
 
   if (!agent) {
-    return <NotFoundPage title="Agent not found" message="That agent could not be found. It may have been renamed or removed, or the link may be incorrect." />
+    return (
+      <NotFoundPage
+        title="Agent not found"
+        message="That agent could not be found. It may have been renamed or removed, or the link may be incorrect."
+      />
+    )
   }
 
   return (

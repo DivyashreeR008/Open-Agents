@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { toggleAutomation } from './automationsService'
+import { readStoredList } from '../test/storageTestHelpers'
 
 describe('automation toggle missing record', () => {
   beforeEach(() => {
@@ -10,6 +11,6 @@ describe('automation toggle missing record', () => {
 
   it('returns null instead of writing a new automation', async () => {
     await expect(toggleAutomation('missing')).resolves.toBeNull()
-    expect(JSON.parse(localStorage.getItem('oa_automations_v2'))).toEqual([])
+    expect(readStoredList('oa_automations_v2')).toEqual([])
   })
 })

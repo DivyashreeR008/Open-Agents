@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadAutomations, loadRuns } from './automationsService'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const AUTOMATIONS_KEY = 'oa_automations_v2'
 const RUNS_KEY = 'oa_automation_runs_v2'
@@ -18,7 +19,7 @@ describe('automation and run seed loading', () => {
       'auto_code_review_hourly',
     ])
     expect(first.every((automation) => automation.enabled && automation.hasKey)).toBe(true)
-    expect(JSON.parse(localStorage.getItem(AUTOMATIONS_KEY))).toHaveLength(2)
+    expect(readStoredList(AUTOMATIONS_KEY)).toHaveLength(2)
 
     const second = loadAutomations()
     expect(second).toEqual(first)
@@ -29,7 +30,7 @@ describe('automation and run seed loading', () => {
 
     expect(runs.map((run) => run.id)).toEqual(['run_seed_1', 'run_seed_2'])
     expect(runs.every((run) => run.status === 'success')).toBe(true)
-    expect(JSON.parse(localStorage.getItem(RUNS_KEY))).toHaveLength(2)
+    expect(readStoredList(RUNS_KEY)).toHaveLength(2)
   })
 
   it('falls back to the seed data when stored JSON is corrupt', () => {

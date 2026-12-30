@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readStoredList, readStoredMap } from '../test/storageTestHelpers'
 import {
   getAverageRating,
   getUserVote,
@@ -202,18 +203,18 @@ describe('marketplace rating reconciliation', () => {
 
     loadListings()
 
-    expect(JSON.parse(localStorage.getItem(VOTES_KEY))).toEqual({ mkt_rating: 4 })
+    expect(readStoredMap(VOTES_KEY)).toEqual({ mkt_rating: 4 })
   })
 
   it('does not expose a success result when the aggregate write fails', () => {
     seedListing()
-    const before = JSON.parse(localStorage.getItem(LISTINGS_KEY))
+    const before = readStoredList(LISTINGS_KEY)
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('QuotaExceededError')
     })
 
     expect(rateAgent('mkt_rating', 5)).toBeNull()
-    expect(JSON.parse(localStorage.getItem(LISTINGS_KEY))).toEqual(before)
+    expect(readStoredList(LISTINGS_KEY)).toEqual(before)
   })
 
   it('ignores a corrupt personal vote instead of treating it as a star value', () => {

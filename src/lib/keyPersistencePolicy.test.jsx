@@ -9,6 +9,7 @@ import { createTrace, recordStep, finalizeTrace } from './executionTrace'
 import { storeAutomationKey } from './automationsService'
 import { exportBatchAsCSV, exportBatchAsMarkdown } from './exportBatch'
 import { exportWorkflowAsMarkdown } from './exportMarkdown'
+import { readStoredList } from '../test/storageTestHelpers'
 
 // jsdom has no IndexedDB. The policy under test is that the vault stores only
 // ciphertext, so provide a deterministic device key instead of the keystore.
@@ -122,7 +123,7 @@ describe('credential persistence policy', () => {
     })
     finalizeTrace(trace, { status: 'done', finalOutput: 'safe output', apiKey: SENTINEL })
 
-    await waitFor(() => expect(localStorage.getItem('oa_scheduled_jobs')).not.toBeNull())
+    await waitFor(() => expect(readStoredList('oa_scheduled_jobs').length).toBeGreaterThan(0))
     expect(sessionStorageSnapshot()).toContain(SENTINEL)
     expectNoPlaintextInPersistentStorage()
   })

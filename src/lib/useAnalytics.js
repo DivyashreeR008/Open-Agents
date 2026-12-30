@@ -1,6 +1,15 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
+import {
+  clearPersistedStore,
+  getRecordPrefix,
+  hasIndexedDB,
+  hydrateStore,
+  loadRecordsSync,
+  persistBatch,
+} from './recordStore'
 
 const STORAGE_KEY = 'oa_analytics'
+const RECORD_PREFIX = getRecordPrefix('analytics')
 const SEED_FLAG = 'oa_analytics_seeded'
 const MAX_EVENTS = 500
 
@@ -21,19 +30,22 @@ function sanitizeEvents(value) {
   return value.filter((event) => event && typeof event === 'object' && !Array.isArray(event))
 }
 
+function sortAndBoundEvents(events) {
+  return [...events]
+    .sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0))
+    .slice(0, MAX_EVENTS)
+}
+
 function loadEvents() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? sanitizeEvents(JSON.parse(raw)) : []
+    const records = loadRecordsSync('analytics', {
+      getId: (event, index) => event.id || `event_${index}`,
+    })
+    const valid = sanitizeEvents(records.map((entry) => entry.value))
+    return sortAndBoundEvents(valid)
   } catch {
     return []
   }
-}
-
-function saveEvents(events) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(events))
-  } catch {}
 }
 
 // ── Seed from existing history (one-time) ───────────────────────────────────
@@ -47,22 +59,10 @@ function seedFromHistory() {
   }
 
   try {
-    const historyRaw = localStorage.getItem('OpenAgents_history')
-    if (!historyRaw) {
-      localStorage.setItem(SEED_FLAG, '1')
-      return
-    }
-
-    let history
-    try {
-      history = JSON.parse(historyRaw)
-    } catch {
-      // Malformed history should not be retried on every mount.
-      try {
-        localStorage.setItem(SEED_FLAG, '1')
-      } catch {}
-      return
-    }
+    const historyRecords = loadRecordsSync('history', {
+      getId: (run, index) => run.id || `legacy_${index}`,
+    })
+    const history = historyRecords.map((entry) => entry.value)
 
     if (!Array.isArray(history) || history.length === 0) {
       localStorage.setItem(SEED_FLAG, '1')
@@ -87,11 +87,12 @@ function seedFromHistory() {
       }))
 
     if (seeded.length > 0) {
-      // newest first, seeded entries can be older than what is already stored
-      const merged = [...seeded, ...existing]
-        .sort((a, b) => b.timestamp - a.timestamp)
-        .slice(0, MAX_EVENTS)
-      saveEvents(merged)
+      const merged = sortAndBoundEvents([...seeded, ...existing])
+      const keptIds = new Set(merged.map((e) => e.id))
+      const puts = merged.filter((e) => !existingIds.has(e.id)).map((e) => [e.id, e])
+      const deletes = existing.filter((e) => !keptIds.has(e.id)).map((e) => e.id)
+
+      persistBatch('analytics', { puts, deletes })
       window.dispatchEvent(new Event('oa_analytics_update'))
     }
 
@@ -105,7 +106,8 @@ function seedFromHistory() {
 
 export function clearAnalyticsEvents() {
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    const result = clearPersistedStore('analytics')
+    if (!result.ok) return false
     // Clearing is explicit. Do not repopulate the dashboard from run history
     // the next time it opens.
     localStorage.setItem(SEED_FLAG, '1')
@@ -137,9 +139,12 @@ export function recordAnalyticsRun({
     timestamp: Date.now(),
   }
 
-  const prev = loadEvents()
-  const next = [event, ...prev].slice(0, MAX_EVENTS)
-  saveEvents(next)
+  const prev = loadEvents().filter((e) => e.id !== event.id)
+  const evictedIds = prev.slice(MAX_EVENTS - 1).map((e) => e.id)
+  persistBatch('analytics', {
+    puts: [[event.id, event]],
+    deletes: evictedIds,
+  })
 
   // Notify any mounted useAnalytics hooks
   window.dispatchEvent(new Event('oa_analytics_update'))
@@ -396,19 +401,34 @@ function toDateKey(d) {
 // ── React hook ──────────────────────────────────────────────────────────────
 
 export function useAnalytics(timeRange = 'all') {
-  // Seed on first ever mount and sync state
-  useEffect(() => {
-    seedFromHistory()
-    setEvents(loadEvents())
-  }, [])
-
   const [events, setEvents] = useState(loadEvents)
+
+  // Seed on first ever mount, hydrate from IndexedDB if available, and sync state
+  useEffect(() => {
+    let active = true
+    seedFromHistory()
+    if (hasIndexedDB()) {
+      hydrateStore('analytics', {
+        getId: (event, index) => event.id || `event_${index}`,
+      }).then((records) => {
+        if (!active) return
+        setEvents(sortAndBoundEvents(sanitizeEvents(records.map((entry) => entry.value))))
+      })
+    } else {
+      setEvents(loadEvents())
+    }
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Listen to updates from recordAnalyticsRun (possibly same or other component)
   useEffect(() => {
     const sync = () => setEvents(loadEvents())
     const handleStorage = (e) => {
-      if (e.key === STORAGE_KEY) sync()
+      if (e.key === STORAGE_KEY || e.key === null || (e.key && e.key.startsWith(RECORD_PREFIX))) {
+        sync()
+      }
     }
     window.addEventListener('oa_analytics_update', sync)
     window.addEventListener('storage', handleStorage)

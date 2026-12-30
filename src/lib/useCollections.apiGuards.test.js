@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
+import { readStoredList } from '../test/storageTestHelpers'
 import { COLLECTIONS_STORAGE_KEY, saveCollections, useCollections } from './useCollections'
 
 beforeEach(() => {
@@ -28,7 +29,7 @@ describe('collection storage and API guards', () => {
   it('writes the default collection when asked to save a non-array', () => {
     saveCollections(null)
 
-    const stored = JSON.parse(localStorage.getItem(COLLECTIONS_STORAGE_KEY))
+    const stored = readStoredList(COLLECTIONS_STORAGE_KEY)
     expect(stored).toHaveLength(1)
     expect(stored[0]).toMatchObject({
       id: 'all-agents',

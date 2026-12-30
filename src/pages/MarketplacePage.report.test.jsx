@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { expectNoA11yViolations } from '../test/a11y'
+import { readStoredList, readStoredMap } from '../test/storageTestHelpers'
 import MarketplacePage from './MarketplacePage'
 
 vi.mock('../lib/useAgents', () => ({ useAgents: () => ({ agents: [], loading: false }) }))
@@ -105,13 +106,13 @@ describe('MarketplacePage listing reporting', () => {
       })
     ).toBeInTheDocument()
 
-    const storedReports = JSON.parse(localStorage.getItem(REPORTS_KEY))
+    const storedReports = readStoredMap(REPORTS_KEY)
     expect(storedReports.mkt_seed).toMatchObject({
       listingId: 'mkt_seed',
       reason: 'misleading',
       details: 'Prompt actually generates poems instead of CSV summaries.',
     })
-    expect(JSON.parse(localStorage.getItem(LISTINGS_KEY))[0].reportCount).toBe(1)
+    expect(readStoredList(LISTINGS_KEY)[0].reportCount).toBe(1)
 
     await user.click(
       screen.getByRole('button', {
@@ -124,7 +125,7 @@ describe('MarketplacePage listing reporting', () => {
     ).toBeInTheDocument()
     expect(within(recordedDialog).queryByRole('button', { name: 'Submit report' })).toBeNull()
     await expectNoA11yViolations(recordedDialog)
-    expect(JSON.parse(localStorage.getItem(LISTINGS_KEY))[0].reportCount).toBe(1)
+    expect(readStoredList(LISTINGS_KEY)[0].reportCount).toBe(1)
   })
 
   it('keeps the report dialog open and shows an alert when storage refuses the write', async () => {

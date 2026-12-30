@@ -16,6 +16,7 @@ import {
   simulateQuotaExceeded,
   simulateStorageDisabled,
 } from '../test/storageFailures'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const HISTORY_KEY = 'OpenAgents_history'
 const PROMPTS_KEY = 'oa_prompt_history'
@@ -63,7 +64,7 @@ describe('useHistory storage failures', () => {
     expect(result.current.history).toEqual([])
     act(() => result.current.saveRun(run('writer')))
     expect(result.current.history).toHaveLength(1)
-    expect(JSON.parse(localStorage.getItem(HISTORY_KEY))).toHaveLength(1)
+    expect(readStoredList(HISTORY_KEY)).toHaveLength(1)
   })
 
   it('starts empty when nothing has been stored', () => {
@@ -78,7 +79,7 @@ describe('useHistory storage failures', () => {
 
     act(() => result.current.saveRun(run('writer')))
 
-    const stored = JSON.parse(localStorage.getItem(HISTORY_KEY))
+    const stored = readStoredList(HISTORY_KEY).sort((a, b) => b.timestamp - a.timestamp)
     expect(stored.map((r) => r.agentId)).toEqual(['writer', 'other'])
   })
 
@@ -134,7 +135,7 @@ describe('usePromptHistory storage failures', () => {
 
     expect(result.current.prompts).toEqual([])
     act(() => result.current.savePrompt({ text: 'fresh' }))
-    expect(JSON.parse(localStorage.getItem(PROMPTS_KEY))).toHaveLength(1)
+    expect(readStoredList(PROMPTS_KEY)).toHaveLength(1)
   })
 
   it('picks up a prompt saved by another tab via the storage event', () => {
@@ -154,7 +155,9 @@ describe('usePromptHistory storage failures', () => {
 
     act(() => result.current.savePrompt({ text: 'from tab 1' }))
 
-    const texts = JSON.parse(localStorage.getItem(PROMPTS_KEY)).map((p) => p.text)
+    const texts = readStoredList(PROMPTS_KEY)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((p) => p.text)
     expect(texts).toEqual(['from tab 1', 'from tab 2'])
   })
 })

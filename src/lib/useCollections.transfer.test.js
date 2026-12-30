@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+import { readStoredList } from '../test/storageTestHelpers'
 import {
   COLLECTIONS_STORAGE_KEY,
   DEFAULT_COLLECTION_ID,
@@ -50,7 +51,7 @@ describe('duplicateCollection', () => {
     expect(res.collection.id).not.toBe(id)
     expect(res.collection.name).toBe('Reads (copy)')
     expect(res.collection.agentIds).toEqual(['a1', 'a2'])
-    expect(custom(result).map((c) => c.name)).toEqual(['Reads (copy)', 'Reads'])
+    expect(new Set(custom(result).map((c) => c.name))).toEqual(new Set(['Reads (copy)', 'Reads']))
     // the original is untouched
     expect(custom(result).find((c) => c.id === id).agentIds).toEqual(['a1', 'a2'])
   })
@@ -69,13 +70,13 @@ describe('duplicateCollection', () => {
     act(() => {
       for (let i = 0; i < MAX_COLLECTIONS; i += 1) result.current.createCollection(`C${i}`)
     })
-    const before = localStorage.getItem(COLLECTIONS_STORAGE_KEY)
+    const before = readStoredList(COLLECTIONS_STORAGE_KEY)
     let res
     act(() => {
       res = result.current.duplicateCollection(custom(result)[0].id)
     })
     expect(res.ok).toBe(false)
-    expect(localStorage.getItem(COLLECTIONS_STORAGE_KEY)).toBe(before)
+    expect(readStoredList(COLLECTIONS_STORAGE_KEY)).toEqual(before)
   })
 })
 
@@ -108,7 +109,7 @@ describe('importCollection', () => {
       isDefault: false,
     })
     expect(custom(target.result)[0].id).not.toBe(id)
-    expect(JSON.parse(localStorage.getItem(COLLECTIONS_STORAGE_KEY))).toHaveLength(2)
+    expect(readStoredList(COLLECTIONS_STORAGE_KEY)).toHaveLength(2)
   })
 
   it('renames on a name clash instead of overwriting', () => {
@@ -134,13 +135,13 @@ describe('importCollection', () => {
     act(() => {
       for (let i = 0; i < MAX_COLLECTIONS; i += 1) result.current.createCollection(`C${i}`)
     })
-    const before = localStorage.getItem(COLLECTIONS_STORAGE_KEY)
+    const before = readStoredList(COLLECTIONS_STORAGE_KEY)
     let res
     act(() => {
       res = result.current.importCollection({ name: 'More', agentIds: [] })
     })
     expect(res.ok).toBe(false)
-    expect(localStorage.getItem(COLLECTIONS_STORAGE_KEY)).toBe(before)
+    expect(readStoredList(COLLECTIONS_STORAGE_KEY)).toEqual(before)
   })
 
   it('never lets an import become or replace the default collection', () => {

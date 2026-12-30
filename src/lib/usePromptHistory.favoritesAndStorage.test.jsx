@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePromptHistory } from './usePromptHistory'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const STORAGE_KEY = 'oa_prompt_history'
 
@@ -28,7 +29,7 @@ describe('usePromptHistory favorites and persistence failures', () => {
 
     expect(result.current.prompts[0].favorite).toBe(true)
     expect(result.current.favorites.map((entry) => entry.id)).toEqual(['p1'])
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY))[0].favorite).toBe(true)
+    expect(readStoredList(STORAGE_KEY)[0].favorite).toBe(true)
   })
 
   it('returns the trimmed prompt and logs when the quota is exceeded', () => {

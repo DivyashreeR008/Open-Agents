@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sendResendNotification } from './automationsService'
+import { readStoredList } from '../test/storageTestHelpers'
 
 const EMAIL_LOGS_KEY = 'oa_automation_email_logs_v2'
 
@@ -58,6 +59,38 @@ describe('automation email HTML safety', () => {
     expect(payload.html).toContain('&lt;svg onload=alert(1)&gt;')
   })
 
+  it.each(['success', 'failed'])(
+    'preserves and wraps long notification content for %s runs',
+    async (status) => {
+      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) })
+      vi.stubGlobal('fetch', fetchMock)
+
+      const text = `<b>Output</b> & details\n${'A'.repeat(500)}`
+
+      await sendResendNotification({
+        to: 'user@example.com',
+        automationName: 'Long output',
+        agentName: 'Agent',
+        output: status === 'success' ? text : '',
+        status,
+        duration: 100,
+        error: status === 'failed' ? text : null,
+      })
+
+      const payload = JSON.parse(fetchMock.mock.calls[0][1].body)
+      const document = new DOMParser().parseFromString(payload.html, 'text/html')
+      const outputBlock = document.querySelector('h3').nextElementSibling
+
+      expect(outputBlock.textContent.trim()).toBe(text)
+      expect(outputBlock.querySelector('b')).toBeNull()
+
+      const style = outputBlock.getAttribute('style')
+      expect(style).toContain('white-space: pre-wrap;')
+      expect(style).toContain('overflow-wrap: break-word;')
+      expect(style).toContain('word-wrap: break-word;')
+    }
+  )
+
   it('still records the local delivery log without the remote API', async () => {
     vi.unstubAllEnvs()
     await sendResendNotification({
@@ -70,7 +103,7 @@ describe('automation email HTML safety', () => {
       error: null,
     })
 
-    const logs = JSON.parse(localStorage.getItem(EMAIL_LOGS_KEY))
+    const logs = readStoredList(EMAIL_LOGS_KEY)
     expect(logs[0]).toMatchObject({
       to: 'user@example.com',
       automationName: 'Local only',

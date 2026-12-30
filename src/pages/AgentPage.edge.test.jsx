@@ -13,7 +13,11 @@ vi.mock('../components/AgentRunner', () => ({
   default: ({ agent }) => <div data-testid="runner">Runner for {agent.name}</div>,
 }))
 vi.mock('./NotFoundPage', () => ({
-  default: ({ title, message }) => (<div>{title}: {message}</div>),
+  default: ({ title, message }) => (
+    <div>
+      {title}: {message}
+    </div>
+  ),
 }))
 
 import AgentPage from './AgentPage'

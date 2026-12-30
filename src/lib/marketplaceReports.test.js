@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { matchesStorageKey } from '../test/storageTestHelpers'
 import { publishAgent, loadListings } from './marketplace'
 import {
   MARKETPLACE_REPORT_REASONS,
@@ -149,7 +150,7 @@ describe('marketplaceReports', () => {
     const listing = seedPublished()
     const origSetItem = Storage.prototype.setItem
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
-      if (key === LISTINGS_KEY) {
+      if (matchesStorageKey(key, LISTINGS_KEY)) {
         throw new Error('QuotaExceededError')
       }
       return origSetItem.call(this, key, value)

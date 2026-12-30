@@ -170,6 +170,7 @@ export const NON_STORAGE_IDENTIFIERS = new Set([
   'oa_search_history_update',
   'open-agents-automation-scheduler',
   'open-agents-secure-keystore',
+  'open-agents-data',
 ])
 
 export const LOCAL_STORAGE_KEYS = new Set(
