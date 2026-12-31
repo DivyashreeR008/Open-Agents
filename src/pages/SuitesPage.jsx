@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Sparkles,
@@ -17,10 +17,13 @@ import {
   Wand2,
   Loader2,
   GitBranch,
+  Search,
+  X,
 } from 'lucide-react'
 import { missingApiKeyMessage } from '../lib/apiKeyMessages'
 import { suites } from '../suites/suitesData'
 import SuiteWizard from '../components/SuiteWizard'
+import EmptyState from '../components/layout/EmptyState'
 import PageHeader from '../components/layout/PageHeader'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { generateCustomSuite } from '../lib/customSuiteGenerator'
@@ -44,6 +47,14 @@ const SUITE_ICONS = {
   Gamepad2,
 }
 
+function humanizeAgentId(id) {
+  return id
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+}
+
 /**
  * SuitesPage
  *
@@ -55,10 +66,12 @@ export default function SuitesPage() {
   const navigate = useNavigate()
   const { provider, setProvider, apiKey, setApiKey, saveForSession, setSaveForSession } =
     useApiKey()
-  const agents = useContext(AgentsContext)?.agents ?? []
+  const agentsContext = useContext(AgentsContext)
+  const agents = useMemo(() => agentsContext?.agents ?? [], [agentsContext])
 
   const [activeSuite, setActiveSuite] = useState(null)
   const [selectedModel, setSelectedModel] = useState(null)
+  const [searchQuery, setSearchQuery] = useState('')
 
   // Custom suite generator state
   const [goal, setGoal] = useState('')
@@ -100,14 +113,30 @@ export default function SuitesPage() {
     }
   }
 
-  const humanizeAgentId = (id) =>
-    id
-      .replace(/[-_]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .replace(/\b\w/g, (letter) => letter.toUpperCase())
-
   const agentName = (id) => agents.find((agent) => agent.id === id)?.name ?? humanizeAgentId(id)
+
+  const normalizedQuery = searchQuery.trim().toLowerCase()
+
+  const filteredSuites = useMemo(() => {
+    if (!normalizedQuery) return suites
+
+    const agentNames = new Map(agents.map((agent) => [agent.id, agent.name]))
+    const resolveName = (id) => agentNames.get(id) ?? humanizeAgentId(id)
+
+    return suites.filter((suite) => {
+      const name = suite.name?.toLowerCase() ?? ''
+      const description = suite.description?.toLowerCase() ?? ''
+      if (name.includes(normalizedQuery) || description.includes(normalizedQuery)) {
+        return true
+      }
+
+      return (suite.agents ?? []).some((id) => {
+        const lowerId = id.toLowerCase()
+        const resolved = resolveName(id).toLowerCase()
+        return lowerId.includes(normalizedQuery) || resolved.includes(normalizedQuery)
+      })
+    })
+  }, [agents, normalizedQuery])
 
   const handleCreateWorkflow = () => {
     navigate('/workflows/build', {
@@ -282,12 +311,67 @@ export default function SuitesPage() {
         )}
       </div>
 
-      {/* Suite cards grid */}
-      <div className="mb-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-        {suites.map((suite) => (
-          <SuiteCard key={suite.id} suite={suite} onSelect={() => setActiveSuite(suite)} />
-        ))}
+      {/* Search & filter suites */}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-md">
+          <Search
+            size={14}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-text-muted"
+            aria-hidden="true"
+          />
+          <input
+            id="suite-search"
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search suites by name, description, or agent…"
+            aria-label="Search suites"
+            className="field h-9 pl-8 pr-8"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute inset-y-0 right-2 flex items-center px-1 text-zinc-400 transition-colors hover:text-black dark:text-text-muted dark:hover:text-white"
+              aria-label="Clear search"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <p
+          aria-live="polite"
+          aria-atomic="true"
+          className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-text-muted"
+        >
+          {filteredSuites.length} of {suites.length} {suites.length === 1 ? 'suite' : 'suites'}
+        </p>
       </div>
+
+      {/* Suite cards grid */}
+      {filteredSuites.length > 0 ? (
+        <div className="mb-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {filteredSuites.map((suite) => (
+            <SuiteCard key={suite.id} suite={suite} onSelect={() => setActiveSuite(suite)} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={Search}
+          title="No suites found"
+          description={`No curated suites match "${searchQuery.trim()}". Try a different name, description, or agent.`}
+          className="mb-6"
+          action={
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="btn-secondary h-7 text-[11px]"
+            >
+              Clear search
+            </button>
+          }
+        />
+      )}
 
       {/* Footer note */}
       <div>
