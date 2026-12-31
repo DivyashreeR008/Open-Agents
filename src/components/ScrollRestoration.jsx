@@ -1,3 +1,4 @@
+
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 
@@ -26,23 +27,30 @@ export default function ScrollRestoration() {
 
   useEffect(() => {
     if (!canControlScrollRestoration()) return undefined
+
     const original = window.history.scrollRestoration
     window.history.scrollRestoration = 'manual'
+
     return () => {
       window.history.scrollRestoration = original
     }
   }, [])
 
   useEffect(() => {
-    const track = () => positions.current.set(activeKey.current, window.scrollY)
+    const track = () => {
+      positions.current.set(activeKey.current, window.scrollY)
+    }
+
     track()
     window.addEventListener('scroll', track, { passive: true })
+
     return () => window.removeEventListener('scroll', track)
   }, [])
 
   useLayoutEffect(() => {
     const pathChanged = previousPath.current !== location.pathname
     const hashChanged = previousHash.current !== location.hash
+
     previousPath.current = location.pathname
     previousHash.current = location.hash
 
@@ -50,11 +58,11 @@ export default function ScrollRestoration() {
     if (handledKey.current === location.key) return
 
     if (activeKey.current !== location.key) {
-      // The scroll listener may miss the last pixels before a click, so read
-      // the live offset before switching to the incoming entry.
       positions.current.set(activeKey.current, window.scrollY)
     }
+
     activeKey.current = location.key
+
     const isFirstEntry = handledKey.current === null
     handledKey.current = location.key
 
@@ -63,30 +71,48 @@ export default function ScrollRestoration() {
 
     if (isFirstEntry) return
 
-    // The arena adds the saved battle id in place once a run ends; the reader must not jump.
-    if (navigationType === 'REPLACE' && !pathChanged && location.pathname === '/battle/arena')
+    // Preserve the current scroll position when the arena replaces its URL.
+    if (
+      navigationType === 'REPLACE' &&
+      !pathChanged &&
+      location.pathname === '/battle/arena'
+    ) {
       return
+    }
 
-    // Leave in-page anchors to the browser so links such as #section still work.
+    // Leave in-page anchors to the browser.
     if (!pathChanged && hashChanged && location.hash) return
 
     if (navigationType === 'POP') {
       const target = positions.current.get(location.key) ?? 0
-      // Lazy pages may still be too short to accept the offset, so try again
-      // on the next frames until the content has grown enough.
+
       const restore = () => {
         window.scrollTo(0, target)
         attempts.current += 1
-        if (Math.abs(window.scrollY - target) > 1 && attempts.current < MAX_RESTORE_FRAMES) {
+
+        if (
+          Math.abs(window.scrollY - target) > 1 &&
+          attempts.current < MAX_RESTORE_FRAMES
+        ) {
           frame.current = requestAnimationFrame(restore)
         }
       }
+
       frame.current = requestAnimationFrame(restore)
       return
     }
 
     if (pathChanged && location.hash) {
-      const id = decodeURIComponent(location.hash.slice(1))
+      const rawId = location.hash.slice(1)
+      let id = rawId
+
+      // Malformed percent-encoding should not break navigation.
+      try {
+        id = decodeURIComponent(rawId)
+      } catch {
+        id = rawId
+      }
+
       let hashAttempts = 0
 
       const scrollToHash = () => {
@@ -102,6 +128,7 @@ export default function ScrollRestoration() {
         }
 
         hashAttempts += 1
+
         if (hashAttempts < MAX_RESTORE_FRAMES) {
           frame.current = requestAnimationFrame(scrollToHash)
         }
@@ -113,9 +140,16 @@ export default function ScrollRestoration() {
 
     positions.current.set(location.key, 0)
     window.scrollTo(0, 0)
-  }, [location.key, location.pathname, location.hash, navigationType])
+  }, [
+    location.key,
+    location.pathname,
+    location.hash,
+    navigationType,
+  ])
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  useEffect(() => {
+    return () => cancelAnimationFrame(frame.current)
+  }, [])
 
   return null
 }
