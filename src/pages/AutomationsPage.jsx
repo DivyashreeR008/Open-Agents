@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Clock,
@@ -23,6 +23,8 @@ import {
   Sparkles,
   RefreshCw,
   CalendarX,
+  Download,
+  Upload,
   X,
 } from 'lucide-react'
 import {
@@ -36,6 +38,12 @@ import {
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useOnlineStatus } from '../lib/useOnlineStatus'
 import CreateAutomationModal from '../components/CreateAutomationModal'
+import ImportAutomationsModal from '../components/ImportAutomationsModal'
+import {
+  commitAutomationsImport,
+  downloadAutomationsExport,
+  parseAndValidateAutomationsImport,
+} from '../lib/automationsPortability'
 import { isUnexecutedRun, summarizeHistory } from '../lib/missedRuns'
 
 const MISSED_BANNER_KEY = 'oa_missed_runs_banner_dismissed_at'
@@ -65,6 +73,11 @@ export default function AutomationsPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [missedDismissedAt, setMissedDismissedAt] = useState(readDismissedAt)
   const [selectionAnnouncement, setSelectionAnnouncement] = useState('')
+  const [importPreview, setImportPreview] = useState(null)
+  const [importErrors, setImportErrors] = useState([])
+  const [errorHeading, setErrorHeading] = useState('Could not import automations')
+  const [importStatus, setImportStatus] = useState('')
+  const fileInputRef = useRef(null)
   const [notificationBanner, setNotificationBanner] = useState(
     'Notification' in window ? Notification.permission : 'unsupported'
   )
@@ -113,6 +126,95 @@ export default function AutomationsPage() {
       const perm = await Notification.requestPermission()
       setNotificationBanner(perm)
     }
+  }
+
+  const handleExport = () => {
+    if (automations.length === 0) return
+    setImportErrors([])
+    try {
+      const { filename, document: exportedDoc } = downloadAutomationsExport(automations)
+      const message = `Exported ${exportedDoc.count} ${exportedDoc.count === 1 ? 'automation' : 'automations'} to ${filename}. API keys were excluded.`
+      setImportStatus(message)
+      setSelectionAnnouncement(message)
+    } catch {
+      const message = 'Could not export automations. Please try again.'
+      setImportStatus('')
+      setErrorHeading('Could not export automations')
+      setImportErrors([message])
+      setSelectionAnnouncement(message)
+    }
+  }
+
+  const handleImportButtonClick = () => {
+    fileInputRef.current?.click()
+  }
+
+  const handleImportFileChange = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setImportStatus('')
+    setImportErrors([])
+    setErrorHeading('Could not import automations')
+
+    let text
+    try {
+      text = await file.text()
+    } catch {
+      const message = 'Could not read the selected file. Please try again.'
+      setImportErrors([message])
+      setSelectionAnnouncement(message)
+      return
+    }
+
+    const result = parseAndValidateAutomationsImport(text, automations)
+    if (!result.ok) {
+      setImportErrors(result.errors)
+      setSelectionAnnouncement(`Import failed: ${result.errors[0]}`)
+      return
+    }
+
+    setImportPreview(result)
+  }
+
+  const handleConfirmImport = () => {
+    if (!importPreview) return
+    const { toImport, skippedDuplicates } = importPreview
+    const result = commitAutomationsImport(toImport)
+    setImportPreview(null)
+
+    if (!result.ok) {
+      const message =
+        result.reason === 'quota'
+          ? 'Could not import automations because browser storage is full.'
+          : 'Could not import automations to browser storage. Please try again.'
+      setImportStatus('')
+      setImportErrors([message])
+      setSelectionAnnouncement(message)
+      return
+    }
+
+    const { importedCount } = result
+    const skippedCount = skippedDuplicates.length
+    reloadData()
+
+    const parts = [
+      `Imported ${importedCount} ${importedCount === 1 ? 'automation' : 'automations'} (all start paused without API keys).`,
+    ]
+    if (skippedCount > 0) {
+      parts.push(
+        `Skipped ${skippedCount} existing ${skippedCount === 1 ? 'duplicate' : 'duplicates'}.`
+      )
+    }
+    const message = parts.join(' ')
+    setImportStatus(message)
+    setSelectionAnnouncement(message)
+  }
+
+  const handleCancelImport = () => {
+    setImportPreview(null)
+    setSelectionAnnouncement('Import cancelled.')
   }
 
   // KPIs
@@ -202,7 +304,7 @@ export default function AutomationsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           {notificationBanner === 'default' && (
             <button
               onClick={requestNotificationPermission}
@@ -212,6 +314,39 @@ export default function AutomationsPage() {
               Enable Alerts
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={automations.length === 0}
+            title={
+              automations.length === 0
+                ? 'No automations to export'
+                : 'Export automations to JSON (without API keys)'
+            }
+            className="h-8 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 border border-gray-200 dark:border-border bg-white dark:bg-surface-card hover:bg-gray-50 dark:hover:bg-surface-hover transition-colors flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <Download size={14} aria-hidden="true" />
+            Export automations
+          </button>
+
+          <button
+            type="button"
+            onClick={handleImportButtonClick}
+            className="h-8 px-3 text-xs font-semibold text-zinc-800 dark:text-zinc-200 border border-gray-200 dark:border-border bg-white dark:bg-surface-card hover:bg-gray-50 dark:hover:bg-surface-hover transition-colors flex items-center gap-1.5"
+          >
+            <Upload size={14} aria-hidden="true" />
+            Import automations
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            aria-label="Import automations JSON file"
+            onChange={handleImportFileChange}
+            className="hidden"
+          />
 
           <button
             onClick={() => {
@@ -225,6 +360,53 @@ export default function AutomationsPage() {
           </button>
         </div>
       </div>
+
+      {importErrors.length > 0 && (
+        <div
+          role="alert"
+          className="p-4 border border-red-500/40 bg-red-500/10 text-xs text-red-950 dark:text-red-100 flex items-start justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle size={16} className="text-red-500 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-semibold">{errorHeading}</p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {importErrors.map((err, idx) => (
+                  <li key={idx}>{err}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setImportErrors([])}
+            aria-label="Dismiss import error"
+            className="p-1 text-red-600/70 hover:text-red-700 dark:text-red-300/70 dark:hover:text-red-200 shrink-0"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {importStatus && (
+        <div
+          role="status"
+          className="p-4 border border-zinc-500/30 bg-zinc-500/10 text-xs text-zinc-900 dark:text-zinc-100 flex items-start justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 size={16} className="text-zinc-500 shrink-0 mt-0.5" aria-hidden="true" />
+            <p>{importStatus}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setImportStatus('')}
+            aria-label="Dismiss import notice"
+            className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 shrink-0"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Security & Architecture Highlight Banner */}
       <div className="p-4 sm:p-5 border dark:border-zinc-500/25 border-zinc-200 bg-zinc-500/10 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -599,6 +781,14 @@ export default function AutomationsPage() {
         }}
         initialData={editingAutomation}
         onSuccess={reloadData}
+      />
+
+      {/* Modal for Import Preview & Confirmation */}
+      <ImportAutomationsModal
+        isOpen={Boolean(importPreview)}
+        preview={importPreview}
+        onConfirm={handleConfirmImport}
+        onCancel={handleCancelImport}
       />
     </div>
   )
