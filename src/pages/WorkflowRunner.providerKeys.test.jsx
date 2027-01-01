@@ -143,6 +143,43 @@ describe('WorkflowRunner provider keys', () => {
     expect(sessionStorage.getItem('oa_apikey_anthropic')).toBeNull()
   })
 
+  it('does not return an expired key when session storage cleanup throws', async () => {
+    sessionStorage.setItem(
+      'oa_apikey_anthropic',
+      JSON.stringify({ key: 'sk-expired', expiresAt: Date.now() - 60_000 })
+    )
+    vi.spyOn(sessionStorage, 'removeItem').mockImplementation(() => {
+      throw new Error('Storage is blocked')
+    })
+
+    renderWorkflow('claude-agent')
+    await startRun()
+
+    expect(
+      await screen.findByText(
+        'No usable API key for Anthropic. The key is missing or has expired. Add it in Settings, then try again. Nothing was sent to a provider.'
+      )
+    ).toBeInTheDocument()
+    expect(mocks.runAgent).not.toHaveBeenCalled()
+  })
+
+  it('preserves the legacy plaintext session key fallback', async () => {
+    sessionStorage.setItem('oa_apikey_anthropic', 'sk-anthropic-legacy')
+    mocks.runAgent.mockResolvedValue({ content: 'Legacy output', duration: 1 })
+
+    renderWorkflow('claude-agent')
+    await startRun()
+
+    expect(await screen.findByText('Legacy output')).toBeInTheDocument()
+    expect(mocks.runAgent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 'anthropic',
+        apiKey: 'sk-anthropic-legacy',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+  })
+
   it('runs a mixed-provider workflow with each step on its own key', async () => {
     for (const provider of ['anthropic', 'gemini']) {
       sessionStorage.setItem(
