@@ -77,9 +77,10 @@ describe('MarketplacePage publish details and import outcomes', () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getByRole('button', { name: /publish to marketplace/i }))
-    const dialog = screen.getByRole('dialog', { name: /publish agent to marketplace/i })
+    const dialog = await screen.findByRole('dialog', { name: /publish agent to marketplace/i })
 
-    await user.selectOptions(within(dialog).getByLabelText('Agent to publish'), 'a1')
+    await user.click(within(dialog).getByRole('combobox', { name: 'Agent to publish' }))
+    await user.click(within(dialog).getByRole('option', { name: /Summarizer/i }))
     await user.type(within(dialog).getByPlaceholderText('My Agent Pack'), 'Research Pack')
     await user.type(
       within(dialog).getByPlaceholderText('What does this agent do?'),
