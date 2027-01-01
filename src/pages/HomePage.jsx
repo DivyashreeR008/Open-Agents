@@ -264,12 +264,13 @@ export default function HomePage() {
 
   // Agents matching active search, provider, and collection (before category filter),
   // ranked by the most specific field they hit while keeping catalogue order for ties.
-  const agentsMatchingNonCategoryFilters = useMemo(() => {
+  const { agentsMatchingNonCategoryFilters, matchedFieldsByAgentId } = useMemo(() => {
     const q = normalizeSearchQuery(searchQuery)
     // Judge membership by the collection's own list so a duplicated or
     // imported collection that shares agents with another still shows them.
     const activeCollection = collections.find((c) => c.id === activeCollectionId)
     const matches = []
+    const matchedFieldsMap = new Map()
 
     agents.forEach((agent, order) => {
       const provider = agent.provider || 'any'
@@ -291,13 +292,26 @@ export default function HomePage() {
         return
       }
 
-      const { score } = scoreAgentSearch(searchableByAgent.get(agent), q)
-      if (score > 0) matches.push({ agent, order, score })
+      const { score, matchedFields } = scoreAgentSearch(searchableByAgent.get(agent), q)
+      if (score > 0) {
+        matches.push({ agent, order, score })
+        matchedFieldsMap.set(agent.id, matchedFields)
+      }
     })
 
-    if (!q) return matches
+    if (!q) {
+      return {
+        agentsMatchingNonCategoryFilters: matches,
+        matchedFieldsByAgentId: matchedFieldsMap,
+      }
+    }
 
-    return matches.sort((a, b) => b.score - a.score || a.order - b.order).map(({ agent }) => agent)
+    return {
+      agentsMatchingNonCategoryFilters: matches
+        .sort((a, b) => b.score - a.score || a.order - b.order)
+        .map(({ agent }) => agent),
+      matchedFieldsByAgentId: matchedFieldsMap,
+    }
   }, [
     activeCollectionId,
     agents,
@@ -856,6 +870,7 @@ export default function HomePage() {
                       nameContext={nameContexts.get(agent.id)}
                       variant="grid"
                       searchQuery={searchQuery}
+                      matchedFields={matchedFieldsByAgentId.get(agent.id)}
                       savedProviders={savedProviders}
                     />
                   </div>
@@ -875,6 +890,7 @@ export default function HomePage() {
                       variant="row"
                       index={i + 1}
                       searchQuery={searchQuery}
+                      matchedFields={matchedFieldsByAgentId.get(agent.id)}
                       savedProviders={savedProviders}
                     />
                   </div>
