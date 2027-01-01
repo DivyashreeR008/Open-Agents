@@ -41,7 +41,7 @@ export default function PortfolioPage() {
 
   return (
     <div className="min-h-screen bg-black text-white selection:bg-white selection:text-black antialiased">
-      <header className="border-b border-white/10">
+      <header className="border-b border-white/10 print:hidden">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <Link to="/" className="font-mono text-sm tracking-tight shrink-0">
             openagents_

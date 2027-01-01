@@ -244,7 +244,7 @@ ${stringContent}
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <span className="eyebrow shrink-0">Output</span>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           {/* VoiceOutput — reads the response aloud */}
           <VoiceOutput text={stringContent} />
 
@@ -291,7 +291,8 @@ ${stringContent}
       </div>
 
       {/* Content */}
-      <div className=" border p-4 dark:bg-surface-card dark:border-border bg-white border-gray-200">
+      <div className="print-output border p-4 dark:bg-surface-card dark:border-border bg-white border-gray-200">
+        {' '}
         {outputType === 'json' ? (
           <ScorecardOutput data={content} />
         ) : outputType === 'markdown' ? (

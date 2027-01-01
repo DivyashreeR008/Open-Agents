@@ -87,7 +87,7 @@ export function MainLayout({ sidebarOpen, setSidebarOpen, onOpenCommandPalette, 
         <span>Feedback</span>
       </Link>
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="pt-12 lg:pl-60 focus:outline-none">
-        <div className="p-4 sm:p-6 lg:p-8">
+        <div className="p-4 sm:p-6 lg:p-8 print:p-0">
           <OfflineBanner className="mb-4" />
           <ErrorBoundary resetKeys={[resetKey]}>
             <Outlet />

@@ -27,7 +27,7 @@ export default function OfflineBanner({
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className={`border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-950 dark:text-amber-100 ${className}`}
+        className={`border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-950 dark:text-amber-100 ${className} print:hidden`}
       >
         <div className="flex items-start gap-3">
           <WifiOff
@@ -53,7 +53,7 @@ export default function OfflineBanner({
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      className={`border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-950 dark:text-emerald-100 ${className}`}
+      className={`border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-950 dark:text-emerald-100 ${className} print:hidden`}
     >
       <div className="flex items-center gap-2.5">
         <Wifi
