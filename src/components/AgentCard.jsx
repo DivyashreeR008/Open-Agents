@@ -114,12 +114,16 @@ export default function AgentCard({
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text)
       } else {
-        const ta = document.createElement('textarea')
-        ta.value = text
-        document.body.appendChild(ta)
-        ta.select()
-        document.execCommand('copy')
-        document.body.removeChild(ta)
+        let ta
+        try {
+          ta = document.createElement('textarea')
+          ta.value = text
+          document.body.appendChild(ta)
+          ta.select()
+          if (!document.execCommand('copy')) throw new Error('Copy command was unsuccessful')
+        } finally {
+          ta?.remove()
+        }
       }
       setCopied(true, 1500)
     } catch {

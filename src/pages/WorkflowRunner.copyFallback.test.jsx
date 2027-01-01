@@ -108,4 +108,28 @@ describe('WorkflowRunner copy fallback', () => {
     )
     expect(document.body.contains(copiedTextarea)).toBe(false)
   })
+
+  it('does not show Copied when the fallback copy returns false', async () => {
+    document.execCommand = vi.fn(() => false)
+
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/workflows/w-copy/run', state: { workflow } }]}>
+        <Routes>
+          <Route path="/workflows/:id/run" element={<WorkflowRunner />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    fireEvent.change(screen.getByLabelText(/Your Input/), { target: { value: 'Start' } })
+    fireEvent.click(screen.getByRole('button', { name: /Run Workflow/ }))
+    await screen.findByText('Workflow complete! All 2 steps finished successfully.')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy All Outputs' }))
+
+    await screen.findByRole('button', { name: 'Copy All Outputs' })
+    expect(document.execCommand).toHaveBeenCalledWith('copy')
+    expect(screen.queryByRole('button', { name: 'Copied!' })).toBeNull()
+    // Only the Your Input box is left; the fallback textarea was removed.
+    expect(document.querySelectorAll('textarea')).toHaveLength(1)
+  })
 })

@@ -191,15 +191,21 @@ export default function WorkflowDetail() {
     const url = window.location.href
     try {
       await navigator.clipboard.writeText(url)
+      setCopied(true, 2000)
     } catch {
-      const ta = document.createElement('textarea')
-      ta.value = url
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      document.body.removeChild(ta)
+      let ta
+      try {
+        ta = document.createElement('textarea')
+        ta.value = url
+        document.body.appendChild(ta)
+        ta.select()
+        if (document.execCommand('copy')) setCopied(true, 2000)
+      } catch {
+        // Fallback failed — keep the idle Share button.
+      } finally {
+        ta?.remove()
+      }
     }
-    setCopied(true, 2000)
   }
 
   const handleRun = () => {

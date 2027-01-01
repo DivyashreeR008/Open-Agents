@@ -86,4 +86,37 @@ describe('WorkflowDetail states and sharing', () => {
     expect(execCommand).toHaveBeenCalledWith('copy')
     expect(document.querySelector('textarea')).toBeNull()
   })
+
+  it('does not show Copied when the fallback copy returns false', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('blocked')) },
+    })
+    const execCommand = vi.fn(() => false)
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+    mocks.fetchWorkflowById.mockResolvedValue({ data: { id: 'w1', title: 'Chain', agents: [] } })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Chain' })
+    fireEvent.click(screen.getByRole('button', { name: /Share/ }))
+    await waitFor(() => expect(execCommand).toHaveBeenCalledWith('copy'))
+    expect(screen.queryByRole('button', { name: /Copied!/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Share/ })).toBeInTheDocument()
+    expect(document.querySelector('textarea')).toBeNull()
+  })
+
+  it('removes the temporary textarea and stays idle when the fallback throws', async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('blocked')) },
+    })
+    const execCommand = vi.fn(() => {
+      throw new Error('copy failed')
+    })
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+    mocks.fetchWorkflowById.mockResolvedValue({ data: { id: 'w1', title: 'Chain', agents: [] } })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Chain' })
+    fireEvent.click(screen.getByRole('button', { name: /Share/ }))
+    await waitFor(() => expect(execCommand).toHaveBeenCalledWith('copy'))
+    expect(screen.queryByRole('button', { name: /Copied!/ })).toBeNull()
+    expect(document.querySelector('textarea')).toBeNull()
+  })
 })

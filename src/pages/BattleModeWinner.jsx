@@ -57,13 +57,18 @@ export default function BattleModeWinner() {
       await navigator.clipboard.writeText(content)
       setCopied(true, 2000)
     } catch {
-      const ta = document.createElement('textarea')
-      ta.value = content
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      document.body.removeChild(ta)
-      setCopied(true, 2000)
+      let ta
+      try {
+        ta = document.createElement('textarea')
+        ta.value = content
+        document.body.appendChild(ta)
+        ta.select()
+        if (document.execCommand('copy')) setCopied(true, 2000)
+      } catch {
+        // Fallback failed — keep the idle Copy button.
+      } finally {
+        ta?.remove()
+      }
     }
   }
 
