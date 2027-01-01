@@ -10,11 +10,11 @@ const emptySummary = {
   unknownComponents: 0,
 }
 
-function renderBreakdown({ runs = [], summary = {}, onReset = () => {} } = {}) {
+function renderBreakdown({ runs = [], totalSpend = 0, summary = {}, onReset = () => {} } = {}) {
   return render(
     <SpendBreakdown
       runs={runs}
-      totalSpend={0}
+      totalSpend={totalSpend}
       summary={{ ...emptySummary, ...summary }}
       onReset={onReset}
     />
@@ -31,6 +31,12 @@ describe('SpendBreakdown', () => {
     expect(screen.queryByText(/Includes estimates/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Incomplete:/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Showing newest/)).not.toBeInTheDocument()
+  })
+
+  it('shows the formatted total spend as the recorded subtotal', () => {
+    renderBreakdown({ totalSpend: 12.5 })
+
+    expect(screen.getByText('Recorded subtotal').nextElementSibling).toHaveTextContent(/^\$12\.50$/)
   })
 
   it('shows the Source unknown row with the unattributed amount', () => {
