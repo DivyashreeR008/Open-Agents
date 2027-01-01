@@ -45,6 +45,7 @@ const SEARCH_FIELDS = [
     weight: 70,
     values: (agent) => toValues(agent?.description),
   },
+  { key: 'tags', label: 'tags', weight: 65, values: (agent) => toValues(agent?.tags) },
   { key: 'category', label: 'category', weight: 60, values: (agent) => toValues(agent?.category) },
   {
     key: 'inputs',
@@ -74,6 +75,7 @@ const WORD_CHAR = /[\p{L}\p{N}]/u
 export function normalizeSearchQuery(query) {
   return String(query ?? '')
     .trim()
+    .replace(/\s+/g, ' ')
     .toLowerCase()
 }
 

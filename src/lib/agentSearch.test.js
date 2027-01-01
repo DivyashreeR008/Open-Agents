@@ -142,4 +142,75 @@ describe('catalogue search helper', () => {
     expect(scoreAgentSearch(index.get(agent), '   ')).toEqual({ score: 0, matchedFields: [] })
     expect(getMatchedSearchFields(agent, '')).toEqual([])
   })
+
+  it('collapses repeated internal whitespace in queries', () => {
+    expect(normalizeSearchQuery('  Brief   Writer  ')).toBe('brief writer')
+    expect(search('  Brief    Writer  ').map((agent) => agent.id)).toEqual(['brief-writer'])
+    expect(search('welcome\t\nemail').map((agent) => agent.id)).toEqual(['research-digest'])
+  })
+
+  it('matches name, description, and category case-insensitively', () => {
+    expect(getMatchedSearchFields(agents[0], 'BRIEF WRITER')).toEqual(['name'])
+    expect(getMatchedSearchFields(agents[0], 'SHORT BRIEF')).toEqual(['description'])
+    expect(getMatchedSearchFields(agents[0], 'WRITING')).toEqual(['category'])
+  })
+
+  it('supports optional tags as arrays or strings', () => {
+    const withTagArray = {
+      id: 'tag-array',
+      name: 'SQL Helper',
+      description: 'Writes queries',
+      category: 'Engineering',
+      tags: ['database', 'postgres optimization'],
+    }
+    const withTagString = {
+      id: 'tag-string',
+      name: 'Regex Helper',
+      description: 'Builds patterns',
+      category: 'Engineering',
+      tags: 'text parsing',
+    }
+    const index = buildSearchIndex([withTagArray, withTagString, agents[0]])
+
+    expect(scoreAgentSearch(index.get(withTagArray), 'postgres')).toEqual({
+      score: 65,
+      matchedFields: ['tags'],
+    })
+    expect(scoreAgentSearch(index.get(withTagString), 'parsing')).toEqual({
+      score: 65,
+      matchedFields: ['tags'],
+    })
+    expect(scoreAgentSearch(index.get(agents[0]), 'postgres')).toEqual({
+      score: 0,
+      matchedFields: [],
+    })
+  })
+
+  it('reports all matching fields and keeps the highest weight', () => {
+    const multi = {
+      id: 'security-auditor',
+      name: 'Security Auditor',
+      description: 'Runs security checks.',
+      category: 'Security',
+      tags: ['security'],
+    }
+    const index = buildSearchIndex([multi])
+    expect(scoreAgentSearch(index.get(multi), 'security')).toEqual({
+      score: 100,
+      matchedFields: ['name', 'description', 'tags', 'category', 'agent ID'],
+    })
+  })
+
+  it('handles agents missing optional fields without throwing', () => {
+    const minimal = { id: 'minimal-agent', name: 'Minimal Agent' }
+    const index = buildSearchIndex([minimal])
+    expect(scoreAgentSearch(index.get(minimal), 'minimal')).toEqual({
+      score: 100,
+      matchedFields: ['name', 'agent ID'],
+    })
+    expect(scoreAgentSearch(index.get(minimal), 'missing')).toEqual({
+      score: 0,
+      matchedFields: [],
+    })
+  })
 })

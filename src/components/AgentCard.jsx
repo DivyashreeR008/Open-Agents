@@ -49,6 +49,7 @@ export default function AgentCard({
   variant = 'grid',
   index = null,
   searchQuery = '',
+  matchedFields: matchedFieldsProp,
   savedProviders = null,
   nameContext,
 }) {
@@ -75,9 +76,18 @@ export default function AgentCard({
   const matchDescriptionId = useId()
   const query = String(searchQuery ?? '').trim()
   const hasQuery = query.length > 0
-  const matchedFields = hasQuery ? getMatchedSearchFields(agent, query) : []
+  const matchedFields = hasQuery
+    ? Array.isArray(matchedFieldsProp)
+      ? matchedFieldsProp
+      : getMatchedSearchFields(agent, query)
+    : []
+  const nonNameMatchedFields = matchedFields.filter((field) => field !== 'name')
 
   const showMatchDescription = hasQuery && matchedFields.length > 0
+  const showVisualMatchIndicator = hasQuery && nonNameMatchedFields.length > 0
+  const visualMatchLabel = showVisualMatchIndicator
+    ? `Matched by ${formatMatchList(nonNameMatchedFields)}`
+    : ''
   const matchDescription = showMatchDescription
     ? `Matches search "${query}" in ${formatMatchList(matchedFields)}.`
     : ''
@@ -203,6 +213,11 @@ export default function AgentCard({
               <HighlightedText text={name} query={agent?.name ? query : ''} />
             </span>
             <AgentNameContext context={nameContext} compact />
+            {showVisualMatchIndicator && (
+              <span className="block truncate text-[10px] font-normal text-zinc-500 dark:text-text-muted">
+                {visualMatchLabel}
+              </span>
+            )}
             {keyStatus && (
               <span className="block whitespace-normal break-words text-[10px] font-normal text-zinc-600 dark:text-text-secondary">
                 {keyStatus}
@@ -281,6 +296,11 @@ export default function AgentCard({
         <p className="mt-3 line-clamp-2 break-words text-xs leading-relaxed text-zinc-500 dark:text-text-secondary">
           <HighlightedText text={description} query={agent?.description ? query : ''} />
         </p>
+        {showVisualMatchIndicator && (
+          <p className="mt-1.5 truncate text-[10px] text-zinc-500 dark:text-text-muted">
+            {visualMatchLabel}
+          </p>
+        )}
         {keyStatus && (
           <p className="mt-2 text-xs text-zinc-600 dark:text-text-secondary">{keyStatus}</p>
         )}
