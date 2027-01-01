@@ -86,18 +86,18 @@ Supabase-backed workflow persistence requires tables and authentication compatib
 
 ## Development commands
 
-| Command                     | What it does                                                        |
-| --------------------------- | ------------------------------------------------------------------- |
-| `npm run dev`               | Start the Vite development server with hot reload.                  |
-| `npm test`                  | Run the Vitest suite once.                                          |
-| `npm run test:watch`        | Run Vitest in watch mode.                                           |
-| `npm run test:coverage`     | Run tests with V8 coverage and write an HTML report to `coverage/`. |
-| `npm run lint`              | Run ESLint.                                                         |
-| `npm run format:check`      | Check formatting with Prettier.                                     |
-| `npm run build`             | Create a production build in `dist/`.                               |
-| `npm run preview`           | Serve the production build locally.                                 |
-| `npm run check:bundle-size` | Check route chunks against the bundle-size budgets.                 |
-| `npm run verify`            | Run format check, tests, production build, and bundle-size check.   |
+| Command                     | What it does                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `npm run dev`               | Start the Vite development server with hot reload.                                                        |
+| `npm test`                  | Run the Vitest suite once.                                                                                |
+| `npm run test:watch`        | Run Vitest in watch mode.                                                                                 |
+| `npm run test:coverage`     | Run tests with V8 coverage and write an HTML report to `coverage/`.                                       |
+| `npm run lint`              | Run ESLint.                                                                                               |
+| `npm run format:check`      | Check formatting with Prettier.                                                                           |
+| `npm run build`             | Create a production build in `dist/`.                                                                     |
+| `npm run preview`           | Serve the production build locally.                                                                       |
+| `npm run check:bundle-size` | Check route chunks against the bundle-size budgets.                                                       |
+| `npm run verify`            | Run format check, tests, agent catalogue check (`check:agents`), production build, and bundle-size check. |
 
 The full `npm run verify` command can take several minutes. Run it before opening a pull request.
 
@@ -123,7 +123,7 @@ We welcome contributions.
 1. Fork the repository.
 2. Create a branch for your change.
 3. Make your changes.
-4. Run `npm run verify` to run the format check, tests, production build, and bundle-size checks.
+4. Run `npm run verify` to run the format check, tests, agent catalogue check (`check:agents`), production build, and bundle-size checks.
 5. Submit a pull request. See [Merge Requirements](MERGE_REQUIREMENTS.md) for the required checks and merge gates.
 
 For setup details, test commands, and the agent authoring guide, read [CONTRIBUTING.md](./CONTRIBUTING.md). Winter of Code Social 2026 participants should browse the [open `wocs` issues](https://github.com/DivyashreeR008/Open-Agents/issues?q=is%3Aissue+is%3Aopen+label%3Awocs) and follow the [WOCS 2026 contribution process and AI policy](./CONTRIBUTING.md#winter-of-code-social-2026) in CONTRIBUTING.md.

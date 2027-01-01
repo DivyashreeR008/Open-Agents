@@ -8,7 +8,7 @@ Most of this repository can be exercised without credentials. The exception used
 npm test                              # full Vitest suite once
 npx vitest run src/lib/llmAdapter.js  # one file while iterating
 npm run check:security                # credential and third-party rules
-npm run verify                        # tests, build, and bundle-size check
+npm run verify                        # format check, tests, agent catalogue check, build, and bundle-size check
 ```
 
 Tests must not call live providers. Use the mock adapter or a fixture instead of a real key. A test that needs a network connection belongs behind an explicit opt-in and outside the default suite.
