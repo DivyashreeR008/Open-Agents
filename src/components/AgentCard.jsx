@@ -129,7 +129,8 @@ export default function AgentCard({
 
   /** Row actions are hidden until hover so the list stays scannable. */
   const actions = (
-    <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+    <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 print:hidden">
+      {' '}
       <button
         onClick={handleCopyPrompt}
         className="btn-icon h-6 w-6"
@@ -249,7 +250,7 @@ export default function AgentCard({
         draggable
         onDragStart={handleDragStart}
         aria-describedby={showMatchDescription ? matchDescriptionId : undefined}
-        className="group flex min-w-0 cursor-grab flex-col border border-zinc-200 bg-white p-4 transition-colors hover:border-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 dark:border-border dark:bg-surface-card dark:hover:border-white dark:focus-visible:ring-white/60"
+        className="print-keep-together group flex min-w-0 cursor-grab flex-col border border-zinc-200 bg-white p-4 transition-colors hover:border-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 dark:border-border dark:bg-surface-card dark:hover:border-white dark:focus-visible:ring-white/60"
       >
         <div className="flex items-start gap-3">
           <span className="mt-px flex h-7 w-7 shrink-0 items-center justify-center border border-zinc-200 text-zinc-500 dark:border-border dark:text-text-secondary">

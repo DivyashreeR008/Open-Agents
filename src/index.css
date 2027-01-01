@@ -869,3 +869,123 @@ textarea::placeholder {
   color: var(--text-placeholder) !important;
   opacity: 1;
 }
+/* ===== Print Styles ===== */
+@media print {
+  /* Hide application chrome and interactive controls. */
+  header.fixed,
+  aside.fixed,
+  a[aria-label='Give feedback'],
+  .page-transition-overlay-next,
+  .page-transition-overlay-prev {
+    display: none !important;
+  }
+
+  /* Reset the page layout for printing. */
+  html,
+  body,
+  #root {
+    width: 100%;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  main {
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Keep both light and dark themes readable on paper. */
+  *,
+  *::before,
+  *::after {
+    color: #000 !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    border-color: #d4d4d4 !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  a {
+    color: #000 !important;
+    text-decoration: none !important;
+  }
+
+  /* Avoid splitting cards and output blocks unnecessarily. */
+  .panel,
+  .panel-flush,
+  .premium-hover-card,
+  .index-row,
+  .print-keep-together,
+  table,
+  pre {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Allow lengthy generated responses to span multiple pages. */
+  .markdown-output,
+  .print-output {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Wrap long output and code instead of clipping it. */
+  pre,
+  code,
+  .markdown-output pre,
+  .markdown-output code,
+  .markdown-output pre span {
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .markdown-output,
+  .markdown-output pre,
+  .markdown-output .overflow-x-auto {
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+
+  .markdown-output table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .markdown-output th,
+  .markdown-output td {
+    overflow-wrap: anywhere;
+  }
+
+  img {
+    max-width: 100% !important;
+    height: auto;
+  }
+
+  /* Preserve content normally revealed through animations. */
+  .premium-section,
+  .animate-fade-in,
+  .animate-slide-in {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

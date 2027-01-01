@@ -43,6 +43,8 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Added
 
+- Add browser print styles for agent pages and the catalogue, hiding application chrome, improving light and dark theme readability, and wrapping long output and code blocks ([#2835](https://github.com/DivyashreeR008/Open-Agents/issues/2835)).
+
 - The Compare agents filter has a clear button: it appears once the field holds text, empties the field in one action, restores every candidate, and returns focus to the field when used from the keyboard (#2775).
 - Catalogue search now looks at input field labels and placeholders, example inputs, and instructions as well as names and descriptions. Results are ranked so name matches appear first, one-character letter or digit queries only match at word starts, and cards explain which descriptive field matched (#64).
 - Read-only Settings storage usage with per-feature UTF-16 size estimates, largest consumers, early planning warnings, and a separately labelled browser origin-wide quota estimate ([#264](https://github.com/DivyashreeR008/Open-Agents/issues/264)).

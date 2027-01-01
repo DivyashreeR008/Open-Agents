@@ -208,7 +208,9 @@ export default function Sidebar({ open, onClose }) {
 
   return (
     <>
-      {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={onClose} />}
+      {open && (
+        <div className="fixed inset-0 z-30 bg-black/50 lg:hidden print:hidden" onClick={onClose} />
+      )}
 
       <aside
         inert={isDrawerHidden ? true : undefined}

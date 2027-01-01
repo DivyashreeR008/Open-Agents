@@ -109,7 +109,7 @@ export default function ScrollToBottom() {
       aria-hidden={!visible}
       onClick={handleClick}
       tabIndex={visible ? 0 : -1}
-      className={`fixed bottom-24 right-5 z-50 w-10 h-10 border border-zinc-300 dark:border-border-light bg-white dark:bg-surface hover:bg-zinc-100 dark:hover:bg-surface-hover flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-zinc-500 dark:focus:ring-offset-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-500 dark:focus-visible:ring-offset-surface ${transitionClasses} ${visibilityClasses}`}
+      className={`fixed bottom-24 right-5 z-50 w-10 h-10 border border-zinc-300 dark:border-border-light bg-white dark:bg-surface hover:bg-zinc-100 dark:hover:bg-surface-hover flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-zinc-500 dark:focus:ring-offset-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-zinc-500 dark:focus-visible:ring-offset-surface ${transitionClasses} ${visibilityClasses} print:hidden`}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

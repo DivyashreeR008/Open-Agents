@@ -13,7 +13,7 @@ export default function SkipToMainContentLink() {
         const main = document.getElementById(MAIN_CONTENT_ID)
         if (main) main.focus({ preventScroll: true })
       }}
-      className="fixed top-3 left-3 z-[200] -translate-y-[200%] border border-zinc-300 bg-black px-4 py-2 text-sm font-medium text-white shadow-lg transition-transform focus:translate-y-0 focus:outline-2 focus:outline-offset-2 focus:outline-zinc-500 dark:border-border-light dark:bg-white dark:text-black"
+      className="print:hidden fixed top-3 left-3 z-[200] -translate-y-[200%] border border-zinc-300 bg-black px-4 py-2 text-sm font-medium text-white shadow-lg transition-transform focus:translate-y-0 focus:outline-2 focus:outline-offset-2 focus:outline-zinc-500 dark:border-border-light dark:bg-white dark:text-black"
     >
       Skip to main content
     </a>
