@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import ComparePage from './ComparePage'
@@ -73,8 +73,34 @@ const headerNames = () =>
     .filter(Boolean)
 
 describe('ComparePage', () => {
+  let originalClipboardDescriptor
+  let originalExecCommandDescriptor
+
+  const mockClipboard = (clipboard) => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: clipboard,
+    })
+  }
+
   beforeEach(() => {
     agentsState = { agents: mockAgents, loading: false, error: null }
+    originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    originalExecCommandDescriptor = Object.getOwnPropertyDescriptor(document, 'execCommand')
+  })
+
+  afterEach(() => {
+    if (originalClipboardDescriptor) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor)
+    } else {
+      delete navigator.clipboard
+    }
+    if (originalExecCommandDescriptor) {
+      Object.defineProperty(document, 'execCommand', originalExecCommandDescriptor)
+    } else {
+      delete document.execCommand
+    }
+    vi.useRealTimers()
   })
 
   it('aligns the same attributes for each agent, in the order they were added', () => {
@@ -219,6 +245,115 @@ describe('ComparePage', () => {
       '0'
     )
     await expectNoA11yViolations(container)
+  })
+
+  it('hides Copy Comparison Link when fewer than two agents are selected', () => {
+    const { unmount } = renderAt('/compare')
+    expect(screen.queryByRole('button', { name: 'Copy Comparison Link' })).not.toBeInTheDocument()
+    unmount()
+
+    const { unmount: unmountOne } = renderAt('/compare?ids=alpha')
+    expect(screen.queryByRole('button', { name: 'Copy Comparison Link' })).not.toBeInTheDocument()
+    unmountOne()
+
+    renderAt('/compare?ids=alpha,ghost')
+    expect(screen.queryByRole('button', { name: 'Copy Comparison Link' })).not.toBeInTheDocument()
+  })
+
+  it('copies the ordered comparison URL without unknown ids and announces success for ~2s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    mockClipboard({ writeText })
+
+    const { container } = renderAt('/compare?ids=gamma,ghost,alpha')
+
+    const header = screen.getByRole('banner')
+    const copyBtn = within(header).getByRole('button', { name: 'Copy Comparison Link' })
+    expect(within(header).getByRole('link', { name: 'Browse agents' })).toBeInTheDocument()
+
+    await user.click(copyBtn)
+
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/compare?ids=gamma,alpha`)
+    const status = screen.getByText('Comparison link copied!')
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    await expectNoA11yViolations(container)
+
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(screen.queryByText('Comparison link copied!')).not.toBeInTheDocument()
+  })
+
+  it('falls back to textarea + execCommand when clipboard is missing or rejects', async () => {
+    const user = userEvent.setup()
+    mockClipboard(undefined)
+    const execCommand = vi.fn().mockReturnValue(true)
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand })
+
+    const { unmount } = renderAt('/compare?ids=beta,alpha')
+    await user.click(screen.getByRole('button', { name: 'Copy Comparison Link' }))
+
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(document.querySelector('textarea')).toBeNull()
+    expect(screen.getByText('Comparison link copied!')).toHaveAttribute('aria-live', 'polite')
+    unmount()
+
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'))
+    mockClipboard({ writeText })
+    execCommand.mockClear()
+
+    renderAt('/compare?ids=alpha,gamma')
+    await user.click(screen.getByRole('button', { name: 'Copy Comparison Link' }))
+
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/compare?ids=alpha,gamma`)
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(document.querySelector('textarea')).toBeNull()
+    expect(screen.getByText('Comparison link copied!')).toBeInTheDocument()
+  })
+
+  it('shows a labelled read-only input without success when both copy methods fail', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'))
+    mockClipboard({ writeText })
+    const execCommand = vi.fn().mockReturnValue(false)
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: execCommand })
+
+    const { container } = renderAt('/compare?ids=beta,alpha')
+    await user.click(screen.getByRole('button', { name: 'Copy Comparison Link' }))
+
+    expect(document.querySelector('textarea')).toBeNull()
+    expect(screen.queryByText('Comparison link copied!')).not.toBeInTheDocument()
+
+    const fallbackInput = screen.getByLabelText('Copy comparison link manually')
+    expect(fallbackInput).toHaveAttribute('readonly')
+    expect(fallbackInput).toHaveValue(`${window.location.origin}/compare?ids=beta,alpha`)
+    await expectNoA11yViolations(container)
+  })
+
+  it('clears success and fallback messages when the selection changes', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    mockClipboard({ writeText })
+
+    renderAt('/compare?ids=alpha,beta')
+    await user.click(screen.getByRole('button', { name: 'Copy Comparison Link' }))
+    expect(screen.getByText('Comparison link copied!')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Add an agent'), 'gamma')
+    expect(screen.queryByText('Comparison link copied!')).not.toBeInTheDocument()
+
+    writeText.mockRejectedValue(new Error('denied'))
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: vi.fn().mockReturnValue(false),
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Copy Comparison Link' }))
+    expect(screen.getByLabelText('Copy comparison link manually')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Remove Alpha Writer from comparison' }))
+    expect(screen.queryByLabelText('Copy comparison link manually')).not.toBeInTheDocument()
   })
 })
 
