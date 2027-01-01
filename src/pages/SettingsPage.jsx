@@ -11,6 +11,7 @@ import {
   KeyRound,
   AlertTriangle,
   Download,
+  Upload,
   Clock,
 } from 'lucide-react'
 import {
@@ -29,6 +30,7 @@ import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
 import { WORKSPACE_EXPORT_VERSION, downloadWorkspaceExport } from '../lib/workspaceExport'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import StorageUsage from '../components/StorageUsage'
+import ImportWorkspaceModal from '../components/ImportWorkspaceModal'
 import { getRunNotificationPrivacy, saveRunNotificationPrivacy } from '../lib/runNotifications'
 import openaiLogo from '../assets/openai.svg'
 import anthropicLogo from '../assets/anthropic.svg'
@@ -109,6 +111,9 @@ export default function SettingsPage() {
   const [notificationPrivacy, setNotificationPrivacy] = useState(getRunNotificationPrivacy)
   const [notificationMessage, setNotificationMessage] = useState('')
   const [confirmClearProvider, setConfirmClearProvider] = useState(null)
+  const [showImportModal, setShowImportModal] = useState(false)
+  const importTriggerRef = useRef(null)
+  const restoreImportFocus = useRef(false)
   const messageTimer = useRef(null)
   const clearAllTriggerRef = useRef(null)
   const clearAllConfirmRef = useRef(null)
@@ -126,6 +131,32 @@ export default function SettingsPage() {
         'error'
       )
     }
+  }
+
+  const handleWorkspaceRestored = (result) => {
+    restoreImportFocus.current = true
+    setShowImportModal(false)
+    setDefaultProvider(getGlobalKeys().defaultProvider || '')
+    setStorageStatus(getKeyStorageStatus())
+
+    const restoredCount = result.restoredKeys?.length ?? 0
+    const failedCount = result.failedKeys?.length ?? 0
+    if (result.partial) {
+      showMessage(
+        `Restored ${restoredCount} workspace ${restoredCount === 1 ? 'key' : 'keys'}, but ${failedCount} could not be saved because browser storage may be full. Reload the page to see updated data.`,
+        'error'
+      )
+    } else {
+      const verb = result.mode === 'replace' ? 'replaced' : 'merged'
+      showMessage(
+        `Workspace data ${verb} (${restoredCount} ${restoredCount === 1 ? 'key' : 'keys'} restored). Reload the page if open views do not update immediately.`
+      )
+    }
+  }
+
+  const closeImportModal = () => {
+    restoreImportFocus.current = true
+    setShowImportModal(false)
   }
 
   const refreshUsageState = () => {
@@ -159,6 +190,13 @@ export default function SettingsPage() {
       clearAllTriggerRef.current?.focus()
     }
   }, [confirmClearAll])
+
+  useEffect(() => {
+    if (!showImportModal && restoreImportFocus.current) {
+      restoreImportFocus.current = false
+      importTriggerRef.current?.focus()
+    }
+  }, [showImportModal])
 
   const closeClearAll = () => {
     restoreClearAllFocus.current = true
@@ -702,16 +740,31 @@ export default function SettingsPage() {
             file records schema version {WORKSPACE_EXPORT_VERSION} and the moment it was made.
             Provider API keys and the encrypted automation vault are never included.
           </p>
-          <button
-            type="button"
-            onClick={handleExportWorkspace}
-            className="flex items-center gap-2 h-8 px-3 text-sm font-medium transition-colors text-zinc-900 border border-zinc-300 hover:bg-zinc-500/10 dark:text-white dark:border-border"
-          >
-            <Download size={15} aria-hidden="true" />
-            Export workspace data
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportWorkspace}
+              className="flex items-center gap-2 h-8 px-3 text-sm font-medium transition-colors text-zinc-900 border border-zinc-300 hover:bg-zinc-500/10 dark:text-white dark:border-border"
+            >
+              <Download size={15} aria-hidden="true" />
+              Export workspace data
+            </button>
+            <button
+              ref={importTriggerRef}
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="flex items-center gap-2 h-8 px-3 text-sm font-medium transition-colors text-zinc-900 border border-zinc-300 hover:bg-zinc-500/10 dark:text-white dark:border-border"
+            >
+              <Upload size={15} aria-hidden="true" />
+              Import / Restore workspace data
+            </button>
+          </div>
         </div>
       </section>
+
+      {showImportModal && (
+        <ImportWorkspaceModal onClose={closeImportModal} onRestored={handleWorkspaceRestored} />
+      )}
 
       {/* ─────────────────────────────────────────── */}
       {/* SECTION 4 — Privacy                         */}
