@@ -17,6 +17,25 @@ describe('label lifecycle documentation', () => {
     }
   })
 
+  it('keeps programme labels in the manifest so the sync does not prune them', () => {
+    expect(labelNames).toEqual(
+      expect.arrayContaining([
+        'nsoc26',
+        'kwoc2026',
+        'wocs',
+        'ECWoC27',
+        'level 1',
+        'level 2',
+        'level 3',
+        'SWoC27',
+        'Easy',
+        'Medium',
+        'Hard',
+        'security',
+      ])
+    )
+  })
+
   it('documents issue and pull-request lifecycles plus contribution rules', () => {
     expect(guide).toContain('## Issue lifecycle')
     expect(guide).toContain('## Pull request lifecycle')

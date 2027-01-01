@@ -4,7 +4,7 @@ Labels are how this repository turns its contribution process into something vis
 
 ## Source of truth
 
-`.github/labels.yml` is the source of truth for label names, colours, and descriptions. The `Sync Labels` workflow applies that file to the repository. Do not rename a label in the GitHub UI: update the YAML file so the next sync does not undo the change.
+`.github/labels.yml` is the source of truth for label names, colours, and descriptions. The `Sync Labels` workflow applies that file to the repository. Do not rename a label in the GitHub UI: update the YAML file so the next sync does not undo the change. The sync also deletes any repository label that is not in the file, so add a new label here before using it.
 
 Automation applies most labels:
 
@@ -71,6 +71,17 @@ Exemptions from the issue stale workflow are `pinned`, `security`, `good first i
 | `duplicate`     | Another open issue or pull request already covers the same work.   |
 | `invalid`       | The report cannot be reproduced or does not describe this project. |
 | `wontfix`       | The team has decided not to make this change.                      |
+| `ux`            | User experience.                                                   |
+| `testing`       | Tests and coverage.                                                |
+| `tooling`       | Build, lint and developer tooling.                                 |
+| `performance`   | Speed and bundle size.                                             |
+| `reliability`   | Robustness and error handling.                                     |
+| `data`          | Catalogue and data fixes.                                          |
+| `storage`       | Storage and persistence.                                           |
+| `workflows`     | Multi-step agent workflows.                                        |
+| `automations`   | Scheduled automations.                                             |
+| `analytics`     | Usage analytics and cost.                                          |
+| `search`        | Search and filtering.                                              |
 
 ### Programme and difficulty
 
@@ -86,6 +97,21 @@ Exemptions from the issue stale workflow are `pinned`, `security`, `good first i
 | `level3`             | Pull request scored at level 3 (+10). Derived from hard difficulty.   |
 | `good first issue`   | The work is approachable for a newcomer; paired with easy difficulty. |
 | `help wanted`        | The team is actively looking for someone to take the work.            |
+
+### Other programmes
+
+The NSoC labels above are kept alongside these. `level 1` to `level 3` (with a space) are separate labels from NSoC's `level1` to `level3`.
+
+| Programme                         | Labels                        | Meaning                                                                                                   |
+| --------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Social Winter of Code 2027 (SWoC) | `SWoC27`                      | Eligible for SWoC27. A merged pull request needs `SWoC27` plus exactly one of `Easy`, `Medium` or `Hard`. |
+|                                   | `Easy`                        | SWoC27 difficulty worth 20 points.                                                                        |
+|                                   | `Medium`                      | SWoC27 difficulty worth 30 points.                                                                        |
+|                                   | `Hard`                        | SWoC27 difficulty worth 40 points.                                                                        |
+| Winter of Code Social 2026 (WOCS) | `wocs`                        | Eligible for WOCS. A merged pull request needs `wocs` and one of `level 1`, `level 2` or `level 3`.       |
+| Elite Coders Winter of Code 2027  | `ECWoC27`                     | Marks ECWoC27 work.                                                                                       |
+|                                   | `level 1` `level 2` `level 3` | ECWoC27 levels worth 3, 7 and 10 points.                                                                  |
+| KWoC 2026                         | `kwoc2026`                    | Marks KWoC 2026 season work.                                                                              |
 
 ### Workflow and automation
 

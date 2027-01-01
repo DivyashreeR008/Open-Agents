@@ -97,3 +97,91 @@
 - name: 'stale'
   color: 'ededed'
   description: 'No recent activity; will close after the stale grace period'
+
+- name: 'kwoc2026'
+  color: '1d76db'
+  description: 'KWoC 2026 season'
+
+- name: 'security'
+  color: 'b60205'
+  description: 'Security related'
+
+- name: 'ux'
+  color: '5319e7'
+  description: 'User experience'
+
+- name: 'testing'
+  color: '0e8a16'
+  description: 'Tests and coverage'
+
+- name: 'tooling'
+  color: 'bfd4f2'
+  description: 'Build, lint and dev tooling'
+
+- name: 'performance'
+  color: 'fbca04'
+  description: 'Speed and bundle size'
+
+- name: 'reliability'
+  color: 'd93f0b'
+  description: 'Robustness and error handling'
+
+- name: 'data'
+  color: 'c2e0c6'
+  description: 'Catalogue and data fixes'
+
+- name: 'workflows'
+  color: '0052cc'
+  description: 'Multi-step agent workflows'
+
+- name: 'analytics'
+  color: '5319e7'
+  description: 'Usage analytics and cost'
+
+- name: 'automations'
+  color: '6f42c1'
+  description: 'Scheduled automations'
+
+- name: 'search'
+  color: 'bfd4f2'
+  description: 'Search and filtering'
+
+- name: 'storage'
+  color: '0052cc'
+  description: 'Storage and persistence'
+
+- name: 'wocs'
+  color: '5319e7'
+  description: 'Winter of Code Social 2026 eligible issue'
+
+- name: 'level 1'
+  color: '0e8a16'
+  description: 'ECWoC 2027 Level 1 - 3 points'
+
+- name: 'level 2'
+  color: 'fbca04'
+  description: 'ECWoC 2027 Level 2 - 7 points'
+
+- name: 'level 3'
+  color: 'b60205'
+  description: 'ECWoC 2027 Level 3 - 10 points'
+
+- name: 'ECWoC27'
+  color: '1d9bf0'
+  description: 'Elite Coders Winter of Code 2027'
+
+- name: 'SWoC27'
+  color: '1d9bf0'
+  description: 'Social Winter of Code 2027 eligible issue'
+
+- name: 'Easy'
+  color: '2ea44f'
+  description: 'SWoC27 Easy - 20 points'
+
+- name: 'Medium'
+  color: 'd29922'
+  description: 'SWoC27 Medium - 30 points'
+
+- name: 'Hard'
+  color: 'cf222e'
+  description: 'SWoC27 Hard - 40 points'
