@@ -50,6 +50,7 @@ const STATUS_COLORS = {
 // Read a key saved by useApiKey for a provider other than the one currently
 // selected in the top bar. Those values are stored as { key, expiresAt } JSON,
 // with a legacy plaintext fallback.
+
 function readSessionProviderKey(provider) {
   const storageKey = `oa_apikey_${provider}`
   let raw = null
@@ -63,7 +64,11 @@ function readSessionProviderKey(provider) {
     const { key, expiresAt } = JSON.parse(raw)
     if (!key) return ''
     if (Number.isFinite(expiresAt) && Date.now() > expiresAt) {
-      sessionStorage.removeItem(storageKey)
+      try {
+        sessionStorage.removeItem(storageKey)
+      } catch {
+        // Ignore storage cleanup failures.
+      }
       return ''
     }
     return key
