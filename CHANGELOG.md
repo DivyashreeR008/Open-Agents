@@ -38,6 +38,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Changed
 
+- Privacy Threat Modeler now assesses risks against the seven LINDDUN privacy threat types instead of "STRIDE-lite", ties each risk to a data flow, and no longer assumes data types or a regulation that were left empty (#2940).
 - Persist growing feature datasets (history, analytics, execution traces, scheduler jobs/results, automations, prompt history, collections, local workflows, marketplace listings/drafts/votes/reports, and ratings) per record via IndexedDB (`open-agents-data`) with an atomic per-record `localStorage` fallback instead of re-serializing entire datasets on every change ([#327](https://github.com/DivyashreeR008/Open-Agents/issues/327)).
 - Distinguish reported, estimated and unknown run costs in the spend popup, including missing usage and legacy amounts; disclose estimates and omissions in retained-run totals ([#297](https://github.com/DivyashreeR008/Open-Agents/issues/297)).
 
