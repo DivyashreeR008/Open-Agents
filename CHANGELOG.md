@@ -19,6 +19,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- Added a central browser storage key registry (`src/lib/storageKeys.js`) with uniqueness, cross-store shadowing, and naming-convention validation (`oa_<snake_case>`), documented grandfathered legacy names in `docs/STORAGE.md`, and wired `src/lib/storageCleanup.js` directly to it so active keys (`oa_marketplace_reports`, `oa_search_history_v1`, `oa_run_notification_privacy`) are no longer dropped during cleanup (#273).
 - Long unbroken model output and error messages now wrap within automation notification emails while preserving line breaks and safe HTML escaping (#96).
 - Batch mode now says why an uploaded file was not loaded: a CSV with a quote that is never closed (with its line number), a file with no items, or a file the browser cannot read. Before, an unclosed quote silently merged every later row into one item (#90).
 - Collection counts now use one shared definition on the sidebar, collection list, collection detail view, and pickers: stored IDs occupy capacity, while IDs that no longer match a catalogue agent are identified once and explained as unavailable instead of being counted as runnable agents (#148).
