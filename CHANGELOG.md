@@ -19,6 +19,7 @@ changelog tooling is planned but not yet in place (see ROADMAP.md, section 6).
 
 ### Fixed
 
+- The mobile navigation menu closes with Escape and returns focus to its toggle button, and its controls can no longer be reached by keyboard or screen reader while it is closed (#2943).
 - Long unbroken model output and error messages now wrap within automation notification emails while preserving line breaks and safe HTML escaping (#96).
 - Batch mode now says why an uploaded file was not loaded: a CSV with a quote that is never closed (with its line number), a file with no items, or a file the browser cannot read. Before, an unclosed quote silently merged every later row into one item (#90).
 - Collection counts now use one shared definition on the sidebar, collection list, collection detail view, and pickers: stored IDs occupy capacity, while IDs that no longer match a catalogue agent are identified once and explained as unavailable instead of being counted as runnable agents (#148).
