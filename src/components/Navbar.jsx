@@ -61,6 +61,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
   const themeMenuRef = useRef(null)
   const spendMenuRef = useRef(null)
   const spendToggleRef = useRef(null)
+  const mobileMenuToggleRef = useRef(null)
   const { totalSpend, retainedSpend, runs, startedAt, costSummary, clearSession } =
     useSessionSpend()
   const spendEstimateNote = describeEstimatedRuns(runs)
@@ -136,6 +137,32 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
     }
   }, [showThemeMenu])
 
+  useEffect(() => {
+    // A popup opened over the menu handles the first Escape.
+    if (!mobileMenuOpen || showSpendPopup || showThemeMenu) return undefined
+
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      // An open dialog makes the app bar inert and closes on its own.
+      if (mobileMenuToggleRef.current?.closest('[inert]')) return
+      // Escape also clears the agent form (a window listener), so stop here.
+      event.stopPropagation()
+      setMobileMenuOpen(false)
+      mobileMenuToggleRef.current?.focus()
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [mobileMenuOpen, showSpendPopup, showThemeMenu])
+
+  // The control that was used turns inert, so focus moves to the toggle first.
+  // A dialog opened next then returns focus there when it closes.
+  const leaveMobileMenu = () => {
+    if (!mobileMenuOpen) return
+    mobileMenuToggleRef.current?.focus()
+    setMobileMenuOpen(false)
+  }
+
   const chooseTheme = (mode) => {
     if (mode === 'system') setSystemDark(systemPrefersDark())
     setThemeMode(mode)
@@ -146,7 +173,7 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
   }
 
   const handleSearchClick = () => {
-    setMobileMenuOpen(false)
+    leaveMobileMenu()
     if (onOpenCommandPalette) {
       onOpenCommandPalette()
       return
@@ -345,10 +372,12 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
             </Link>
 
             <button
+              ref={mobileMenuToggleRef}
               onClick={() => setMobileMenuOpen((open) => !open)}
               className="btn-icon sm:hidden"
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
+              aria-controls="nav-mobile-menu"
             >
               {mobileMenuOpen ? <X size={17} /> : <Menu size={17} />}
             </button>
@@ -357,6 +386,9 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
 
         {/* Mobile fallback for the search affordance */}
         <div
+          id="nav-mobile-menu"
+          inert={mobileMenuOpen ? undefined : true}
+          aria-hidden={!mobileMenuOpen || undefined}
           className={`overflow-hidden border-b border-zinc-200 bg-white transition-[max-height,opacity] duration-200 sm:hidden dark:border-border dark:bg-surface ${
             mobileMenuOpen ? 'max-h-24 opacity-100' : 'max-h-0 opacity-0'
           }`}
@@ -394,8 +426,8 @@ export default function Navbar({ sidebarOpen, setSidebarOpen, onOpenCommandPalet
               </a>
               <button
                 onClick={() => {
+                  leaveMobileMenu()
                   setShowShortcuts(true)
-                  setMobileMenuOpen(false)
                 }}
                 className="btn-secondary"
               >
