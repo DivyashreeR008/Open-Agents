@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const workflow = readFileSync('.github/workflows/stale.yml', 'utf8')
-const labels = readFileSync('.github/labels.yml', 'utf8')
+const workflow = readFileSync('.github/workflows/stale.yml', 'utf8').replace(/\r\n?/g, '\n')
+const labels = readFileSync('.github/labels.yml', 'utf8').replace(/\r\n?/g, '\n')
 
 function value(name) {
   const match = workflow.match(new RegExp(`^\\s{10}${name}:\\s*(.+)$`, 'm'))
