@@ -9,7 +9,12 @@ export function getRunNotificationPrivacy() {
 }
 
 export function saveRunNotificationPrivacy(value) {
-  localStorage.setItem(PRIVACY_KEY, value === 'detailed' ? 'detailed' : 'private')
+  try {
+    localStorage.setItem(PRIVACY_KEY, value === 'detailed' ? 'detailed' : 'private')
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function notifyRun(title, body) {

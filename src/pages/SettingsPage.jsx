@@ -385,11 +385,10 @@ export default function SettingsPage() {
           aria-describedby="notification-privacy-help"
           value={notificationPrivacy}
           onChange={(event) => {
-            try {
-              saveRunNotificationPrivacy(event.target.value)
+            if (saveRunNotificationPrivacy(event.target.value)) {
               setNotificationPrivacy(event.target.value)
               setNotificationMessage('Notification preference saved.')
-            } catch {
+            } else {
               setNotificationMessage(
                 'Could not save the notification preference. Allow browser storage, then try again.'
               )

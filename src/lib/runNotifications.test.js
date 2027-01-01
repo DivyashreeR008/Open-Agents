@@ -39,6 +39,23 @@ describe('run notification privacy boundary', () => {
     }
   )
 
+  it('reports a successful preference write', () => {
+    expect(saveRunNotificationPrivacy('detailed')).toBe(true)
+    expect(getRunNotificationPrivacy()).toBe('detailed')
+  })
+
+  it.each(['SecurityError', 'QuotaExceededError'])(
+    'returns false and keeps the stored choice on %s',
+    (name) => {
+      saveRunNotificationPrivacy('private')
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('blocked', name)
+      })
+      expect(saveRunNotificationPrivacy('detailed')).toBe(false)
+      expect(getRunNotificationPrivacy()).toBe('private')
+    }
+  )
+
   it('fails private when storage cannot be read', () => {
     saveRunNotificationPrivacy('detailed')
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
