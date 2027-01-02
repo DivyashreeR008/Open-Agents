@@ -10,6 +10,7 @@
 
 export const WORKSPACE_EXPORT_APP = 'open-agents'
 export const WORKSPACE_EXPORT_VERSION = 1
+export const BACKUP_META_KEY = 'oa_workspace_backup_meta'
 
 /**
  * The datasets that make up a workspace. Keep this list in step with the
@@ -160,6 +161,46 @@ export function serializeWorkspaceExport(document) {
   return `${JSON.stringify(document, null, 2)}\n`
 }
 
+function hashText(text) {
+  let hash = 2166136261
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0).toString(16)
+}
+
+/** Build a compact per-section snapshot so future edits can be compared to an export. */
+export function buildWorkspaceSnapshot(document) {
+  const sections = {}
+  if (!document || !document.data) return sections
+
+  for (const item of document.summary || []) {
+    const raw = JSON.stringify(document.data[item.id] || {})
+    sections[item.id] = {
+      entries: item.entries ?? 0,
+      hash: hashText(raw),
+    }
+  }
+  return sections
+}
+
+/** Persist the timestamp and section snapshot of the most recent workspace export. */
+export function recordWorkspaceBackup(document, { storage = getStorage() } = {}) {
+  if (!storage || !document) return false
+  try {
+    const record = {
+      exportedAt: document.exportedAt,
+      totalEntries: document.totalEntries ?? 0,
+      sections: buildWorkspaceSnapshot(document),
+    }
+    storage.setItem(BACKUP_META_KEY, JSON.stringify(record))
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * Build the export and download it as a single file. Returns the filename and
  * the document so the caller can report what was written.
@@ -176,6 +217,7 @@ export function downloadWorkspaceExport({ now = new Date() } = {}) {
   anchor.download = filename
   anchor.click()
   URL.revokeObjectURL(url)
+  recordWorkspaceBackup(document)
 
   return { filename, document }
 }
