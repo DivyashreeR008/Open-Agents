@@ -86,12 +86,14 @@ describe('AnalyticsPage session spend and export', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: /Export Dashboard Data/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Export Dashboard Data/ }))
 
     expect(createObjectURL).toHaveBeenCalledTimes(1)
     const blob = createObjectURL.mock.calls[0][0]
     expect(blob.type).toBe('application/json')
     const payload = JSON.parse(await blob.text())
+    expect(payload.timeRange).toBe('all')
+    expect(payload.timeRangeLabel).toBe('All Time')
     expect(payload.summary.totalRuns).toBe(5)
     expect(payload.topAgents[0].agentName).toBe('Researcher')
     expect(payload.providerDistribution[0].name).toBe('openai')

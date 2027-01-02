@@ -86,7 +86,7 @@ describe('import coverage in the real analytics page', () => {
       expect(screen.getByText('Gemini (50%)')).toBeInTheDocument()
       expect(screen.getByText('KNOWN RUNS').previousElementSibling).toHaveTextContent('2')
       expect(screen.getByText('Origin unknown')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: /Export Dashboard Data/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /Export Dashboard Data/ }))
       const exported = JSON.parse(await create.mock.calls[0][0].text())
       expect(exported.metadataCoverage.provider).toEqual({ known: 2, unknown: 1 })
       expect(exported.provenance).toEqual({ imported: 1, recorded: 1, unknown: 1 })

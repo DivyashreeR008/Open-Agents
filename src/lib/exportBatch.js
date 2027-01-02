@@ -23,7 +23,7 @@ function downloadBlob(content, mimeType, filename) {
   URL.revokeObjectURL(url)
 }
 
-function csvEscape(value) {
+export function csvEscape(value) {
   let str = String(value ?? '')
   // A cell that starts with one of these characters can be interpreted as a
   // formula by spreadsheet software. Prefixing an apostrophe keeps the value
