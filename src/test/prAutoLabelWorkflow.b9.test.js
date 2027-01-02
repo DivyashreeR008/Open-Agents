@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const workflow = readFileSync('.github/workflows/pr-auto-label.yml', 'utf8')
+const workflow = readFileSync('.github/workflows/pr-auto-label.yml', 'utf8').replace(/\r\n?/g, '\n')
 
 function workflowScript() {
   const marker = '          script: |\n'

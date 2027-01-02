@@ -22,8 +22,8 @@ describe('TokenCounter display', () => {
 
     render(<TokenCounter value="a prompt" modelId="gpt-4.1" />)
 
-    expect(screen.getByText(/~12,345 tokens/)).toBeInTheDocument()
-    expect(screen.getByText(/\/ 128,000/)).toBeInTheDocument()
+    expect(screen.getByText(`~${(12345).toLocaleString()} tokens`)).toBeInTheDocument()
+    expect(screen.getByText(`/ ${(128000).toLocaleString()}`)).toBeInTheDocument()
   })
 
   it('shows zero as a readable count instead of an empty value', () => {
@@ -32,7 +32,7 @@ describe('TokenCounter display', () => {
 
     render(<TokenCounter />)
 
-    expect(screen.getByText(/~0 tokens/)).toBeInTheDocument()
-    expect(screen.getByText(/\/ 128,000/)).toBeInTheDocument()
+    expect(screen.getByText(`~${(0).toLocaleString()} tokens`)).toBeInTheDocument()
+    expect(screen.getByText(`/ ${(128000).toLocaleString()}`)).toBeInTheDocument()
   })
 })
