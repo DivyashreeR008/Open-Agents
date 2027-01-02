@@ -7,6 +7,7 @@ import {
   loadRecordsSync,
   persistBatch,
 } from './recordStore'
+import { readCostProvenance, summarizeSpend } from './spendProvenance'
 
 const STORAGE_KEY = 'oa_analytics'
 const RECORD_PREFIX = getRecordPrefix('analytics')
@@ -126,6 +127,13 @@ export function recordAnalyticsRun({
   provider,
   model,
   duration,
+  inputTokens,
+  outputTokens,
+  inputCost,
+  outputCost,
+  totalCost,
+  costProvenance,
+  usageSource,
 }) {
   const event = {
     id: runId || `${agentId}_${Date.now()}`,
@@ -137,6 +145,13 @@ export function recordAnalyticsRun({
     model: model || '',
     duration: duration ?? null,
     timestamp: Date.now(),
+    ...(inputTokens !== undefined ? { inputTokens } : {}),
+    ...(outputTokens !== undefined ? { outputTokens } : {}),
+    ...(inputCost !== undefined ? { inputCost } : {}),
+    ...(outputCost !== undefined ? { outputCost } : {}),
+    ...(totalCost !== undefined ? { totalCost } : {}),
+    ...(costProvenance !== undefined ? { costProvenance } : {}),
+    ...(usageSource !== undefined ? { usageSource } : {}),
   }
 
   const prev = loadEvents().filter((e) => e.id !== event.id)
@@ -182,6 +197,142 @@ export function allocateRoundedPercentages(items) {
   return allocated.map(({ remainder: _remainder, index: _index, ...item }) => item)
 }
 
+function isValidCost(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+function validNonNegative(value) {
+  return isValidCost(value) ? value : 0
+}
+
+function emptySpendStats() {
+  return {
+    totalCost: 0,
+    reported: 0,
+    estimated: 0,
+    unattributed: 0,
+    reportedComponents: 0,
+    estimatedComponents: 0,
+    unknownComponents: 0,
+    totalTokens: 0,
+    runsWithCost: 0,
+    runsWithoutCost: 0,
+    byAgent: [],
+    byProvider: [],
+    byModel: [],
+  }
+}
+
+function normalizeSpendEvent(event) {
+  const validInput = isValidCost(event.inputCost)
+  const validOutput = isValidCost(event.outputCost)
+  const componentTotal = (validInput ? event.inputCost : 0) + (validOutput ? event.outputCost : 0)
+  const rawTotal = validNonNegative(event.totalCost)
+  // Preserve invalid/missing inputCost and outputCost verbatim so
+  // readCostProvenance() marks them 'unknown' instead of coercing them to 0.
+  return {
+    ...event,
+    totalCost: componentTotal > 0 ? componentTotal : rawTotal,
+  }
+}
+
+function addToSpendGroup(map, key, meta, runMetrics) {
+  if (!map.has(key)) {
+    map.set(key, {
+      ...meta,
+      runCount: 0,
+      knownRuns: 0,
+      totalCost: 0,
+      reported: 0,
+      estimated: 0,
+      unattributed: 0,
+      unknownComponents: 0,
+    })
+  }
+  const bucket = map.get(key)
+  bucket.runCount += 1
+  if (runMetrics.hasKnownCost) bucket.knownRuns += 1
+  bucket.totalCost += runMetrics.totalCost
+  bucket.reported += runMetrics.reported
+  bucket.estimated += runMetrics.estimated
+  bucket.unattributed += runMetrics.unattributed
+  bucket.unknownComponents += runMetrics.unknownComponents
+}
+
+function sortSpendGroups(map, labelKey) {
+  return [...map.values()].sort(
+    (a, b) =>
+      b.totalCost - a.totalCost ||
+      b.knownRuns - a.knownRuns ||
+      b.runCount - a.runCount ||
+      String(a[labelKey] || '').localeCompare(String(b[labelKey] || ''))
+  )
+}
+
+function computeSpendStats(events) {
+  if (!events.length) return emptySpendStats()
+
+  const normalized = events.map(normalizeSpendEvent)
+  const summary = summarizeSpend(normalized)
+  const byAgent = new Map()
+  const byProvider = new Map()
+  const byModel = new Map()
+  let totalTokens = 0
+  let runsWithCost = 0
+  let runsWithoutCost = 0
+
+  for (const event of normalized) {
+    totalTokens += validNonNegative(event.inputTokens) + validNonNegative(event.outputTokens)
+    const sources = readCostProvenance(event)
+    const runSummary = summarizeSpend([event])
+    const runTotal = runSummary.reported + runSummary.estimated + runSummary.unattributed
+    const hasKnownCost =
+      sources.input !== 'unknown' || sources.output !== 'unknown' || event.totalCost > 0
+
+    if (hasKnownCost) runsWithCost += 1
+    else runsWithoutCost += 1
+
+    const runMetrics = {
+      hasKnownCost,
+      totalCost: runTotal,
+      reported: runSummary.reported,
+      estimated: runSummary.estimated,
+      unattributed: runSummary.unattributed,
+      unknownComponents: runSummary.unknownComponents,
+    }
+
+    const agentId = typeof event.agentId === 'string' && event.agentId ? event.agentId : 'unknown'
+    const agentName =
+      typeof event.agentName === 'string' && event.agentName.trim()
+        ? event.agentName.trim()
+        : agentId
+    addToSpendGroup(byAgent, agentId, { agentId, agentName }, runMetrics)
+
+    const provider = knownAttribute(event.provider, ['unknown', 'any']) || 'unknown'
+    addToSpendGroup(byProvider, provider, { name: provider }, runMetrics)
+
+    const model =
+      typeof event.model === 'string' && event.model.trim() ? event.model.trim() : 'Unknown model'
+    addToSpendGroup(byModel, model, { model }, runMetrics)
+  }
+
+  return {
+    totalCost: summary.reported + summary.estimated + summary.unattributed,
+    reported: summary.reported,
+    estimated: summary.estimated,
+    unattributed: summary.unattributed,
+    reportedComponents: summary.reportedComponents,
+    estimatedComponents: summary.estimatedComponents,
+    unknownComponents: summary.unknownComponents,
+    totalTokens,
+    runsWithCost,
+    runsWithoutCost,
+    byAgent: sortSpendGroups(byAgent, 'agentName'),
+    byProvider: sortSpendGroups(byProvider, 'name'),
+    byModel: sortSpendGroups(byModel, 'model'),
+  }
+}
+
 /**
  * Derive every analytics figure from a stored event list.
  *
@@ -225,6 +376,7 @@ export function computeStats(events, timeRange = 'all', now = new Date()) {
         category: { known: 0, unknown: 0 },
       },
       provenance: { imported: 0, recorded: 0, unknown: 0 },
+      spend: emptySpendStats(),
     }
   }
 
@@ -391,6 +543,7 @@ export function computeStats(events, timeRange = 'all', now = new Date()) {
     recentRuns,
     metadataCoverage,
     provenance,
+    spend: computeSpendStats(filteredEvents),
   }
 }
 

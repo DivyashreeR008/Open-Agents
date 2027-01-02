@@ -106,6 +106,20 @@ describe('AgentRunner: reported token usage (#35)', () => {
       outputTokens: 567,
       source: 'reported',
     })
+
+    const analytics = readStoredList('oa_analytics')
+    expect(analytics).toHaveLength(1)
+    expect(spendRuns()[0].runId).toBe(history()[0].id)
+    expect(analytics[0].id).toBe(spendRuns()[0].runId)
+    expect(analytics[0]).toMatchObject({
+      inputTokens: spendRuns()[0].inputTokens,
+      outputTokens: spendRuns()[0].outputTokens,
+      inputCost: spendRuns()[0].inputCost,
+      outputCost: spendRuns()[0].outputCost,
+      totalCost: spendRuns()[0].totalCost,
+      costProvenance: spendRuns()[0].costProvenance,
+      usageSource: 'reported',
+    })
   })
 
   it('falls back to a labelled estimate when the provider reports no usage', async () => {

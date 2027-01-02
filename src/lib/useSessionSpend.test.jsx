@@ -291,4 +291,41 @@ describe('useSessionSpend recording', () => {
     expect(result.current.totalSpend).toBe(0)
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
+
+  it('returns the saved record with optional metadata and syncs hooks in the same tab', () => {
+    const first = renderHook(() => useSessionSpend())
+    const second = renderHook(() => useSessionSpend())
+
+    let saved
+    act(() => {
+      saved = first.result.current.addRun({
+        runId: 'agent-1_123',
+        agentId: 'agent-1',
+        agentName: 'Agent One',
+        provider: 'openai',
+        model: 'gpt-4o',
+        inputTokens: 100,
+        outputTokens: 50,
+        inputCost: 0.1,
+        outputCost: 0.2,
+        usageSource: 'reported',
+      })
+    })
+
+    expect(saved).toMatchObject({
+      runId: 'agent-1_123',
+      agentId: 'agent-1',
+      agentName: 'Agent One',
+      provider: 'openai',
+      totalCost: 0.30000000000000004,
+      costProvenance: { version: 1, input: 'reported', output: 'reported' },
+    })
+    expect(second.result.current.runs).toHaveLength(1)
+    expect(second.result.current.runs[0].runId).toBe('agent-1_123')
+    expect(second.result.current.totalSpend).toBeCloseTo(0.3, 10)
+
+    act(() => first.result.current.clearSession())
+    expect(second.result.current.runs).toEqual([])
+    expect(second.result.current.totalSpend).toBe(0)
+  })
 })

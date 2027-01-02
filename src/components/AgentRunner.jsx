@@ -386,7 +386,13 @@ export default function AgentRunner({ agent }) {
             source: 'estimated',
           }
 
-      addRun({
+      const outputRunId = `${agent.id}_${Date.now()}`
+
+      const spendRun = addRun({
+        runId: outputRunId,
+        agentId: agent.id,
+        agentName: agent.name,
+        provider: actualProvider,
         model,
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
@@ -394,8 +400,6 @@ export default function AgentRunner({ agent }) {
         outputCost: null,
         usageSource: usage.source,
       })
-
-      const outputRunId = `${agent.id}_${Date.now()}`
 
       const historyResult = saveRun({
         runId: outputRunId,
@@ -426,6 +430,15 @@ export default function AgentRunner({ agent }) {
         provider: actualProvider,
         model,
         duration: result.duration,
+        ...(spendRun && {
+          inputTokens: spendRun.inputTokens,
+          outputTokens: spendRun.outputTokens,
+          inputCost: spendRun.inputCost,
+          outputCost: spendRun.outputCost,
+          totalCost: spendRun.totalCost,
+          costProvenance: spendRun.costProvenance,
+          usageSource: spendRun.usageSource,
+        }),
       })
     } catch (err) {
       if (!isCurrentRun()) return
