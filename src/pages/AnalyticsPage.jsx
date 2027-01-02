@@ -1,4 +1,4 @@
-import { useState, useMemo, useId } from 'react'
+import { Suspense, lazy, useState, useMemo, useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BarChart3,
@@ -14,7 +14,6 @@ import {
   Calendar,
   Clock,
   Target,
-  Download,
   Filter,
 } from 'lucide-react'
 import { useAnalytics } from '../lib/useAnalytics'
@@ -23,6 +22,8 @@ import { describeEstimatedRuns } from '../lib/tokenUsageSource'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { formatCost } from '../lib/formatting'
+
+const AnalyticsExportBar = lazy(() => import('../components/AnalyticsExportBar'))
 
 // ── Provider colors ─────────────────────────────────────────────────────────
 const PROVIDER_COLORS = {
@@ -363,7 +364,9 @@ export default function AnalyticsPage() {
       )}
 
       {/* ── Export Bar ── */}
-      <ExportBar stats={stats} />
+      <Suspense fallback={null}>
+        <AnalyticsExportBar stats={stats} timeRange={timeRange} timeRangeLabel={timeRangeLabel} />
+      </Suspense>
 
       {confirmingClear && (
         <ConfirmDialog
@@ -1152,55 +1155,6 @@ function TokenUsageSection({ runs, totalTokens, totalSpend }) {
           })}
         </ul>
       </div>
-    </div>
-  )
-}
-
-// ── Export Bar ───────────────────────────────────────────────────────────────
-
-function ExportBar({ stats }) {
-  const handleExport = () => {
-    const data = {
-      exportedAt: new Date().toISOString(),
-      summary: {
-        totalRuns: stats.totalRuns,
-        uniqueAgents: stats.uniqueAgents,
-        favoriteProvider: stats.favoriteProvider,
-        currentStreak: stats.currentStreak,
-        longestStreak: stats.longestStreak,
-        avgRunsPerDay: stats.avgRunsPerDay,
-        mostProductiveDay: stats.mostProductiveDay,
-      },
-      topAgents: stats.topAgents,
-      providerDistribution: stats.providerDistribution,
-      categoryDistribution: stats.categoryDistribution,
-      metadataCoverage: stats.metadataCoverage,
-      provenance: stats.provenance,
-      recentRuns: stats.recentRuns,
-      dailyRuns: stats.dailyRuns,
-    }
-
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `dashboard-export-${new Date().toISOString().slice(0, 10)}.json`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
-  }
-
-  return (
-    <div className="flex justify-center mb-8 animate-fade-in" style={{ animationDelay: '760ms' }}>
-      <button
-        type="button"
-        onClick={handleExport}
-        className="flex items-center gap-2 h-8 px-3 text-xs font-semibold dark:text-text-secondary text-gray-500 border dark:border-border border-gray-200 hover:border-zinc-400 dark:hover:border-zinc-400 hover:text-black dark:hover:text-white transition-all duration-200 active:scale-[0.97]"
-      >
-        <Download size={14} aria-hidden="true" />
-        Export Dashboard Data
-      </button>
     </div>
   )
 }
