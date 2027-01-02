@@ -27,6 +27,11 @@ import {
 import { clearAutomationKeys } from '../lib/automationsService'
 import { apiKeyFieldProps } from '../lib/apiKeyFieldProps'
 import { WORKSPACE_EXPORT_VERSION, downloadWorkspaceExport } from '../lib/workspaceExport'
+import {
+  formatLastExportLabel,
+  getWorkspaceHealth,
+  setWorkspaceBackupSilenced,
+} from '../lib/workspaceHealth'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import StorageUsage from '../components/StorageUsage'
 import { getRunNotificationPrivacy, saveRunNotificationPrivacy } from '../lib/runNotifications'
@@ -105,6 +110,7 @@ export default function SettingsPage() {
   const [messageTone, setMessageTone] = useState('success')
   const [announcement, setAnnouncement] = useState('')
   const [storageStatus, setStorageStatus] = useState(() => getKeyStorageStatus())
+  const [workspaceHealth, setWorkspaceHealth] = useState(() => getWorkspaceHealth())
   const [confirmClearAll, setConfirmClearAll] = useState(false)
   const [notificationPrivacy, setNotificationPrivacy] = useState(getRunNotificationPrivacy)
   const [notificationMessage, setNotificationMessage] = useState('')
@@ -117,6 +123,7 @@ export default function SettingsPage() {
   const handleExportWorkspace = () => {
     try {
       const { filename } = downloadWorkspaceExport()
+      setWorkspaceHealth(getWorkspaceHealth())
       showMessage(
         `Workspace exported to ${filename}. Provider keys and the encrypted automation vault were not included.`
       )
@@ -126,6 +133,21 @@ export default function SettingsPage() {
         'error'
       )
     }
+  }
+
+  const handleToggleBackupReminders = (silence) => {
+    const { ok } = setWorkspaceBackupSilenced(silence)
+    setWorkspaceHealth(getWorkspaceHealth())
+    if (!ok) {
+      showMessage(
+        'Backup reminder preference could not be saved because browser storage is unavailable.',
+        'error'
+      )
+      return
+    }
+    showMessage(
+      silence ? 'Workspace backup reminders silenced.' : 'Workspace backup reminders resumed.'
+    )
   }
 
   const refreshUsageState = () => {
@@ -150,6 +172,16 @@ export default function SettingsPage() {
     },
     []
   )
+
+  useEffect(() => {
+    const refreshHealth = () => setWorkspaceHealth(getWorkspaceHealth())
+    window.addEventListener('storage', refreshHealth)
+    window.addEventListener('focus', refreshHealth)
+    return () => {
+      window.removeEventListener('storage', refreshHealth)
+      window.removeEventListener('focus', refreshHealth)
+    }
+  }, [])
 
   useEffect(() => {
     if (confirmClearAll) {
@@ -700,8 +732,96 @@ export default function SettingsPage() {
           <p className="mb-3 text-xs dark:text-text-secondary text-gray-600 leading-relaxed">
             Write all of it to one JSON file you can keep, inspect, or carry to another machine. The
             file records schema version {WORKSPACE_EXPORT_VERSION} and the moment it was made.
-            Provider API keys and the encrypted automation vault are never included.
+            Provider API keys and the encrypted automation vault are never included. Because
+            workspace data stays in this browser only, clearing site data, switching devices, or
+            closing private windows removes it unless you keep a backup file.
           </p>
+
+          <div
+            data-testid="workspace-health-summary"
+            className="mb-4 border border-gray-200 dark:border-border bg-gray-50 dark:bg-surface-hover p-3 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <span className="font-semibold text-gray-900 dark:text-text-primary">
+                Workspace health:{' '}
+                {workspaceHealth.status === 'healthy'
+                  ? 'Up to date'
+                  : workspaceHealth.status === 'changes'
+                    ? 'Changes since last export'
+                    : workspaceHealth.status === 'needs-backup'
+                      ? 'Backup recommended'
+                      : 'Nothing stored yet'}
+              </span>
+              <span className="text-gray-500 dark:text-text-secondary">
+                {workspaceHealth.totalEntries} item{workspaceHealth.totalEntries === 1 ? '' : 's'}{' '}
+                in browser
+              </span>
+            </div>
+            <p className="text-gray-600 dark:text-text-secondary">
+              Last export:{' '}
+              <span className="font-medium text-gray-900 dark:text-text-primary">
+                {formatLastExportLabel(workspaceHealth.lastExportedAt)}
+              </span>
+              {workspaceHealth.daysSinceExport !== null && (
+                <span>
+                  {' '}
+                  (
+                  {workspaceHealth.daysSinceExport === 0
+                    ? 'today'
+                    : `${workspaceHealth.daysSinceExport}d ago`}
+                  )
+                </span>
+              )}
+            </p>
+            <p className="mt-1 text-gray-600 dark:text-text-secondary">
+              {workspaceHealth.lastExportedAt ? (
+                workspaceHealth.changedSections.length === 0 ? (
+                  'No changes recorded since the last export.'
+                ) : (
+                  <>
+                    Changed since last export: {workspaceHealth.changedSections.length} area
+                    {workspaceHealth.changedSections.length === 1 ? '' : 's'} (
+                    {workspaceHealth.entryDelta >= 0 ? '+' : ''}
+                    {workspaceHealth.entryDelta} net entries across{' '}
+                    {workspaceHealth.changedSections.map((s) => s.label).join(', ')}).
+                  </>
+                )
+              ) : workspaceHealth.totalEntries > 0 ? (
+                `${workspaceHealth.totalEntries} ${workspaceHealth.totalEntries === 1 ? 'entry' : 'entries'} across ${workspaceHealth.sectionCount} ${workspaceHealth.sectionCount === 1 ? 'area' : 'areas'} not yet exported.`
+              ) : (
+                'Create favorites, collections, or run history first to have data to back up.'
+              )}
+            </p>
+
+            {workspaceHealth.showReminder && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 dark:border-border pt-2">
+                <p className="text-gray-700 dark:text-text-secondary">
+                  Keep a periodic JSON export if you clear browser data or move between machines.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleToggleBackupReminders(true)}
+                  className="text-xs underline text-gray-600 hover:text-gray-900 dark:text-text-muted dark:hover:text-white"
+                >
+                  Silence reminder
+                </button>
+              </div>
+            )}
+
+            {workspaceHealth.silenced && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 dark:border-border pt-2">
+                <p className="text-gray-500 dark:text-text-muted">Backup reminders are silenced.</p>
+                <button
+                  type="button"
+                  onClick={() => handleToggleBackupReminders(false)}
+                  className="text-xs underline text-gray-600 hover:text-gray-900 dark:text-text-muted dark:hover:text-white"
+                >
+                  Resume reminders
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={handleExportWorkspace}
