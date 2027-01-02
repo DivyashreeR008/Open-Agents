@@ -201,6 +201,21 @@ describe('analytics rolling windows', () => {
         category: { known: 0, unknown: 0 },
       },
       provenance: { imported: 0, recorded: 0, unknown: 0 },
+      spend: {
+        totalCost: 0,
+        reported: 0,
+        estimated: 0,
+        unattributed: 0,
+        reportedComponents: 0,
+        estimatedComponents: 0,
+        unknownComponents: 0,
+        totalTokens: 0,
+        runsWithCost: 0,
+        runsWithoutCost: 0,
+        byAgent: [],
+        byProvider: [],
+        byModel: [],
+      },
     })
   })
 })
@@ -295,5 +310,205 @@ describe('analytics event cap and stored records', () => {
         .sort((a, b) => b.timestamp - a.timestamp)
         .map((item) => item.id)
     ).toEqual(['new', 'kept'])
+  })
+})
+
+describe('analytics spending derivations', () => {
+  it('aggregates spend across time ranges and groups by agent, provider, and model', () => {
+    const spendEvents = [
+      {
+        ...event('r1', {
+          agentId: 'a1',
+          agentName: 'Researcher',
+          provider: 'openai',
+          timestamp: at(5, 14),
+        }),
+        model: 'gpt-4o',
+        inputTokens: 1000,
+        outputTokens: 500,
+        inputCost: 0.1,
+        outputCost: 0.2,
+        totalCost: 0.3,
+        costProvenance: { version: 1, input: 'reported', output: 'reported' },
+        usageSource: 'reported',
+      },
+      {
+        ...event('r2', {
+          agentId: 'a2',
+          agentName: 'Writer',
+          provider: 'anthropic',
+          timestamp: at(5, 1), // 14 days ago: in 30d/90d/all, outside 7d
+        }),
+        model: 'claude-3-5-sonnet-20241022',
+        inputTokens: 2000,
+        outputTokens: 1000,
+        inputCost: 0.05,
+        outputCost: 0.15,
+        totalCost: 0.2,
+        costProvenance: { version: 1, input: 'estimated', output: 'estimated' },
+        usageSource: 'estimated',
+      },
+      {
+        ...event('r3', {
+          agentId: 'a1',
+          agentName: 'Researcher',
+          provider: 'openai',
+          timestamp: at(3, 1), // 75 days ago: in 90d/all, outside 30d/7d
+        }),
+        model: 'gpt-4o',
+        inputTokens: 500,
+        outputTokens: 250,
+        inputCost: 0,
+        outputCost: 0,
+        totalCost: 0,
+        costProvenance: { version: 1, input: 'reported', output: 'reported' },
+      },
+      {
+        // Legacy event without cost or provenance: must stay unknown, never repriced
+        ...event('r-legacy', {
+          agentId: 'a3',
+          agentName: 'Legacy',
+          provider: 'gemini',
+          timestamp: at(5, 13),
+        }),
+        model: 'gemini-2.5-flash',
+      },
+    ]
+
+    const all = computeStats(spendEvents, 'all', NOW).spend
+    expect(all.totalCost).toBeCloseTo(0.5, 10)
+    expect(all.reported).toBeCloseTo(0.3, 10)
+    expect(all.estimated).toBeCloseTo(0.2, 10)
+    expect(all.unknownComponents).toBe(2)
+    expect(all.totalTokens).toBe(5250)
+    expect(all.runsWithCost).toBe(3) // genuine zero-cost r3 counts as known
+    expect(all.runsWithoutCost).toBe(1)
+    expect(all.byAgent.map((a) => a.agentId)).toEqual(['a1', 'a2', 'a3'])
+    expect(all.byAgent[0].knownRuns).toBe(2)
+    expect(all.byAgent[2].knownRuns).toBe(0)
+    expect(all.byProvider.map((p) => p.name)).toEqual(['openai', 'anthropic', 'gemini'])
+    expect(all.byModel.map((m) => m.model)).toEqual([
+      'gpt-4o',
+      'claude-3-5-sonnet-20241022',
+      'gemini-2.5-flash',
+    ])
+
+    const seven = computeStats(spendEvents, '7d', NOW).spend
+    expect(seven.totalCost).toBeCloseTo(0.3, 10)
+    expect(seven.runsWithCost).toBe(1)
+    expect(seven.runsWithoutCost).toBe(1)
+    expect(seven.totalTokens).toBe(1500)
+
+    const thirty = computeStats(spendEvents, '30d', NOW).spend
+    expect(thirty.totalCost).toBeCloseTo(0.5, 10)
+    expect(thirty.runsWithCost).toBe(2)
+    expect(thirty.runsWithoutCost).toBe(1)
+
+    const ninety = computeStats(spendEvents, '90d', NOW).spend
+    expect(ninety.totalCost).toBeCloseTo(0.5, 10)
+    expect(ninety.runsWithCost).toBe(3)
+    expect(ninety.runsWithoutCost).toBe(1)
+  })
+
+  it('persists optional spend metadata in recordAnalyticsRun without breaking callers omitting it', () => {
+    recordAnalyticsRun({
+      runId: 'plain-run',
+      agentId: 'a1',
+      agentName: 'Plain',
+    })
+    recordAnalyticsRun({
+      runId: 'spend-run',
+      agentId: 'a2',
+      agentName: 'Priced',
+      provider: 'openai',
+      model: 'gpt-4o',
+      inputTokens: 100,
+      outputTokens: 50,
+      inputCost: 0.01,
+      outputCost: 0.02,
+      totalCost: 0.03,
+      costProvenance: { version: 1, input: 'estimated', output: 'estimated' },
+      usageSource: 'reported',
+    })
+
+    const stored = readStoredList(VOTES_KEY)
+    const plain = stored.find((item) => item.id === 'plain-run')
+    const priced = stored.find((item) => item.id === 'spend-run')
+
+    expect(plain).not.toHaveProperty('totalCost')
+    expect(plain).not.toHaveProperty('costProvenance')
+    expect(priced).toMatchObject({
+      inputTokens: 100,
+      outputTokens: 50,
+      totalCost: 0.03,
+      costProvenance: { version: 1, input: 'estimated', output: 'estimated' },
+      usageSource: 'reported',
+    })
+  })
+
+  it('rejects missing, null, negative, and non-finite cost values instead of coercing them to $0.00', () => {
+    const events = [
+      {
+        ...event('missing-input', { timestamp: at(5, 14) }),
+        outputCost: 0.2,
+        totalCost: 0.2,
+        costProvenance: { version: 1, input: 'reported', output: 'reported' },
+      },
+      {
+        ...event('missing-output', { timestamp: at(5, 14) }),
+        inputCost: 0.1,
+        totalCost: 0.1,
+        costProvenance: { version: 1, input: 'estimated', output: 'estimated' },
+      },
+      {
+        ...event('null-and-invalid', { timestamp: at(5, 14) }),
+        inputCost: null,
+        outputCost: 'not-a-number',
+        costProvenance: { version: 1, input: 'reported', output: 'reported' },
+      },
+      {
+        ...event('negative-and-infinite', { timestamp: at(5, 14) }),
+        inputCost: -1,
+        outputCost: Infinity,
+        costProvenance: { version: 1, input: 'reported', output: 'estimated' },
+      },
+      {
+        ...event('nan-input', { timestamp: at(5, 14) }),
+        inputCost: NaN,
+        outputCost: 0,
+        costProvenance: { version: 1, input: 'reported', output: 'reported' },
+      },
+      {
+        ...event('genuine-zero', { timestamp: at(5, 14) }),
+        inputCost: 0,
+        outputCost: 0,
+        totalCost: 0,
+        costProvenance: { version: 1, input: 'reported', output: 'reported' },
+      },
+    ]
+
+    const { spend } = computeStats(events, 'all', NOW)
+    expect(spend.reported).toBeCloseTo(0.2, 10)
+    expect(spend.estimated).toBeCloseTo(0.1, 10)
+    expect(spend.totalCost).toBeCloseTo(0.3, 10)
+    // Valid components:
+    // - missing-input: output (reported) = 1
+    // - missing-output: input (estimated) = 1
+    // - nan-input: output (reported, genuine 0) = 1
+    // - genuine-zero: input + output (reported, genuine 0) = 2
+    expect(spend.reportedComponents).toBe(4)
+    expect(spend.estimatedComponents).toBe(1)
+    // Unknown components:
+    // - missing-input: input = 1
+    // - missing-output: output = 1
+    // - null-and-invalid: input + output = 2
+    // - negative-and-infinite: input + output = 2
+    // - nan-input: input = 1
+    expect(spend.unknownComponents).toBe(7)
+    // Runs with at least one valid known cost component:
+    // missing-input, missing-output, nan-input, genuine-zero
+    expect(spend.runsWithCost).toBe(4)
+    // null-and-invalid, negative-and-infinite
+    expect(spend.runsWithoutCost).toBe(2)
   })
 })

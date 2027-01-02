@@ -1,4 +1,4 @@
-import { useState, useMemo, useId } from 'react'
+import { Suspense, lazy, useState, useMemo, useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BarChart3,
@@ -23,6 +23,9 @@ import { describeEstimatedRuns } from '../lib/tokenUsageSource'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { formatCost } from '../lib/formatting'
+
+const AnalyticsSpendSection = lazy(() => import('../components/AnalyticsSpendSection'))
+const EMPTY_RUNS = []
 
 // ── Provider colors ─────────────────────────────────────────────────────────
 const PROVIDER_COLORS = {
@@ -92,7 +95,11 @@ export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('all')
   const [confirmingClear, setConfirmingClear] = useState(false)
   const { stats, clearAnalytics } = useAnalytics(timeRange)
-  const { runs: spendRuns, totalSpend } = useSessionSpend()
+  const {
+    runs: spendRuns = EMPTY_RUNS,
+    totalSpend = 0,
+    costSummary: sessionCostSummary = null,
+  } = useSessionSpend()
   const totalTokens = useMemo(
     () => spendRuns.reduce((sum, r) => sum + (r.inputTokens || 0) + (r.outputTokens || 0), 0),
     [spendRuns]
@@ -205,6 +212,10 @@ export default function AnalyticsPage() {
             icon={<Zap size={16} />}
             delay={200}
           >
+            <p className="mb-3 text-xs dark:text-text-secondary text-gray-600">
+              No runs were recorded in {timeRangeLabel}. The Navbar session counter tracks
+              cumulative session spending and may differ from this range.
+            </p>
             <TokenUsageSection runs={spendRuns} totalTokens={totalTokens} totalSpend={totalSpend} />
           </SectionCard>
         )}
@@ -354,6 +365,22 @@ export default function AnalyticsPage() {
           navigate={navigate}
         />
       </SectionCard>
+
+      {/* ── Spending Breakdown (filtered by time range) ── */}
+      {stats.spend && (
+        <Suspense fallback={null}>
+          <AnalyticsSpendSection
+            spend={stats.spend}
+            totalRuns={stats.totalRuns}
+            timeRange={timeRange}
+            timeRangeLabel={timeRangeLabel}
+            sessionTotal={totalSpend}
+            sessionRunCount={spendRuns.length}
+            sessionCostSummary={sessionCostSummary}
+            navigate={navigate}
+          />
+        </Suspense>
+      )}
 
       {/* ── Token Usage & Cost (current session) ── */}
       {spendRuns.length > 0 && (
@@ -1178,6 +1205,7 @@ function ExportBar({ stats }) {
       provenance: stats.provenance,
       recentRuns: stats.recentRuns,
       dailyRuns: stats.dailyRuns,
+      ...(stats.spend ? { spend: stats.spend } : {}),
     }
 
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })

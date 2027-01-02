@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react'
 import { readCostProvenance, resolveCostComponent, summarizeSpend } from './spendProvenance'
 
 const STORAGE_KEY = 'oa_session_spend'
+export const SESSION_SPEND_UPDATE_EVENT = 'oa_session_spend_update'
 const MAX_RUNS = 200
 const CUMULATIVE_TOTAL_VERSION = 2
 
@@ -59,26 +60,45 @@ function loadSession() {
 function saveSession(data) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-  } catch {}
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function useSessionSpend() {
   const [sessionData, setSessionData] = useState(() => loadSession())
 
   useEffect(() => {
+    const sync = (event) => setSessionData(event?.detail ?? loadSession())
     const handleStorage = (e) => {
-      if (e.key === STORAGE_KEY) {
+      if (e.key === STORAGE_KEY || e.key === null) {
         setSessionData(loadSession())
       }
     }
     window.addEventListener('storage', handleStorage)
-    return () => window.removeEventListener('storage', handleStorage)
+    window.addEventListener(SESSION_SPEND_UPDATE_EVENT, sync)
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener(SESSION_SPEND_UPDATE_EVENT, sync)
+    }
   }, [])
 
   const addRun = useCallback((entry) => {
     // `usageSource` is 'reported' when the token counts came from the provider
     // and 'estimated' when they were derived from text length.
-    const { model, inputTokens, outputTokens, inputCost, outputCost, usageSource } = entry
+    const {
+      runId,
+      agentId,
+      agentName,
+      provider,
+      model,
+      inputTokens,
+      outputTokens,
+      inputCost,
+      outputCost,
+      usageSource,
+    } = entry
     const safeInputTokens = toNonNegativeNumber(inputTokens)
     const safeOutputTokens = toNonNegativeNumber(outputTokens)
     const input = resolveCostComponent(model, inputTokens, inputCost, 'input')
@@ -94,6 +114,10 @@ export function useSessionSpend() {
       costProvenance: { version: 1, input: input.source, output: output.source },
       timestamp: Date.now(),
       ...(usageSource ? { usageSource } : {}),
+      ...(typeof runId === 'string' && runId ? { runId } : {}),
+      ...(typeof agentId === 'string' && agentId ? { agentId } : {}),
+      ...(typeof agentName === 'string' && agentName ? { agentName } : {}),
+      ...(typeof provider === 'string' && provider ? { provider } : {}),
     }
 
     // Merge against the current on-disk value, not stale in-memory state,
@@ -113,13 +137,17 @@ export function useSessionSpend() {
     }
     saveSession(newData)
     setSessionData(newData)
+    window.dispatchEvent(new CustomEvent(SESSION_SPEND_UPDATE_EVENT, { detail: newData }))
+    return run
   }, [])
 
   const clearSession = useCallback(() => {
     try {
       localStorage.removeItem(STORAGE_KEY)
     } catch {}
-    setSessionData({ runs: [], totalSpend: 0, startedAt: null })
+    const empty = { runs: [], totalSpend: 0, startedAt: null }
+    setSessionData(empty)
+    window.dispatchEvent(new CustomEvent(SESSION_SPEND_UPDATE_EVENT, { detail: empty }))
   }, [])
 
   return {
