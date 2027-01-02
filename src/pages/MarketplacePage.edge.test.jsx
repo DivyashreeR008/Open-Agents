@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import { CATEGORIES } from '../agents/categories'
+import { MARKETPLACE_CATEGORIES } from '../lib/marketplace'
 import MarketplacePage from './MarketplacePage'
 
 vi.mock('../lib/useAgents', () => ({
@@ -138,5 +140,74 @@ describe('MarketplacePage filter and picker edges', () => {
 
     expect(within(dialog).getByText('No matching agents')).toBeInTheDocument()
     expect(within(picker).getByRole('option', { name: 'Summarizer' })).toBeInTheDocument()
+  })
+
+  it('includes expanded presets and unique listing categories in the filter dropdown', () => {
+    localStorage.setItem(
+      LISTINGS_KEY,
+      JSON.stringify([
+        seedListing({ id: 'mkt_eng', name: 'Eng Agent', category: 'Engineering' }),
+        seedListing({ id: 'mkt_audio_1', name: 'Audio One', category: 'Audio Processing' }),
+        seedListing({ id: 'mkt_audio_2', name: 'Audio Two', category: 'Audio Processing' }),
+      ])
+    )
+
+    render(
+      <MemoryRouter>
+        <MarketplacePage />
+      </MemoryRouter>
+    )
+
+    const categorySelect = screen.getByLabelText('Filter by category')
+    const options = Array.from(categorySelect.querySelectorAll('option'))
+    const optionValues = options.map((option) => option.value)
+
+    expect(optionValues).toEqual(['', ...MARKETPLACE_CATEGORIES, 'Audio Processing'])
+    expect(new Set(optionValues).size).toBe(optionValues.length)
+    CATEGORIES.forEach((category) => {
+      expect(optionValues).toContain(category)
+    })
+    expect(options.find((o) => o.value === '')).toHaveTextContent('All categories (3)')
+    expect(options.find((o) => o.value === 'Engineering')).toHaveTextContent('Engineering (1)')
+    expect(options.find((o) => o.value === 'Audio Processing')).toHaveTextContent(
+      'Audio Processing (2)'
+    )
+    expect(options.find((o) => o.value === 'Data Processing')).toHaveTextContent(
+      'Data Processing (0)'
+    )
+  })
+
+  it('filters by extended and custom categories and keeps counts updated on search', async () => {
+    localStorage.setItem(
+      LISTINGS_KEY,
+      JSON.stringify([
+        seedListing({ id: 'mkt_eng', name: 'Eng Agent', category: 'Engineering' }),
+        seedListing({ id: 'mkt_audio_1', name: 'Audio One', category: 'Audio Processing' }),
+        seedListing({ id: 'mkt_audio_2', name: 'Audio Two', category: 'Audio Processing' }),
+      ])
+    )
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <MarketplacePage />
+      </MemoryRouter>
+    )
+
+    const categorySelect = screen.getByLabelText('Filter by category')
+
+    await user.selectOptions(categorySelect, 'Engineering')
+    expect(headingNames()).toEqual(['Eng Agent'])
+    expect(screen.getByText('1 of 3 listings')).toBeInTheDocument()
+
+    await user.selectOptions(categorySelect, 'Audio Processing')
+    expect(headingNames()).toEqual(['Audio One', 'Audio Two'])
+    expect(screen.getByText('2 of 3 listings')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Search marketplace'), 'zzz')
+    expect(screen.getByText('No agents match your filters.')).toBeInTheDocument()
+    expect(screen.getByText('0 of 3 listings')).toBeInTheDocument()
+    expect(
+      within(categorySelect).getByRole('option', { name: 'Audio Processing (0)' })
+    ).toBeInTheDocument()
   })
 })

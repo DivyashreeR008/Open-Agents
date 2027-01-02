@@ -1,10 +1,14 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect } from 'vitest'
+import { CATEGORIES } from '../agents/categories'
 import {
   createAgentSnapshot,
   getAverageRating,
   filterListings,
   sanitizeAgentConfig,
   MARKETPLACE_CATEGORIES,
+  getMarketplaceCategories,
+  normalizeListing,
+  publishAgent,
 } from './marketplace'
 
 describe('getAverageRating', () => {
@@ -77,6 +81,26 @@ describe('filterListings', () => {
   it('returns empty array when nothing matches', () => {
     expect(filterListings(listings, { search: 'nonexistent_xyz' })).toHaveLength(0)
   })
+
+  it('filters by extended preset and pre-existing custom categories', () => {
+    const extendedListings = [
+      { name: 'Code Helper', category: 'Engineering', tags: ['code'] },
+      { name: 'Audio Transcriber', category: 'Audio Processing', tags: ['whisper'] },
+      { name: 'Audio Cleaner', category: 'Audio Processing', tags: ['denoise'] },
+    ]
+
+    expect(
+      filterListings(extendedListings, { category: 'Engineering' }).map((l) => l.name)
+    ).toEqual(['Code Helper'])
+    expect(
+      filterListings(extendedListings, { category: 'Audio Processing' }).map((l) => l.name)
+    ).toEqual(['Audio Transcriber', 'Audio Cleaner'])
+    expect(
+      filterListings(extendedListings, { category: 'Audio Processing', search: 'denoise' }).map(
+        (l) => l.name
+      )
+    ).toEqual(['Audio Cleaner'])
+  })
 })
 
 describe('sanitizeAgentConfig', () => {
@@ -145,5 +169,111 @@ describe('MARKETPLACE_CATEGORIES', () => {
 
   it('contains at least one category', () => {
     expect(MARKETPLACE_CATEGORIES.length).toBeGreaterThan(0)
+  })
+
+  it('preserves the three legacy categories with Data Processing as the default', () => {
+    expect(MARKETPLACE_CATEGORIES[0]).toBe('Data Processing')
+    expect(MARKETPLACE_CATEGORIES).toContain('Data Processing')
+    expect(MARKETPLACE_CATEGORIES).toContain('Content Generation')
+    expect(MARKETPLACE_CATEGORIES).toContain('Research')
+  })
+
+  it('includes all agent categories without duplicates', () => {
+    expect(new Set(MARKETPLACE_CATEGORIES).size).toBe(MARKETPLACE_CATEGORIES.length)
+    CATEGORIES.forEach((category) => {
+      expect(MARKETPLACE_CATEGORIES).toContain(category)
+    })
+  })
+})
+
+describe('publishAgent category handling', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    localStorage.clear()
+  })
+
+  it('accepts legacy, overlapping, and expanded preset categories', () => {
+    expect(
+      publishAgent({ name: 'Legacy', category: 'Content Generation', config: {} }).category
+    ).toBe('Content Generation')
+    expect(publishAgent({ name: 'Shared', category: 'Research', config: {} }).category).toBe(
+      'Research'
+    )
+    expect(publishAgent({ name: 'Extended', category: 'Engineering', config: {} }).category).toBe(
+      'Engineering'
+    )
+    expect(publishAgent({ name: 'Domain', category: 'Real Estate', config: {} }).category).toBe(
+      'Real Estate'
+    )
+  })
+
+  it('trims whitespace around valid preset categories', () => {
+    expect(
+      publishAgent({ name: 'Trimmed', category: '  Engineering  ', config: {} }).category
+    ).toBe('Engineering')
+  })
+
+  it('falls back to the default category for blank, invalid, or unknown values', () => {
+    const invalidValues = ['', '   ', null, undefined, 42, {}, 'Custom Bucket']
+    invalidValues.forEach((category, index) => {
+      const listing = publishAgent({ name: `Invalid ${index}`, category, config: {} })
+      expect(listing.category).toBe(MARKETPLACE_CATEGORIES[0])
+    })
+  })
+})
+
+describe('normalizeListing category handling', () => {
+  it('preserves legacy, expanded preset, and pre-existing custom categories', () => {
+    expect(normalizeListing({ id: 'mkt_1', category: 'Data Processing' }).category).toBe(
+      'Data Processing'
+    )
+    expect(normalizeListing({ id: 'mkt_2', category: 'Engineering' }).category).toBe('Engineering')
+    expect(normalizeListing({ id: 'mkt_3', category: 'Audio Processing' }).category).toBe(
+      'Audio Processing'
+    )
+    expect(normalizeListing({ id: 'mkt_4', category: '  Audio Processing  ' }).category).toBe(
+      'Audio Processing'
+    )
+  })
+
+  it('falls back to the default category for blank, whitespace-only, or non-string values', () => {
+    const invalidValues = ['', '   ', null, undefined, 42, []]
+    invalidValues.forEach((category, index) => {
+      expect(normalizeListing({ id: `mkt_bad_${index}`, category }).category).toBe(
+        MARKETPLACE_CATEGORIES[0]
+      )
+    })
+  })
+})
+
+describe('getMarketplaceCategories', () => {
+  it('returns the preset categories when listings are missing or malformed', () => {
+    expect(getMarketplaceCategories()).toEqual(MARKETPLACE_CATEGORIES)
+    expect(getMarketplaceCategories(null)).toEqual(MARKETPLACE_CATEGORIES)
+    expect(getMarketplaceCategories('not-an-array')).toEqual(MARKETPLACE_CATEGORIES)
+    expect(getMarketplaceCategories()).not.toBe(MARKETPLACE_CATEGORIES)
+  })
+
+  it('appends unique trimmed non-empty categories from existing listings after presets', () => {
+    const categories = getMarketplaceCategories([
+      null,
+      { id: '1', category: 'Research' },
+      { id: '2', category: 'Audio Processing' },
+      { id: '3', category: '  Audio Processing  ' },
+      { id: '4', category: '   ' },
+      { id: '5', category: '' },
+      { id: '6', category: 123 },
+      { id: '7', category: 'Robotics' },
+    ])
+
+    expect(categories.slice(0, MARKETPLACE_CATEGORIES.length)).toEqual(MARKETPLACE_CATEGORIES)
+    expect(categories.slice(MARKETPLACE_CATEGORIES.length)).toEqual([
+      'Audio Processing',
+      'Robotics',
+    ])
+    expect(new Set(categories).size).toBe(categories.length)
   })
 })

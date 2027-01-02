@@ -168,6 +168,7 @@ vi.mock('../hooks/useWorkflows', () => ({
 vi.mock('../lib/marketplace', () => ({
   MARKETPLACE_CATEGORIES: mockMarketplaceCategories,
   MARKETPLACE_SORTS: mockMarketplaceSorts,
+  getMarketplaceCategories: () => mockMarketplaceCategories,
   loadListings: () => mockListings,
   loadUserVotes: () => mockUserVotes,
   getImportedListingIds: () => mockImportedIds,

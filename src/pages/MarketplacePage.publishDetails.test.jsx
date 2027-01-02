@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { readStoredList } from '../test/storageTestHelpers'
+import { CATEGORIES } from '../agents/categories'
 
 const mocks = vi.hoisted(() => ({ importAgent: vi.fn() }))
 
@@ -34,6 +35,7 @@ vi.mock('../lib/marketplace', async (importOriginal) => {
 })
 
 import MarketplacePage from './MarketplacePage'
+import { MARKETPLACE_CATEGORIES } from '../lib/marketplace'
 
 const LISTINGS_KEY = 'oa_marketplace_listings'
 const DRAFTS_KEY = 'oa_marketplace_drafts'
@@ -151,5 +153,55 @@ describe('MarketplacePage publish details and import outcomes', () => {
       )
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Seed Agent' })).toBeInTheDocument()
+  })
+
+  it('exposes expanded presets without duplicates or a free-form category input', async () => {
+    localStorage.setItem(
+      LISTINGS_KEY,
+      JSON.stringify([seedListing({ category: 'Audio Processing' })])
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('button', { name: /publish to marketplace/i }))
+    const dialog = screen.getByRole('dialog', { name: /publish agent to marketplace/i })
+    const categorySelect = within(dialog).getByLabelText('Category')
+    const optionValues = Array.from(categorySelect.querySelectorAll('option')).map(
+      (option) => option.value
+    )
+
+    expect(categorySelect.tagName).toBe('SELECT')
+    expect(within(dialog).queryByRole('textbox', { name: /category/i })).toBeNull()
+    expect(optionValues).toEqual(MARKETPLACE_CATEGORIES)
+    expect(new Set(optionValues).size).toBe(optionValues.length)
+    expect(optionValues).toContain('Data Processing')
+    expect(optionValues).toContain('Content Generation')
+    expect(optionValues).toContain('Research')
+    CATEGORIES.forEach((category) => {
+      expect(optionValues).toContain(category)
+    })
+    expect(optionValues).not.toContain('Audio Processing')
+  })
+
+  it('publishes and displays an extended agent category', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: /publish to marketplace/i }))
+    const dialog = screen.getByRole('dialog', { name: /publish agent to marketplace/i })
+
+    await user.selectOptions(within(dialog).getByLabelText('Agent to publish'), 'a1')
+    await user.type(within(dialog).getByPlaceholderText('My Agent Pack'), 'Eng Pack')
+    await user.type(
+      within(dialog).getByPlaceholderText('What does this agent do?'),
+      'Helps review code'
+    )
+    await user.selectOptions(within(dialog).getByLabelText('Category'), 'Engineering')
+    await user.click(within(dialog).getByRole('checkbox', { name: /publish anonymously/i }))
+    await user.click(within(dialog).getByRole('button', { name: 'Publish' }))
+
+    const stored = readStoredList(LISTINGS_KEY)
+    expect(stored).toHaveLength(1)
+    expect(stored[0].category).toBe('Engineering')
+    expect(screen.getByTitle('Engineering')).toHaveTextContent('Engineering')
   })
 })

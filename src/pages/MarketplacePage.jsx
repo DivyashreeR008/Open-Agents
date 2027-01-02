@@ -22,6 +22,7 @@ import {
   MARKETPLACE_CATEGORIES,
   MARKETPLACE_SORTS,
   createAgentSnapshot,
+  getMarketplaceCategories,
   loadListings,
   publishAgent,
   importAgent,
@@ -706,6 +707,8 @@ export default function MarketplacePage() {
     return counts
   }, [searchMatchedListings])
 
+  const filterCategories = useMemo(() => getMarketplaceCategories(listings), [listings])
+
   const visible = useMemo(
     () => sortListings(filterListings(listings, { search, category }), sortOrder),
     [listings, search, category, sortOrder]
@@ -873,7 +876,7 @@ export default function MarketplacePage() {
           className={inputClass}
         >
           <option value="">All categories ({searchMatchedListings.length})</option>
-          {MARKETPLACE_CATEGORIES.map((c) => (
+          {filterCategories.map((c) => (
             <option key={c} value={c}>
               {c} ({marketplaceCategoryCounts[c] || 0})
             </option>
