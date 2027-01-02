@@ -36,11 +36,16 @@ function renderPage() {
 
 async function openPublish(user) {
   await user.click(screen.getByRole('button', { name: /publish to marketplace/i }))
-  return screen.getByRole('dialog', { name: /publish agent to marketplace/i })
+  return screen.findByRole('dialog', { name: /publish agent to marketplace/i })
+}
+
+async function selectAgent(user, dialog, name) {
+  await user.click(within(dialog).getByRole('combobox', { name: 'Agent to publish' }))
+  await user.click(within(dialog).getByRole('option', { name: new RegExp(name, 'i') }))
 }
 
 async function fillRequiredFields(user, dialog, { author = '' } = {}) {
-  await user.selectOptions(within(dialog).getByLabelText('Agent to publish'), 'a1')
+  await selectAgent(user, dialog, 'Summarizer')
   await user.type(within(dialog).getByPlaceholderText('My Agent Pack'), 'Safety Pack')
   await user.type(within(dialog).getByPlaceholderText('What does this agent do?'), 'Does things')
   if (author) await user.type(within(dialog).getByLabelText('Author'), author)
@@ -106,6 +111,25 @@ describe('MarketplacePage publish safety', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('closes an open agent dropdown on Escape without triggering the discard alert', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const dialog = await openPublish(user)
+    await fillRequiredFields(user, dialog)
+
+    const combobox = within(dialog).getByRole('combobox', { name: 'Agent to publish' })
+    await user.click(combobox)
+    expect(within(dialog).getByRole('listbox', { name: 'Agent to publish' })).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(within(dialog).queryByRole('listbox')).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    expect(combobox).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Discard this draft?')
+  })
+
   it('warns on Escape and discards only after confirmation', async () => {
     const user = userEvent.setup()
     renderPage()
@@ -146,14 +170,14 @@ describe('MarketplacePage publish safety', () => {
 
     expect(publish).toBeDisabled()
     expect(publish).toHaveAttribute('aria-describedby', 'publish-requirements')
-    expect(within(dialog).getByLabelText('Agent to publish')).toBeRequired()
+    expect(within(dialog).getByRole('combobox', { name: 'Agent to publish' })).toBeRequired()
     expect(within(dialog).getByLabelText('Display name')).toBeRequired()
     expect(within(dialog).getByLabelText('Description')).toBeRequired()
     expect(within(dialog).getByRole('status')).toHaveTextContent(
       'To publish, choose an agent, enter a display name, add a description, and enter an author or confirm anonymous publishing.'
     )
 
-    await user.selectOptions(within(dialog).getByLabelText('Agent to publish'), 'a1')
+    await selectAgent(user, dialog, 'Summarizer')
     expect(within(dialog).getByRole('status')).toHaveTextContent(
       'To publish, enter a display name, add a description, and enter an author or confirm anonymous publishing.'
     )

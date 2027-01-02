@@ -123,20 +123,20 @@ describe('MarketplacePage filter and picker edges', () => {
     )
 
     await user.click(screen.getByRole('button', { name: /publish to marketplace/i }))
-    const dialog = screen.getByRole('dialog', { name: /publish agent to marketplace/i })
-    const picker = within(dialog).getByLabelText('Agent to publish')
+    const dialog = await screen.findByRole('dialog', { name: /publish agent to marketplace/i })
+    const combobox = within(dialog).getByRole('combobox', { name: 'Agent to publish' })
 
-    await user.selectOptions(picker, 'a1')
-    await user.type(within(dialog).getByLabelText('Filter agents to publish'), 'translator')
+    await user.click(combobox)
+    await user.click(within(dialog).getByRole('option', { name: /Summarizer/i }))
+    await user.type(combobox, 'translator')
 
-    expect(picker).toHaveValue('a1')
-    expect(within(picker).getByRole('option', { name: 'Summarizer' })).toBeInTheDocument()
-    expect(within(picker).getByRole('option', { name: 'Translator' })).toBeInTheDocument()
+    expect(dialog.querySelector('[data-selected-agent="a1"]')).toHaveTextContent('Summarizer')
+    expect(within(dialog).getByRole('option', { name: /Translator/i })).toBeInTheDocument()
 
-    await user.clear(within(dialog).getByLabelText('Filter agents to publish'))
-    await user.type(within(dialog).getByLabelText('Filter agents to publish'), 'zzz')
+    await user.clear(combobox)
+    await user.type(combobox, 'zzz')
 
-    expect(within(dialog).getByText('No matching agents')).toBeInTheDocument()
-    expect(within(picker).getByRole('option', { name: 'Summarizer' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('listbox')).toHaveTextContent('No matching agents')
+    expect(dialog.querySelector('[data-selected-agent="a1"]')).toHaveTextContent('Summarizer')
   })
 })

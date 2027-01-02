@@ -51,7 +51,13 @@ const seedListing = (overrides = {}) => ({
 
 const openPublish = async (user) => {
   await user.click(screen.getByRole('button', { name: /publish to marketplace/i }))
-  return screen.getByRole('dialog', { name: /publish agent to marketplace/i })
+  return screen.findByRole('dialog', { name: /publish agent to marketplace/i })
+}
+
+const selectAgent = async (user, dialog, name) => {
+  const combobox = within(dialog).getByRole('combobox', { name: 'Agent to publish' })
+  await user.click(combobox)
+  await user.click(within(dialog).getByRole('option', { name: new RegExp(name, 'i') }))
 }
 
 afterEach(() => {
@@ -101,7 +107,7 @@ describe('MarketplacePage publishing and import', () => {
     const publish = within(dialog).getByRole('button', { name: 'Publish' })
     expect(publish).toBeDisabled()
 
-    await user.selectOptions(within(dialog).getByLabelText('Agent to publish'), 'a1')
+    await selectAgent(user, dialog, 'Summarizer')
     expect(publish).toBeDisabled()
 
     await user.type(within(dialog).getByPlaceholderText('My Agent Pack'), 'My Pack')
@@ -140,7 +146,7 @@ describe('MarketplacePage publishing and import', () => {
     )
     const dialog = await openPublish(user)
 
-    await user.selectOptions(within(dialog).getByLabelText('Agent to publish'), 'a1')
+    await selectAgent(user, dialog, 'Summarizer')
     await user.type(within(dialog).getByPlaceholderText('My Agent Pack'), 'My Pack')
     await user.type(within(dialog).getByPlaceholderText('What does this agent do?'), 'Does things')
     await user.type(
@@ -175,15 +181,15 @@ describe('MarketplacePage publishing and import', () => {
     )
     const dialog = await openPublish(user)
 
-    const filter = within(dialog).getByLabelText('Filter agents to publish')
+    const filter = within(dialog).getByRole('combobox', { name: 'Agent to publish' })
     await user.type(filter, 'transl')
-    const picker = within(dialog).getByLabelText('Agent to publish')
-    expect(within(picker).getByRole('option', { name: 'Translator' })).toBeInTheDocument()
-    expect(within(picker).queryByRole('option', { name: 'Summarizer' })).not.toBeInTheDocument()
+    const listbox = within(dialog).getByRole('listbox', { name: 'Agent to publish' })
+    expect(within(listbox).getByRole('option', { name: /Translator/ })).toBeInTheDocument()
+    expect(within(listbox).queryByRole('option', { name: /Summarizer/ })).not.toBeInTheDocument()
 
     await user.clear(filter)
     await user.type(filter, 'zzzz')
-    expect(within(dialog).getByText('No matching agents')).toBeInTheDocument()
+    expect(within(listbox).getByText('No matching agents')).toBeInTheDocument()
   })
 
   it('imports a listing with credential fields and asks for configuration', async () => {
@@ -243,7 +249,7 @@ describe('MarketplacePage publishing and import', () => {
       </MemoryRouter>
     )
     const dialog = await openPublish(user)
-    await user.selectOptions(within(dialog).getByLabelText('Agent to publish'), 'a2')
+    await selectAgent(user, dialog, 'Translator')
     await user.type(within(dialog).getByPlaceholderText('My Agent Pack'), 'Persisted')
     await user.type(within(dialog).getByPlaceholderText('What does this agent do?'), 'Stays')
     await user.click(within(dialog).getByRole('checkbox', { name: /publish anonymously/i }))
@@ -266,7 +272,7 @@ describe('MarketplacePage publishing and import', () => {
       </MemoryRouter>
     )
     const dialog = await openPublish(user)
-    await user.selectOptions(within(dialog).getByLabelText('Agent to publish'), 'a1')
+    await selectAgent(user, dialog, 'Summarizer')
     await user.type(within(dialog).getByPlaceholderText('My Agent Pack'), 'Unsaved Pack')
     await user.type(within(dialog).getByPlaceholderText('What does this agent do?'), 'Does things')
     await user.click(within(dialog).getByRole('checkbox', { name: /publish anonymously/i }))

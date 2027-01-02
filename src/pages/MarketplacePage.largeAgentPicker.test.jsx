@@ -27,7 +27,8 @@ describe('MarketplacePage large agent picker', () => {
     )
 
     await user.click(screen.getByRole('button', { name: /publish to marketplace/i }))
-    const dialog = screen.getByRole('dialog', { name: /publish agent to marketplace/i })
+    const dialog = await screen.findByRole('dialog', { name: /publish agent to marketplace/i })
+    await user.click(within(dialog).getByRole('combobox', { name: 'Agent to publish' }))
 
     expect(within(dialog).getByText('24 of 30 shown')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Show 6 more' }))
