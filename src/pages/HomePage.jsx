@@ -111,6 +111,19 @@ export default function HomePage() {
   const selectedCategory = searchParams.get('category') || null
   const selectedProvider = searchParams.get('provider') || null
   const savedKeysOnly = searchParams.get('ready') === '1'
+  const activeCollectionId = searchParams.get('collection') || DEFAULT_COLLECTION_ID
+  const isFavoritesScope =
+    activeCollectionId === DEFAULT_COLLECTION_ID && searchParams.get('scope') === 'favorites'
+  const isCollectionScope = activeCollectionId !== DEFAULT_COLLECTION_ID
+  const isScopedView = isFavoritesScope || isCollectionScope
+  const customCollections = useMemo(
+    () => collections.filter((collection) => collection.id !== DEFAULT_COLLECTION_ID),
+    [collections]
+  )
+  const selectedCollection = collections.find((collection) => collection.id === activeCollectionId)
+  const activeScopeLabel = isFavoritesScope
+    ? 'Favorites'
+    : selectedCollection?.name || (isCollectionScope ? 'Collection' : null)
   const savedProviders = useSavedProviders()
   const rememberSearch = () =>
     searchHistory.remember({
@@ -130,6 +143,31 @@ export default function HomePage() {
       },
       { replace: true }
     )
+  }
+
+  const setCatalogueScope = (kind, collectionId = null) => {
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous)
+        next.delete('scope')
+        next.delete('collection')
+        if (kind === 'favorites') {
+          next.set('scope', 'favorites')
+        } else if (kind === 'collection' && collectionId) {
+          next.set('collection', collectionId)
+        }
+        return next
+      },
+      { replace: true }
+    )
+    if (kind === 'favorites') {
+      setSelectionAnnouncement('Search scoped to Favorites.')
+    } else if (kind === 'collection' && collectionId) {
+      const target = collections.find((collection) => collection.id === collectionId)
+      setSelectionAnnouncement(`Search scoped to ${target?.name || 'collection'}.`)
+    } else {
+      setSelectionAnnouncement('Search scope cleared, showing all agents.')
+    }
   }
 
   const setSearchQuery = (value) => updateFilter('q', value)
@@ -240,8 +278,7 @@ export default function HomePage() {
 
   const { favorites } = useFavorites()
   const { history, deleteRun, clearHistory } = useHistory()
-  const activeCollectionId = searchParams.get('collection') || DEFAULT_COLLECTION_ID
-  const selectedCollection = collections.find((collection) => collection.id === activeCollectionId)
+  const favoriteIdSet = useMemo(() => new Set(favorites), [favorites])
 
   const recentAgents = useMemo(
     () => recentIds.map((id) => agents.find((a) => a.id === id)).filter(Boolean),
@@ -276,6 +313,7 @@ export default function HomePage() {
       const matchesProvider = !selectedProvider || provider === selectedProvider
       if (!matchesProvider) return
       if (savedKeysOnly && !canRunWithSavedKeys(agent, savedProviders)) return
+      if (isFavoritesScope && !favoriteIdSet.has(agent.id)) return
 
       const matchesCollection =
         activeCollectionId === DEFAULT_COLLECTION_ID
@@ -302,7 +340,9 @@ export default function HomePage() {
     activeCollectionId,
     agents,
     collections,
+    favoriteIdSet,
     getAgentCollectionId,
+    isFavoritesScope,
     searchableByAgent,
     searchQuery,
     selectedProvider,
@@ -349,6 +389,7 @@ export default function HomePage() {
       selectedCategory,
       selectedProvider,
       activeCollectionId,
+      isFavoritesScope ? 'favorites' : '',
       savedKeysOnly,
       savedKeysOnly ? savedProviders.join() : '',
     ].join('|'),
@@ -384,22 +425,20 @@ export default function HomePage() {
   }
 
   const showingFiltered =
-    searchQuery.trim() ||
-    selectedCategory ||
-    selectedProvider ||
-    savedKeysOnly ||
-    activeCollectionId !== DEFAULT_COLLECTION_ID
+    searchQuery.trim() || selectedCategory || selectedProvider || savedKeysOnly || isScopedView
 
   const resultsStatus = agentsLoading
     ? 'Loading agents.'
     : agentsError
       ? 'Agent catalogue could not be loaded.'
       : filteredCount === 0
-        ? 'No agents match the current search and filters.'
+        ? isScopedView
+          ? `No agents in ${activeScopeLabel} match the current search and filters.`
+          : 'No agents match the current search and filters.'
         : visibleCount < filteredCount
-          ? `Showing ${visibleCount} of ${filteredCount} agents.`
+          ? `Showing ${visibleCount} of ${filteredCount} agents${isScopedView ? ` in ${activeScopeLabel}` : ''}.`
           : showingFiltered
-            ? `${filteredCount} ${filteredCount === 1 ? 'agent matches' : 'agents match'} the current filters.`
+            ? `${filteredCount} ${filteredCount === 1 ? 'agent matches' : 'agents match'} the current filters${isScopedView ? ` in ${activeScopeLabel}` : ''}.`
             : `${filteredCount} ${filteredCount === 1 ? 'agent is' : 'agents are'} in the catalogue.`
 
   const ledger = [
@@ -417,6 +456,7 @@ export default function HomePage() {
         next.delete('category')
         next.delete('provider')
         next.delete('collection')
+        next.delete('scope')
         next.delete('ready')
         return next
       },
@@ -434,8 +474,7 @@ export default function HomePage() {
   }
   if (savedKeysOnly) narrowingFilters.push('saved keys only')
 
-  const hasLimitingScope =
-    narrowingFilters.length > 0 || activeCollectionId !== DEFAULT_COLLECTION_ID
+  const hasLimitingScope = narrowingFilters.length > 0 || isScopedView
 
   const applySuggestedCategory = (category) => {
     setSearchParams(
@@ -444,6 +483,7 @@ export default function HomePage() {
         next.delete('q')
         next.delete('provider')
         next.delete('collection')
+        next.delete('scope')
         next.set('category', category)
         return next
       },
@@ -467,9 +507,11 @@ export default function HomePage() {
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="min-w-0">
             <h1 className="font-display text-[clamp(2.25rem,5vw,3.25rem)] font-semibold leading-[0.95] tracking-[-0.04em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
-              {activeCollectionId === DEFAULT_COLLECTION_ID
-                ? 'Agents'
-                : selectedCollection?.name || 'Collection'}
+              {isFavoritesScope
+                ? 'Favorite agents'
+                : isCollectionScope
+                  ? selectedCollection?.name || 'Collection'
+                  : 'Agents'}
             </h1>
             <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-400 dark:text-text-muted">
               community-built · bring your own API key
@@ -643,8 +685,12 @@ export default function HomePage() {
                     rememberSearch()
                   }
                 }}
-                placeholder="Search agents by name, description, or category…"
-                aria-label="Search agents"
+                placeholder={
+                  isScopedView
+                    ? `Search agents in ${activeScopeLabel}…`
+                    : 'Search agents by name, description, or category…'
+                }
+                aria-label={isScopedView ? `Search agents in ${activeScopeLabel}` : 'Search agents'}
                 className="field h-9 pl-8 pr-16"
               />
               {searchQuery ? (
@@ -752,7 +798,7 @@ export default function HomePage() {
               selectedProvider ||
               searchQuery ||
               savedKeysOnly ||
-              activeCollectionId !== DEFAULT_COLLECTION_ID) && (
+              isScopedView) && (
               <button
                 type="button"
                 onClick={clearFilters}
@@ -761,6 +807,41 @@ export default function HomePage() {
                 Reset
               </button>
             )}
+          </div>
+          <div
+            role="group"
+            aria-label="Filter by scope"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+          >
+            <span className="eyebrow mr-1 shrink-0">Scope</span>
+            <RailOption selected={!isScopedView} onClick={() => setCatalogueScope(null)}>
+              All agents
+              <span className="ml-1.5 tabular-nums opacity-55">{agents.length}</span>
+            </RailOption>
+            <RailOption
+              selected={isFavoritesScope}
+              onClick={() => setCatalogueScope(isFavoritesScope ? null : 'favorites')}
+            >
+              Favorites
+              <span className="ml-1.5 tabular-nums opacity-55">{favoriteAgents.length}</span>
+            </RailOption>
+            {customCollections.map((collection) => (
+              <RailOption
+                key={collection.id}
+                selected={activeCollectionId === collection.id}
+                onClick={() =>
+                  setCatalogueScope(
+                    activeCollectionId === collection.id ? null : 'collection',
+                    collection.id
+                  )
+                }
+              >
+                {collection.name}
+                <span className="ml-1.5 tabular-nums opacity-55">
+                  {collection.agentIds?.length || 0}
+                </span>
+              </RailOption>
+            ))}
           </div>
           <p className="text-xs text-zinc-500 dark:text-text-secondary">
             Saved keys unlock matching agents. Provider validity and quota are checked when you run.
@@ -776,7 +857,7 @@ export default function HomePage() {
           aria-busy={agentsLoading}
         >
           <div className="mb-2 flex items-baseline justify-between gap-3 border-b border-zinc-900 pb-1.5 dark:border-white">
-            <div className="flex min-w-0 items-baseline gap-2.5">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
               <h2
                 id="agent-results-heading"
                 className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-zinc-500 dark:text-text-secondary"
@@ -786,9 +867,17 @@ export default function HomePage() {
               <span className="font-mono text-[10px] tabular-nums text-zinc-400 dark:text-text-muted">
                 {filteredCount}
               </span>
+              {isScopedView && (
+                <span
+                  data-testid="active-scope-indicator"
+                  className="inline-flex items-center border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-zinc-900 dark:border-border dark:bg-surface-hover dark:text-text-primary"
+                >
+                  Scope: {activeScopeLabel}
+                </span>
+              )}
             </div>
 
-            {activeCollectionId !== DEFAULT_COLLECTION_ID && (
+            {isScopedView && (
               <button
                 type="button"
                 onClick={() => setSearchParams({})}
@@ -891,25 +980,31 @@ export default function HomePage() {
               <span className="eyebrow mb-2">
                 {trimmedSearchQuery
                   ? 'No matches'
-                  : activeCollectionId === DEFAULT_COLLECTION_ID
-                    ? 'No entries'
-                    : 'Empty collection'}
+                  : isFavoritesScope
+                    ? 'No favorites'
+                    : isCollectionScope
+                      ? 'Empty collection'
+                      : 'No entries'}
               </span>
               <h3 className="max-w-full font-display text-[20px] font-semibold tracking-[-0.02em] text-zinc-900 dark:text-text-primary [overflow-wrap:anywhere]">
                 {trimmedSearchQuery
                   ? `No agents match "${trimmedSearchQuery}"`
-                  : activeCollectionId === DEFAULT_COLLECTION_ID
-                    ? 'No agents match those filters'
-                    : 'This collection is empty'}
+                  : isFavoritesScope
+                    ? 'No favorite agents yet'
+                    : isCollectionScope
+                      ? 'This collection is empty'
+                      : 'No agents match those filters'}
               </h3>
 
               {trimmedSearchQuery ? (
                 <>
                   <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary [overflow-wrap:anywhere]">
                     Nothing in{' '}
-                    {activeCollectionId === DEFAULT_COLLECTION_ID
-                      ? 'the catalogue'
-                      : selectedCollection?.name || 'this collection'}{' '}
+                    {isFavoritesScope
+                      ? 'your favorites'
+                      : isCollectionScope
+                        ? selectedCollection?.name || 'this collection'
+                        : 'the catalogue'}{' '}
                     matches &quot;{trimmedSearchQuery}&quot;.
                     {narrowingFilters.length > 0 && (
                       <> The view is also limited by {formatFilterList(narrowingFilters)}.</>
@@ -917,15 +1012,19 @@ export default function HomePage() {
                   </p>
                   <p className="mt-2 max-w-md text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
                     {hasLimitingScope
-                      ? 'This can happen when a collection or several filters narrow the view. Clear one before assuming the agent is missing.'
+                      ? isFavoritesScope
+                        ? 'This can happen when favorites or several filters narrow the view. Clear one before assuming the agent is missing.'
+                        : 'This can happen when a collection or several filters narrow the view. Clear one before assuming the agent is missing.'
                       : 'Check the spelling first. If the capability is genuinely missing, use the guided flow or start from a category.'}
                   </p>
                 </>
               ) : (
                 <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-zinc-500 dark:text-text-secondary">
-                  {activeCollectionId === DEFAULT_COLLECTION_ID
-                    ? 'Try a different search term, or clear the category and provider filters.'
-                    : 'Switch back to all agents or drag an agent into it from the index.'}
+                  {isFavoritesScope
+                    ? 'Star agents in the catalogue to add them to Favorites, or switch back to all agents.'
+                    : isCollectionScope
+                      ? 'Switch back to all agents or drag an agent into it from the index.'
+                      : 'Try a different search term, or clear the category and provider filters.'}
                 </p>
               )}
 
@@ -949,7 +1048,7 @@ export default function HomePage() {
                     Clear filters
                   </button>
                 )}
-                {activeCollectionId !== DEFAULT_COLLECTION_ID && (
+                {isScopedView && (
                   <button
                     type="button"
                     onClick={() => setSearchParams({})}
