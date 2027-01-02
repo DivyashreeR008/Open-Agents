@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Store,
   Search,
@@ -22,6 +22,9 @@ import {
   MARKETPLACE_CATEGORIES,
   MARKETPLACE_SORTS,
   createAgentSnapshot,
+  formatPublishedDate,
+  getImportNotice,
+  getMarketplaceListingPath,
   loadListings,
   publishAgent,
   importAgent,
@@ -35,19 +38,6 @@ import {
 } from '../lib/marketplace'
 import ReportListingModal from '../components/ReportListingModal'
 import { getReportReasonLabel, loadReports, submitListingReport } from '../lib/marketplaceReports'
-
-const publishedDateFormatter = new Intl.DateTimeFormat('en', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
-
-function formatPublishedDate(value) {
-  if (!value) return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : publishedDateFormatter.format(date)
-}
 
 function StarRating({ listing, userVote, onRate }) {
   const [preview, setPreview] = useState(0)
@@ -564,6 +554,8 @@ function PublishModal({ agents, onClose, onPublished }) {
 }
 
 function ListingCard({ listing, onImport, onRate, onReport, imported, userVote, userReport }) {
+  const detailPath = getMarketplaceListingPath(listing.id)
+
   return (
     <div className="min-w-0 border p-4 flex flex-col gap-2.5 transition-colors dark:bg-surface-card dark:border-border dark:hover:border-zinc-400 bg-white border-gray-200 hover:border-zinc-400">
       <div className="flex items-start justify-between gap-2">
@@ -572,7 +564,13 @@ function ListingCard({ listing, onImport, onRate, onReport, imported, userVote, 
             title={listing.name}
             className="text-sm font-semibold dark:text-text-primary text-gray-900 truncate"
           >
-            {listing.name}
+            <Link
+              to={detailPath}
+              state={{ fromMarketplace: true }}
+              className="hover:underline focus-visible:outline-none focus-visible:underline"
+            >
+              {listing.name}
+            </Link>
           </h3>
           <p
             title={listing.author}
@@ -625,6 +623,14 @@ function ListingCard({ listing, onImport, onRate, onReport, imported, userVote, 
           <span className="text-[11px] dark:text-text-muted text-gray-400">
             {listing.importCount} import{listing.importCount === 1 ? '' : 's'}
           </span>
+          <Link
+            to={detailPath}
+            state={{ fromMarketplace: true }}
+            aria-label={`View details for ${listing.name}`}
+            className="text-[11px] font-medium text-zinc-600 underline hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-500/40 dark:text-text-secondary dark:hover:text-white"
+          >
+            View details
+          </Link>
           <button
             onClick={() => onImport(listing.id)}
             disabled={imported}
@@ -673,23 +679,36 @@ export default function MarketplacePage() {
   useDocumentTitle('Agent Marketplace')
 
   const { agents } = useAgents()
-  const [listings, setListings] = useState([])
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [listings, setListings] = useState(loadListings)
   const [userVotes, setUserVotes] = useState(loadUserVotes)
   const [userReports, setUserReports] = useState(loadReports)
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('')
-  const [sortOrder, setSortOrder] = useState('newest')
+  const search = searchParams.get('q') ?? ''
+  const category = searchParams.get('category') ?? ''
+  const rawSort = searchParams.get('sort')
+  const sortOrder = MARKETPLACE_SORTS.some((option) => option.value === rawSort)
+    ? rawSort
+    : 'newest'
   const [showPublish, setShowPublish] = useState(false)
   const [reportingListing, setReportingListing] = useState(null)
   const [importedIds, setImportedIds] = useState(getImportedListingIds)
   const [draftCount, setDraftCount] = useState(() => loadDrafts().length)
   const { notice, flash } = useFlashNotice()
 
-  useEffect(() => {
-    setListings(loadListings())
-    setUserVotes(loadUserVotes())
-    setUserReports(loadReports())
-  }, [])
+  const updateFilterParam = (key, value) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value && !(key === 'sort' && value === 'newest')) {
+          next.set(key, value)
+        } else {
+          next.delete(key)
+        }
+        return next
+      },
+      { replace: true }
+    )
+  }
 
   const searchMatchedListings = useMemo(
     () => filterListings(listings, { search, category: '' }),
@@ -721,27 +740,7 @@ export default function MarketplacePage() {
       setImportedIds(getImportedListingIds())
       setDraftCount(loadDrafts().length)
 
-      if (!draft) {
-        flash(
-          'Import failed because the listing is no longer available. Refresh the marketplace and try again.'
-        )
-        return
-      }
-      if (draft.persisted === false) {
-        flash(
-          'Import could not be saved because browser storage is unavailable or full. Free space or leave private mode, then try again.'
-        )
-        return
-      }
-      if (draft.alreadyImported) {
-        flash(`"${draft.name}" is already in My drafts. Open it from My drafts to continue.`)
-        return
-      }
-      flash(
-        draft.pendingCredentialFields.length > 0
-          ? `Imported "${draft.name}". Complete ${draft.pendingCredentialFields.length} credential field(s) in My drafts before running it.`
-          : `Imported "${draft.name}". Open it from My drafts to run it.`
-      )
+      flash(getImportNotice(draft))
     } catch {
       setListings(loadListings())
       setUserVotes(loadUserVotes())
@@ -859,7 +858,7 @@ export default function MarketplacePage() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => updateFilterParam('q', e.target.value)}
             placeholder="Search name, author, description, or tag..."
             aria-label="Search marketplace"
             aria-describedby="marketplace-search-help"
@@ -868,7 +867,7 @@ export default function MarketplacePage() {
         </div>
         <select
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          onChange={(e) => updateFilterParam('category', e.target.value)}
           aria-label="Filter by category"
           className={inputClass}
         >
@@ -881,7 +880,7 @@ export default function MarketplacePage() {
         </select>
         <select
           value={sortOrder}
-          onChange={(e) => setSortOrder(e.target.value)}
+          onChange={(e) => updateFilterParam('sort', e.target.value)}
           aria-label="Sort listings"
           className={inputClass}
         >

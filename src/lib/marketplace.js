@@ -175,6 +175,62 @@ export function publishAgent(entry) {
 }
 
 /**
+ * @param {string} listingId
+ * @returns {object|null}
+ */
+export function getListing(listingId) {
+  if (typeof listingId !== 'string' || !listingId.trim()) return null
+  return loadListings().find((l) => l.id === listingId) ?? null
+}
+
+/**
+ * Canonical route path for a marketplace listing detail page.
+ * @param {string} listingId
+ * @returns {string}
+ */
+export function getMarketplaceListingPath(listingId) {
+  return `/marketplace/listings/${encodeURIComponent(listingId)}`
+}
+
+const publishedDateFormatter = new Intl.DateTimeFormat('en', {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+
+/**
+ * Format an ISO publication timestamp in UTC, or empty string when missing/invalid.
+ * @param {string} value
+ * @returns {string}
+ */
+export function formatPublishedDate(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : publishedDateFormatter.format(date)
+}
+
+/**
+ * User-facing status notice for the result of importAgent().
+ * @param {object|null} draft
+ * @returns {string}
+ */
+export function getImportNotice(draft) {
+  if (!draft) {
+    return 'Import failed because the listing is no longer available. Refresh the marketplace and try again.'
+  }
+  if (draft.persisted === false) {
+    return 'Import could not be saved because browser storage is unavailable or full. Free space or leave private mode, then try again.'
+  }
+  if (draft.alreadyImported) {
+    return `"${draft.name}" is already in My drafts. Open it from My drafts to continue.`
+  }
+  return draft.pendingCredentialFields.length > 0
+    ? `Imported "${draft.name}". Complete ${draft.pendingCredentialFields.length} credential field(s) in My drafts before running it.`
+    : `Imported "${draft.name}". Open it from My drafts to run it.`
+}
+
+/**
  * All published listings, newest first.
  * @returns {Array<object>}
  */
