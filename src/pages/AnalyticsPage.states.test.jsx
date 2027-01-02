@@ -123,4 +123,33 @@ describe('AnalyticsPage empty and filtered states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear analytics' }))
     expect(state.clearAnalytics).toHaveBeenCalledTimes(1)
   })
+
+  it('explains why the cumulative session counter may differ from an empty filtered range', () => {
+    state.stats = { ...emptyStats, totalRuns: 4, uniqueAgents: 1 }
+    state.byRange = { '7d': emptyStats, '30d': emptyStats, '90d': emptyStats }
+    state.spendRuns = [
+      { model: 'gpt-4o', inputTokens: 1000, outputTokens: 500, totalCost: 0.04, timestamp: 1 },
+    ]
+    state.totalSpend = 0.04
+
+    renderPage()
+    for (const [buttonName, rangeLabel] of [
+      ['Last 7 Days', 'Last 7 Days'],
+      ['Last 30 Days', 'Last 30 Days'],
+      ['Last 90 Days', 'Last 90 Days'],
+    ]) {
+      fireEvent.click(screen.getByRole('button', { name: buttonName }))
+      expect(screen.getByRole('heading', { name: 'No data in this range' })).toBeInTheDocument()
+      expect(
+        screen.getByText(
+          new RegExp(
+            `No runs were recorded in ${rangeLabel}\\. The Navbar session counter tracks cumulative session spending and may differ from this range\\.`
+          )
+        )
+      ).toBeInTheDocument()
+      expect(screen.getByText('Estimated cost (session)').previousElementSibling).toHaveTextContent(
+        '$0.04'
+      )
+    }
+  })
 })

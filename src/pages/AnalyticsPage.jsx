@@ -212,6 +212,10 @@ export default function AnalyticsPage() {
             icon={<Zap size={16} />}
             delay={200}
           >
+            <p className="mb-3 text-xs dark:text-text-secondary text-gray-600">
+              No runs were recorded in {timeRangeLabel}. The Navbar session counter tracks
+              cumulative session spending and may differ from this range.
+            </p>
             <TokenUsageSection runs={spendRuns} totalTokens={totalTokens} totalSpend={totalSpend} />
           </SectionCard>
         )}
