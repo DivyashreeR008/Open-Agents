@@ -35,7 +35,12 @@ export const WORKSPACE_SECTIONS = [
   {
     id: 'marketplace',
     label: 'Marketplace activity',
-    keys: ['oa_marketplace_listings', 'oa_marketplace_drafts', 'oa_marketplace_votes'],
+    keys: [
+      'oa_marketplace_listings',
+      'oa_marketplace_drafts',
+      'oa_marketplace_votes',
+      'oa_marketplace_reports',
+    ],
   },
   {
     id: 'ratings',
@@ -47,6 +52,7 @@ export const WORKSPACE_SECTIONS = [
     label: 'Analytics and spend',
     keys: ['oa_analytics', 'oa_session_spend', 'oa_execution_traces'],
   },
+  { id: 'battles', label: 'Saved battles', keys: ['oa_battle_results'] },
   {
     id: 'preferences',
     label: 'Preferences',
@@ -76,12 +82,52 @@ export const WORKSPACE_EXPORT_NOTES = [
   'Values keep the JSON shape the app stores, so the file can be inspected and diffed.',
 ]
 
+const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const PER_RECORD_MAP_KEYS = new Set(['oa_marketplace_reports'])
+
 function getStorage() {
   try {
     return globalThis.localStorage ?? null
   } catch {
     return null
   }
+}
+
+function parseStoredValue(raw) {
+  try {
+    return JSON.parse(raw)
+  } catch {
+    // Keep unparseable values verbatim rather than dropping user data.
+    return raw
+  }
+}
+
+function readPerRecordMap(storage, key) {
+  if (!PER_RECORD_MAP_KEYS.has(key)) return { present: false, value: null }
+  if (typeof storage.length !== 'number' || typeof storage.key !== 'function') {
+    return { present: false, value: null }
+  }
+
+  const prefix = `${key}:`
+  const entries = {}
+  let found = false
+
+  try {
+    for (let i = 0; i < storage.length; i += 1) {
+      const entryKey = storage.key(i)
+      if (typeof entryKey !== 'string' || !entryKey.startsWith(prefix)) continue
+      const id = entryKey.slice(prefix.length)
+      if (!id || BLOCKED_KEYS.has(id)) continue
+      const raw = storage.getItem(entryKey)
+      if (raw === null) continue
+      entries[id] = parseStoredValue(raw)
+      found = true
+    }
+  } catch {
+    return { present: false, value: null }
+  }
+
+  return found ? { present: true, value: entries } : { present: false, value: null }
 }
 
 function readValue(storage, key) {
@@ -91,14 +137,9 @@ function readValue(storage, key) {
   } catch {
     return { present: false, value: null }
   }
-  if (raw === null) return { present: false, value: null }
+  if (raw === null) return readPerRecordMap(storage, key)
 
-  try {
-    return { present: true, value: JSON.parse(raw) }
-  } catch {
-    // Keep unparseable values verbatim rather than dropping user data.
-    return { present: true, value: raw }
-  }
+  return { present: true, value: parseStoredValue(raw) }
 }
 
 function countEntries(value) {
